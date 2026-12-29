@@ -133,7 +133,7 @@ test('a Trello board is imported as one board and opens with its cards', async (
   // The stage mapping wears the board's own stage colour, not a grey native select.
   const stage = dialog.getByRole('button', { name: 'Stage for To Do' })
   await expect(stage).toContainText('Committed')
-  await expect(stage.locator('span').first()).toHaveClass(/bg-blue-100/)
+  await expect(stage.locator('span').first()).toHaveClass(/bg-slate-100/)
   await stage.click()
   // The menu is portalled out of the dialog so its scroll cannot clip it.
   for (const name of ['Committed', 'In Progress', 'Done']) {

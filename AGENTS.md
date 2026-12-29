@@ -1041,16 +1041,19 @@ task-master list            # terminal 2
   where board and item ids live. Reporting is silent in development, capped per page, and the
   endpoint answers `503` rather than failing when its database is not configured.
 - **Stage columns use six distinct colour families across both boards; progress shares them.**
-  Ideas is slate, Explore yellow-gold, Ready to commit warm taupe (stone), Committed blue, In
-  Progress burnt terracotta and Done emerald; legacy Backlog aliases Ideas and Not Started aliases
-  Committed. `STAGE_COLOR`, `STAGE_ACCENT`, `STAGE_BAR`, `STAGE_COLUMN`, `STAGE_PILL`, `STAGE_DOT`,
-  `stageChip`, `STAGE_STACK`, `BUCKET_DOT` and `statusDot` read the one shared palette in light and
-  dark. Delivery progress bars, the Cumulative Flow diagram, the drawer Flow split, pips and
-  dashboard chart marks use the Delivery columns' blue/burnt terracotta/emerald — never a separate
-  chart palette — and no stage family is reused across Discovery and Delivery; chart furniture keeps
-  `--color-chart-{track,grid,axis}`. Reserved signals stay separate — rose for Blocked / WIP breach
-  (Discovery and Delivery alike), amber for warnings — and stage identity never relies on colour
-  alone (names, dashed Discovery/solid Delivery frames, queue gate). See
+  Ideas is plum/violet, Explore amber, Ready to commit warm taupe (stone), Committed slate, In
+  Progress indigo and Done green; legacy Backlog aliases Ideas and Not Started aliases Committed.
+  `STAGE_COLOR`, `STAGE_ACCENT`, `STAGE_BAR`, `STAGE_COLUMN`, `STAGE_PILL`, `STAGE_DOT`,
+  `stageChip`, `STAGE_STACK`, `BUCKET_DOT` and `statusDot` read the one unified palette in light
+  and dark. Progress bars, the Cumulative Flow diagram, the drawer Flow split, pips and dashboard
+  chart marks use those six families in the lighter Stitch segment tones
+  (`--color-chart-{ideas,explore,ready-to-commit,committed,in-progress,done}`), never a separate
+  chart palette, and no stage family is reused across Discovery and Delivery; chart furniture keeps
+  `--color-chart-{track,grid,axis}`. Delivery progress reads Committed slate, In Progress indigo
+  and Done green; Discoveries stay violet, amber and taupe. Status treatments stay distinct from
+  stage fills — rose for Blocked / WIP breach (Discovery and Delivery alike), amber warning pills
+  and emerald success/health readings — and stage identity never relies on colour alone (names,
+  dashed Discovery/solid Delivery frames, queue gate). See
   [docs/stage-colour-style-guide.md](docs/stage-colour-style-guide.md).
 - **The dark theme redefines what a colour step means; a class names a role.** Under `.dark`
   every Tailwind step keeps its job and changes its value (`src/dark.css`), so a component is

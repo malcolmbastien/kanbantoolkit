@@ -251,7 +251,7 @@ test('a column header wears its stage colour', async ({ page }) => {
   await openBoard(page)
   // A soft tint of the stage's hue with dark ink: identifiable, but not shouting over the cards.
   const done = page.locator('[data-workflow="cards"] [data-lane-header]').filter({ hasText: 'Done' }).first()
-  await expect(done).toHaveClass(/bg-emerald-200/)
+  await expect(done).toHaveClass(/bg-green-200/)
   await expect(done.locator('[data-lane-count]')).toHaveClass(/bg-surface/)
 
   // A sub-column header is a white shelf with a thin outline, not a second dark column.
@@ -262,7 +262,7 @@ test('a column header wears its stage colour', async ({ page }) => {
 test('a Done card keeps its green edge and its type cap and tinted header strip', async ({ page }) => {
   await openBoard(page)
   const card = page.locator('[data-card-id="st-signup-screens"]')
-  await expect(card).toHaveClass(/border-emerald-200/)
+  await expect(card).toHaveClass(/border-green-200/)
   await expect(card.locator('[data-card-type-cap]')).toBeVisible()
   await expect(card.locator('[data-card-type-strip]')).toHaveCSS('background-color', 'rgb(240, 249, 255)')
   const foot = card.locator('[data-card-footer]')

@@ -612,7 +612,7 @@ export function StrategyMap({
               aria-valuenow={rollup.percent}
               className="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-slate-200 lg:w-full"
             >
-              <span className="block h-full rounded-full bg-solid-emerald-500" style={{ width: `${rollup.percent}%` }} />
+              <span className="block h-full rounded-full bg-chart-done" style={{ width: `${rollup.percent}%` }} />
             </span>
             <span
               data-inspector-percent

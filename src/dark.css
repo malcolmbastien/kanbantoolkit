@@ -50,33 +50,39 @@
     --color-discovery-bar-active: #d6cfc2;
     --color-discovery-bar-active-ink: #24211d;
 
-    --color-discovery-ideas-surface: #1c1f23;
-    --color-discovery-ideas-header: #353e4a;
-    --color-discovery-ideas-border: #353e4a;
-    --color-discovery-explore-surface: #262116;
-    --color-discovery-explore-header: #53431c;
-    --color-discovery-explore-border: #53431c;
+    --color-discovery-ideas-surface: #231636;
+    --color-discovery-ideas-header: #3f2a6b;
+    --color-discovery-ideas-border: #6b21a8;
+    --color-discovery-explore-surface: #2c1a0f;
+    --color-discovery-explore-header: #78350f;
+    --color-discovery-explore-border: #92400e;
     --color-discovery-ready-surface: #1c1917;
     --color-discovery-ready-header: #292524;
-    --color-discovery-ready-border: #a8a29e;
+    --color-discovery-ready-border: #57534e;
     --color-surface: oklch(0.30 0.022 258);
     --color-ground: oklch(0.185 0.02 258);
     --color-scrim: oklch(0.08 0.015 258);
 
     --color-initiative-committed-surface: oklch(0.220 0.045 259.8);
-    --color-initiative-committed-header: oklch(0.340 0.095 259.8);
-    --color-initiative-inprogress-surface: oklch(0.205 0.050 47.6);
-    --color-initiative-inprogress-header: oklch(0.340 0.110 47.6);
-    --color-initiative-done-surface: oklch(0.205 0.045 162.5);
-    --color-initiative-done-header: oklch(0.340 0.100 162.5);
+    --color-initiative-committed-header: oklch(0.285 0.060 259.8);
+    --color-initiative-inprogress-surface: oklch(0.205 0.060 277.1);
+    --color-initiative-inprogress-header: oklch(0.275 0.090 277.1);
+    --color-initiative-done-surface: oklch(0.205 0.045 149.2);
+    --color-initiative-done-header: oklch(0.275 0.080 149.2);
 
-    --color-stage-ideas: #94a3b8;
-    --color-stage-explore: #facc15;
+    --color-stage-ideas: #c084fc;
+    --color-stage-explore: #fbbf24;
     --color-stage-ready-to-commit: #a8a29e;
-    --color-stage-committed: #60a5fa;
-    --color-stage-in-progress: #fb923c;
-    --color-stage-done: #34d399;
+    --color-stage-committed: #94a3b8;
+    --color-stage-in-progress: #818cf8;
+    --color-stage-done: #4ade80;
 
+    --color-chart-ideas: #c084fc;
+    --color-chart-explore: #fbbf24;
+    --color-chart-ready-to-commit: #78716c;
+    --color-chart-committed: #64748b;
+    --color-chart-in-progress: #818cf8;
+    --color-chart-done: #4ade80;
     --color-chart-track: #334155;
     --color-chart-grid: #1e293b;
     --color-chart-axis: #94a3b8;
@@ -140,6 +146,18 @@
     --color-emerald-800: oklch(0.860 0.095 162.5);
     --color-emerald-900: oklch(0.920 0.060 162.5);
     --color-emerald-950: oklch(0.960 0.030 162.5);
+
+    --color-green-50: oklch(0.270 0.035 149.2);
+    --color-green-100: oklch(0.315 0.055 149.2);
+    --color-green-200: oklch(0.390 0.075 149.2);
+    --color-green-300: oklch(0.460 0.105 149.2);
+    --color-green-400: oklch(0.580 0.135 149.2);
+    --color-green-500: oklch(0.680 0.155 149.2);
+    --color-green-600: oklch(0.745 0.145 149.2);
+    --color-green-700: oklch(0.800 0.125 149.2);
+    --color-green-800: oklch(0.860 0.095 149.2);
+    --color-green-900: oklch(0.920 0.060 149.2);
+    --color-green-950: oklch(0.960 0.030 149.2);
 
     --color-fuchsia-50: oklch(0.270 0.035 322.2);
     --color-fuchsia-100: oklch(0.315 0.055 322.2);

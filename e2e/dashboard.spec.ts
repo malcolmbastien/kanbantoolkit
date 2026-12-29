@@ -9,8 +9,8 @@ test('an In Progress status pill stays on one line', async ({ page }) => {
   // The cell is narrow; without nowrap the two words break and the pill grows into a block.
   await expect(pill).toHaveCSS('white-space', 'nowrap')
   // Pale ground, dark label: a status is read at a glance, not squinted at.
-  await expect(pill).toHaveClass(/bg-orange-50/)
-  await expect(pill).toHaveClass(/text-orange-800/)
+  await expect(pill).toHaveClass(/bg-indigo-50/)
+  await expect(pill).toHaveClass(/text-indigo-800/)
   const box = await pill.boundingBox()
   expect(box).not.toBeNull()
   expect(box!.height).toBeLessThan(24)
@@ -110,7 +110,7 @@ test('a program dashboard separates its own initiatives from linked attention', 
   // Linked initiatives carry the same status pill as the Initiatives table, not plain text.
   const trialStatus = attention.locator('[data-item-row="init-trial"] [data-attention-status="committed"]')
   await expect(trialStatus).toHaveText('Committed')
-  await expect(trialStatus).toHaveClass(/bg-blue-50/)
+  await expect(trialStatus).toHaveClass(/bg-slate-100/)
 })
 
 test('a coordination dashboard filters its initiatives instead of listing them twice', async ({ page }) => {
@@ -166,7 +166,7 @@ test('Needs attention shows priority, and the urgent work leads', async ({ page 
   // names a more specific lane like Dev.
   const statusPill = sso.locator('[data-attention-status="inProgress"]')
   await expect(statusPill).toHaveText('Dev')
-  await expect(statusPill).toHaveClass(/bg-orange-50/)
+  await expect(statusPill).toHaveClass(/bg-indigo-50/)
   // Committed work with no owner is not a finding; In Progress work is.
   const notStarted = rows.filter({ hasText: 'Migrate invoice numbering' })
   await expect(notStarted).not.toContainText('Unowned')

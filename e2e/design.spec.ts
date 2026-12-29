@@ -1160,7 +1160,7 @@ test('a folded column keeps its stage header when it expands again', async ({ pa
   await openBoard(page)
   const header = (locator: ReturnType<typeof page.locator>) => locator.locator('[data-lane-header]').first()
 
-  // The initiatives flow: In Progress wears the deeper team-column orange.
+  // The initiatives flow: In Progress wears the deeper team-column indigo.
   const initiatives = page.locator('[data-workflow="initiatives"]')
   const initiativeColumn = () => initiatives.locator('[data-section-id]').filter({ hasText: 'IN PROGRESS' }).first()
   await expect(header(initiativeColumn())).toHaveClass(/bg-initiative-inprogress-header/)
@@ -1176,11 +1176,11 @@ test('a folded column keeps its stage header when it expands again', async ({ pa
       .locator('[role="treeitem"][aria-level="2"]:not([data-lane-cell])')
       .filter({ hasText: 'IN PROGRESS' })
       .first()
-  await expect(header(cardColumn())).toHaveClass(/bg-orange-200/)
+  await expect(header(cardColumn())).toHaveClass(/bg-indigo-200/)
   await cardColumn().getByTitle('Collapse column').first().click()
   await expect(cards.getByTitle('Expand').first()).toBeVisible()
   await cards.getByTitle('Expand').first().click()
-  await expect(header(cardColumn())).toHaveClass(/bg-orange-200/)
+  await expect(header(cardColumn())).toHaveClass(/bg-indigo-200/)
 })
 
 test('lane info icons take a stage-offset ink colour', async ({ page }) => {
@@ -1229,16 +1229,16 @@ test('lane info icons take a stage-offset ink colour', async ({ page }) => {
       .first()
       .getByRole('button', { name: 'Lane info' })
   for (const [name, tone] of [
-    ['Committed', 'text-blue-700'],
-    ['In Progress', 'text-orange-700'],
-    ['Done', 'text-emerald-700'],
+    ['Committed', 'text-slate-700'],
+    ['In Progress', 'text-indigo-700'],
+    ['Done', 'text-green-700'],
   ] as const) {
     const info = infoFor(name)
     await expect(info, `${name} info control`).toBeVisible()
     await expect(info).toHaveClass(new RegExp(tone))
   }
   // A nested cell in a stage also takes that stage's offset ink.
-  await expect(infoFor('Test')).toHaveClass(/text-orange-700/)
+  await expect(infoFor('Test')).toHaveClass(/text-indigo-700/)
 })
 
 test('the fold and policy controls have usable hit targets', async ({ page }) => {

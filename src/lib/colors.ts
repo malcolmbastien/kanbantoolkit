@@ -345,32 +345,33 @@ export const FLAG_BADGE: Record<'risk' | 'watch', string> = {
  * let the board disagree with itself about what a stage looks like.
  *
  * Six distinct hue families keep the stages distinguishable, including under protanopia,
- * deuteranopia and tritanopia: Slate for Ideas/Backlog, Yellow for Explore, Warm Taupe for Ready
- * to commit, Blue for Committed/Not Started, Orange for In Progress and Emerald for Done. The
- * `--color-stage-*` variables carry Stitch's light and dark accents; the board, Timeline,
- * progress bars and Cumulative Flow diagram share this palette exactly.
+ * deuteranopia and tritanopia: Violet for Ideas/Backlog, Amber for Explore, Warm Taupe for Ready
+ * to commit, Slate for Committed/Not Started, Indigo for In Progress and Green for Done. The
+ * `--color-stage-*` variables carry Stitch's light and dark accents (unified palette review,
+ * project 448764971023719070); the board, Timeline, progress bars and Cumulative Flow diagram
+ * share this palette with no family repeated across Discovery and Delivery.
  */
 export const STAGE_COLOR: Record<Stage, string> = {
-  backlog: 'var(--color-stage-ideas, #64748b)',
-  ideas: 'var(--color-stage-ideas, #64748b)',
-  explore: 'var(--color-stage-explore, #ca8a04)',
+  backlog: 'var(--color-stage-ideas, #7e22ce)',
+  ideas: 'var(--color-stage-ideas, #7e22ce)',
+  explore: 'var(--color-stage-explore, #b45309)',
   readyToCommit: 'var(--color-stage-ready-to-commit, #78716c)',
-  notStarted: 'var(--color-stage-committed, #1d4ed8)',
-  committed: 'var(--color-stage-committed, #1d4ed8)',
-  inProgress: 'var(--color-stage-in-progress, #c2410c)',
-  done: 'var(--color-stage-done, #047857)',
+  notStarted: 'var(--color-stage-committed, #64748b)',
+  committed: 'var(--color-stage-committed, #64748b)',
+  inProgress: 'var(--color-stage-in-progress, #4f46e5)',
+  done: 'var(--color-stage-done, #15803d)',
 }
 
 /** The concrete light and dark stage accents, for script-computed tints. */
 const STAGE_ACCENT_HEX: Record<Stage, { light: string; dark: string }> = {
-  backlog: { light: '#64748b', dark: '#94a3b8' },
-  ideas: { light: '#64748b', dark: '#94a3b8' },
-  explore: { light: '#ca8a04', dark: '#facc15' },
+  backlog: { light: '#7e22ce', dark: '#c084fc' },
+  ideas: { light: '#7e22ce', dark: '#c084fc' },
+  explore: { light: '#b45309', dark: '#fbbf24' },
   readyToCommit: { light: '#78716c', dark: '#a8a29e' },
-  notStarted: { light: '#1d4ed8', dark: '#60a5fa' },
-  committed: { light: '#1d4ed8', dark: '#60a5fa' },
-  inProgress: { light: '#c2410c', dark: '#fb923c' },
-  done: { light: '#047857', dark: '#34d399' },
+  notStarted: { light: '#64748b', dark: '#94a3b8' },
+  committed: { light: '#64748b', dark: '#94a3b8' },
+  inProgress: { light: '#4f46e5', dark: '#818cf8' },
+  done: { light: '#15803d', dark: '#4ade80' },
 }
 
 /** A stage accent as a theme-aware wash, for folded columns and section rails. */
@@ -384,25 +385,25 @@ export function stageTint(stage: Stage, alpha: number): string {
  *
  * It reuses the root columns' own header tint and dark ink — the same theme variables the board
  * uses — instead of darkening a mid-tone into a muted white-text chip. A stage therefore reads as
- * Ideas slate, Explore yellow, Ready to commit warm taupe, Committed blue, In Progress orange and
- * Done emerald on the board and on the chart, in both themes.
+ * Ideas violet, Explore amber, Ready to commit warm taupe, Committed slate, In Progress indigo and
+ * Done green on the board and on the chart, in both themes.
  */
 export const STAGE_BAR: Record<Stage, { background: string; color: string; border: string; dot: string }> = {
   backlog: {
-    background: 'var(--color-slate-200, #e2e8f0)',
-    color: 'var(--color-slate-900, #0f172a)',
+    background: 'var(--color-violet-200, #ddd6fe)',
+    color: 'var(--color-violet-950, #2e1065)',
     border: STAGE_COLOR.backlog,
     dot: STAGE_COLOR.backlog,
   },
   ideas: {
-    background: 'var(--color-slate-200, #e2e8f0)',
-    color: 'var(--color-slate-900, #0f172a)',
+    background: 'var(--color-violet-200, #ddd6fe)',
+    color: 'var(--color-violet-950, #2e1065)',
     border: STAGE_COLOR.ideas,
     dot: STAGE_COLOR.ideas,
   },
   explore: {
-    background: 'var(--color-yellow-200, #fef08a)',
-    color: 'var(--color-yellow-950, #422006)',
+    background: 'var(--color-amber-200, #fde68a)',
+    color: 'var(--color-amber-950, #451a03)',
     border: STAGE_COLOR.explore,
     dot: STAGE_COLOR.explore,
   },
@@ -413,26 +414,26 @@ export const STAGE_BAR: Record<Stage, { background: string; color: string; borde
     dot: STAGE_COLOR.readyToCommit,
   },
   committed: {
-    background: 'var(--color-blue-200, #bfdbfe)',
-    color: 'var(--color-blue-950, #172554)',
+    background: 'var(--color-slate-200, #e2e8f0)',
+    color: 'var(--color-slate-900, #0f172a)',
     border: STAGE_COLOR.committed,
     dot: STAGE_COLOR.committed,
   },
   notStarted: {
-    background: 'var(--color-blue-200, #bfdbfe)',
-    color: 'var(--color-blue-950, #172554)',
+    background: 'var(--color-slate-200, #e2e8f0)',
+    color: 'var(--color-slate-900, #0f172a)',
     border: STAGE_COLOR.notStarted,
     dot: STAGE_COLOR.notStarted,
   },
   inProgress: {
-    background: 'var(--color-orange-200, #fed7aa)',
-    color: 'var(--color-orange-950, #431407)',
+    background: 'var(--color-indigo-200, #c7d2fe)',
+    color: 'var(--color-indigo-950, #1e1b4b)',
     border: STAGE_COLOR.inProgress,
     dot: STAGE_COLOR.inProgress,
   },
   done: {
-    background: 'var(--color-emerald-200, #a7f3d0)',
-    color: 'var(--color-emerald-950, #022c22)',
+    background: 'var(--color-green-200, #bbf7d0)',
+    color: 'var(--color-green-950, #052e16)',
     border: STAGE_COLOR.done,
     dot: STAGE_COLOR.done,
   },
@@ -444,32 +445,32 @@ export function stageChip(stage: Stage): string {
   // text on a dark background; status is read at a glance in a narrow table cell.
   switch (stage) {
     case 'done':
-      return 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-300'
+      return 'bg-green-50 text-green-800 ring-1 ring-green-300'
     case 'inProgress':
-      return 'bg-orange-50 text-orange-800 ring-1 ring-orange-300'
+      return 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-300'
     case 'notStarted':
     case 'committed':
-      return 'bg-blue-50 text-blue-800 ring-1 ring-blue-300'
+      return 'bg-slate-100 text-slate-700 ring-1 ring-slate-300'
     case 'backlog':
     case 'ideas':
-      return 'bg-slate-100 text-slate-700 ring-1 ring-slate-300'
+      return 'bg-violet-50 text-violet-800 ring-1 ring-violet-300'
     case 'explore':
-      return 'bg-yellow-50 text-yellow-800 ring-1 ring-yellow-300'
+      return 'bg-amber-50 text-amber-800 ring-1 ring-amber-300'
     case 'readyToCommit':
       return 'bg-stone-100 text-stone-800 ring-1 ring-stone-300'
   }
 }
 
-/** Small card-symbol dot colour by rollup bucket. */
+/** Small card-symbol dot colour by rollup bucket, on the progress segment tones. */
 export const BUCKET_DOT: Record<Stage, string> = {
-  backlog: 'bg-slate-400',
-  ideas: 'bg-slate-400',
-  explore: 'bg-solid-yellow-500',
-  readyToCommit: 'bg-stone-500',
-  notStarted: 'bg-solid-blue-500',
-  committed: 'bg-solid-blue-500',
-  inProgress: 'bg-solid-orange-500',
-  done: 'bg-solid-emerald-600',
+  backlog: 'bg-chart-ideas',
+  ideas: 'bg-chart-ideas',
+  explore: 'bg-chart-explore',
+  readyToCommit: 'bg-chart-ready-to-commit',
+  notStarted: 'bg-chart-committed',
+  committed: 'bg-chart-committed',
+  inProgress: 'bg-chart-in-progress',
+  done: 'bg-chart-done',
 }
 
 /** Top accent colour for a top-level column, by workflow stage. */
@@ -494,24 +495,24 @@ export const STAGE_COLUMN: Record<
 > = {
   backlog: {
     surface: 'border-discovery-ideas-border bg-discovery-ideas-surface',
-    header: 'bg-discovery-ideas-header text-slate-900',
-    count: 'bg-surface text-slate-800 ring-1 ring-slate-300',
-    fold: 'text-slate-800 hover:bg-slate-400/40 hover:text-slate-950',
-    info: 'text-slate-700 hover:bg-slate-400/40 hover:text-slate-950',
+    header: 'bg-discovery-ideas-header text-violet-950',
+    count: 'bg-surface text-violet-800 ring-1 ring-violet-300',
+    fold: 'text-violet-800 hover:bg-violet-300/40 hover:text-violet-950',
+    info: 'text-violet-700 hover:bg-violet-300/40 hover:text-violet-950',
   },
   ideas: {
     surface: 'border-discovery-ideas-border bg-discovery-ideas-surface',
-    header: 'bg-discovery-ideas-header text-slate-900',
-    count: 'bg-surface text-slate-800 ring-1 ring-slate-300',
-    fold: 'text-slate-800 hover:bg-slate-400/40 hover:text-slate-950',
-    info: 'text-slate-700 hover:bg-slate-400/40 hover:text-slate-950',
+    header: 'bg-discovery-ideas-header text-violet-950',
+    count: 'bg-surface text-violet-800 ring-1 ring-violet-300',
+    fold: 'text-violet-800 hover:bg-violet-300/40 hover:text-violet-950',
+    info: 'text-violet-700 hover:bg-violet-300/40 hover:text-violet-950',
   },
   explore: {
     surface: 'border-discovery-explore-border bg-discovery-explore-surface',
-    header: 'bg-discovery-explore-header text-yellow-950',
-    count: 'bg-surface text-yellow-900 ring-1 ring-yellow-400',
-    fold: 'text-yellow-900 hover:bg-yellow-400/50 hover:text-yellow-950',
-    info: 'text-yellow-800 hover:bg-yellow-400/50 hover:text-yellow-950',
+    header: 'bg-discovery-explore-header text-amber-950',
+    count: 'bg-surface text-amber-900 ring-1 ring-amber-400',
+    fold: 'text-amber-900 hover:bg-amber-400/40 hover:text-amber-950',
+    info: 'text-amber-800 hover:bg-amber-400/40 hover:text-amber-950',
   },
   readyToCommit: {
     surface: 'border-discovery-ready-border bg-discovery-ready-surface',
@@ -521,32 +522,32 @@ export const STAGE_COLUMN: Record<
     info: 'text-stone-700 hover:bg-stone-400/50 hover:text-stone-950',
   },
   committed: {
-    surface: 'border-blue-200 bg-blue-50/50',
-    header: 'bg-blue-200 text-blue-950',
-    count: 'bg-surface text-blue-800 ring-1 ring-blue-300',
-    fold: 'text-blue-800 hover:bg-blue-300/60 hover:text-blue-950',
-    info: 'text-blue-700 hover:bg-blue-300/60 hover:text-blue-950',
+    surface: 'border-slate-300 bg-slate-50/60',
+    header: 'bg-slate-200 text-slate-900',
+    count: 'bg-surface text-slate-800 ring-1 ring-slate-300',
+    fold: 'text-slate-800 hover:bg-slate-300/60 hover:text-slate-950',
+    info: 'text-slate-700 hover:bg-slate-300/60 hover:text-slate-950',
   },
   notStarted: {
-    surface: 'border-blue-200 bg-blue-50/50',
-    header: 'bg-blue-200 text-blue-950',
-    count: 'bg-surface text-blue-800 ring-1 ring-blue-300',
-    fold: 'text-blue-800 hover:bg-blue-300/60 hover:text-blue-950',
-    info: 'text-blue-700 hover:bg-blue-300/60 hover:text-blue-950',
+    surface: 'border-slate-300 bg-slate-50/60',
+    header: 'bg-slate-200 text-slate-900',
+    count: 'bg-surface text-slate-800 ring-1 ring-slate-300',
+    fold: 'text-slate-800 hover:bg-slate-300/60 hover:text-slate-950',
+    info: 'text-slate-700 hover:bg-slate-300/60 hover:text-slate-950',
   },
   inProgress: {
-    surface: 'border-orange-200 bg-orange-50/50',
-    header: 'bg-orange-200 text-orange-950',
-    count: 'bg-surface text-orange-800 ring-1 ring-orange-300',
-    fold: 'text-orange-800 hover:bg-orange-300/60 hover:text-orange-950',
-    info: 'text-orange-700 hover:bg-orange-300/60 hover:text-orange-950',
+    surface: 'border-indigo-200 bg-indigo-50/60',
+    header: 'bg-indigo-200 text-indigo-950',
+    count: 'bg-surface text-indigo-800 ring-1 ring-indigo-300',
+    fold: 'text-indigo-800 hover:bg-indigo-300/60 hover:text-indigo-950',
+    info: 'text-indigo-700 hover:bg-indigo-300/60 hover:text-indigo-950',
   },
   done: {
-    surface: 'border-emerald-200 bg-emerald-50/40',
-    header: 'bg-emerald-200 text-emerald-950',
-    count: 'bg-surface text-emerald-800 ring-1 ring-emerald-300',
-    fold: 'text-emerald-800 hover:bg-emerald-300/60 hover:text-emerald-950',
-    info: 'text-emerald-700 hover:bg-emerald-300/60 hover:text-emerald-950',
+    surface: 'border-green-200 bg-green-50/60',
+    header: 'bg-green-200 text-green-950',
+    count: 'bg-surface text-green-800 ring-1 ring-green-300',
+    fold: 'text-green-800 hover:bg-green-300/60 hover:text-green-950',
+    info: 'text-green-700 hover:bg-green-300/60 hover:text-green-950',
   },
 }
 
@@ -556,41 +557,51 @@ export const STAGE_COLUMN: Record<
  * it without changing a stage's meaning. The role tokens in index.css/dark.css carry the light and
  * dark answers; the rest of the column furniture keeps the stage's contrast-safe ink.
  */
-const initiativeBlueColumn: (typeof STAGE_COLUMN)[Stage] = {
-  surface: 'border-blue-300 bg-initiative-committed-surface',
-  header: 'bg-initiative-committed-header text-blue-950',
-  count: 'bg-surface text-blue-900 ring-1 ring-blue-400',
-  fold: 'text-blue-900 hover:bg-blue-400/50 hover:text-blue-950',
-  info: 'text-blue-800 hover:bg-blue-400/50 hover:text-blue-950',
+const initiativeCommittedColumn: (typeof STAGE_COLUMN)[Stage] = {
+  surface: 'border-slate-300 bg-initiative-committed-surface',
+  header: 'bg-initiative-committed-header text-slate-900',
+  count: 'bg-surface text-slate-900 ring-1 ring-slate-400',
+  fold: 'text-slate-900 hover:bg-slate-400/40 hover:text-slate-950',
+  info: 'text-slate-800 hover:bg-slate-400/40 hover:text-slate-950',
 }
 
 export const INITIATIVE_STAGE_COLUMN: Record<Stage, (typeof STAGE_COLUMN)[Stage]> = {
   ...STAGE_COLUMN,
-  committed: initiativeBlueColumn,
-  notStarted: initiativeBlueColumn,
+  committed: initiativeCommittedColumn,
+  notStarted: initiativeCommittedColumn,
   inProgress: {
-    surface: 'border-orange-300 bg-initiative-inprogress-surface',
-    header: 'bg-initiative-inprogress-header text-orange-950',
-    count: 'bg-surface text-orange-900 ring-1 ring-orange-400',
-    fold: 'text-orange-900 hover:bg-orange-400/50 hover:text-orange-950',
-    info: 'text-orange-900 hover:bg-orange-400/50 hover:text-orange-950',
+    surface: 'border-indigo-300 bg-initiative-inprogress-surface',
+    header: 'bg-initiative-inprogress-header text-indigo-950',
+    count: 'bg-surface text-indigo-900 ring-1 ring-indigo-400',
+    fold: 'text-indigo-900 hover:bg-indigo-400/40 hover:text-indigo-950',
+    info: 'text-indigo-900 hover:bg-indigo-400/40 hover:text-indigo-950',
   },
   done: {
-    surface: 'border-emerald-300 bg-initiative-done-surface',
-    header: 'bg-initiative-done-header text-emerald-950',
-    count: 'bg-surface text-emerald-900 ring-1 ring-emerald-400',
-    fold: 'text-emerald-900 hover:bg-emerald-400/50 hover:text-emerald-950',
-    info: 'text-emerald-900 hover:bg-emerald-400/50 hover:text-emerald-950',
+    surface: 'border-green-300 bg-initiative-done-surface',
+    header: 'bg-initiative-done-header text-green-950',
+    count: 'bg-surface text-green-900 ring-1 ring-green-400',
+    fold: 'text-green-900 hover:bg-green-400/40 hover:text-green-950',
+    info: 'text-green-900 hover:bg-green-400/40 hover:text-green-950',
   },
 }
 
 /**
- * Stage colours for stacked displays: progress bars, the Cumulative Flow diagram, the drawer's
- * Flow split and dashboard chart marks. They are the same six-family palette as the columns, so a
- * Delivery progress bar reads Committed blue, In Progress burnt terracotta and Done emerald — and
- * never borrows a hue from Discovery's slate, yellow or taupe.
+ * Segment colours for progress bars, the Cumulative Flow diagram, the drawer's Flow split and
+ * dashboard chart marks. Each stage reads its own six-family column hue in a lighter segment tone
+ * (Stitch's unified palette review, project 448764971023719070): Committed slate, In Progress
+ * indigo and Done green sit closer to the pale column surfaces, while Discovery's violet, amber
+ * and taupe are never borrowed by Delivery.
  */
-export const STAGE_STACK: Record<Stage, string> = STAGE_COLOR
+export const STAGE_STACK: Record<Stage, string> = {
+  backlog: 'var(--color-chart-ideas, #a855f7)',
+  ideas: 'var(--color-chart-ideas, #a855f7)',
+  explore: 'var(--color-chart-explore, #f59e0b)',
+  readyToCommit: 'var(--color-chart-ready-to-commit, #a8a29e)',
+  notStarted: 'var(--color-chart-committed, #94a3b8)',
+  committed: 'var(--color-chart-committed, #94a3b8)',
+  inProgress: 'var(--color-chart-in-progress, #6366f1)',
+  done: 'var(--color-chart-done, #22c55e)',
+}
 
 /**
  * A lane body, tinted by the stage it belongs to. The stage is then legible from the
@@ -616,14 +627,14 @@ export const STAGE_STACK: Record<Stage, string> = STAGE_COLOR
  * name on the tint vanished into it. The work is still what the eye catches first.
  */
 export const STAGE_SURFACE: Record<Stage, string> = {
-  backlog: 'bg-slate-200/80',
-  ideas: 'bg-slate-200/80',
-  explore: 'bg-yellow-100/70',
+  backlog: 'bg-violet-200/80',
+  ideas: 'bg-violet-200/80',
+  explore: 'bg-amber-100/70',
   readyToCommit: 'bg-stone-100/70',
-  notStarted: 'bg-blue-100/70',
-  committed: 'bg-blue-100/70',
-  inProgress: 'bg-orange-100/70',
-  done: 'bg-emerald-100/70',
+  notStarted: 'bg-slate-100/70',
+  committed: 'bg-slate-100/70',
+  inProgress: 'bg-indigo-100/70',
+  done: 'bg-green-100/70',
 }
 
 /**
@@ -634,34 +645,34 @@ export const STAGE_SURFACE: Record<Stage, string> = {
  * stage it is; the pill only says how many are in it.
  */
 export const STAGE_PILL: Record<Stage, string> = {
-  backlog: 'bg-slate-200/80 text-slate-700 ring-1 ring-slate-300/70',
-  ideas: 'bg-slate-200/80 text-slate-700 ring-1 ring-slate-300/70',
-  explore: 'bg-yellow-100 text-yellow-700 ring-1 ring-yellow-200',
+  backlog: 'bg-violet-100 text-violet-700 ring-1 ring-violet-200',
+  ideas: 'bg-violet-100 text-violet-700 ring-1 ring-violet-200',
+  explore: 'bg-amber-100 text-amber-700 ring-1 ring-amber-200',
   readyToCommit: 'bg-stone-100 text-stone-800 ring-1 ring-stone-200',
-  notStarted: 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
-  committed: 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
-  inProgress: 'bg-orange-100 text-orange-700 ring-1 ring-orange-200',
-  done: 'bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200',
+  notStarted: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200',
+  committed: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200',
+  inProgress: 'bg-indigo-100 text-indigo-700 ring-1 ring-indigo-200',
+  done: 'bg-green-100 text-green-700 ring-1 ring-green-200',
 }
 
 /** The dot that marks a lane's stage in its header. */
 export const STAGE_DOT: Record<Stage, string> = {
-  backlog: 'bg-solid-slate-500',
-  ideas: 'bg-solid-slate-500',
-  explore: 'bg-solid-yellow-500',
-  readyToCommit: 'bg-stone-500',
-  notStarted: 'bg-solid-blue-500',
-  committed: 'bg-solid-blue-500',
-  inProgress: 'bg-solid-orange-500',
-  done: 'bg-solid-emerald-600',
+  backlog: 'bg-stage-ideas',
+  ideas: 'bg-stage-ideas',
+  explore: 'bg-stage-explore',
+  readyToCommit: 'bg-stage-ready-to-commit',
+  notStarted: 'bg-stage-committed',
+  committed: 'bg-stage-committed',
+  inProgress: 'bg-stage-in-progress',
+  done: 'bg-stage-done',
 }
 
 /**
- * The dot a row wears for an item's standing — done, under way, or not yet. `statusOf`'s three
- * answers, in the three colours the ramp gives them and the grey it starts from.
+ * The dot a row wears for an item's standing — done, under way, or not yet — on the same
+ * progress segment tones as the Delivery columns.
  */
 export function statusDot(status: { resolved: boolean; started: boolean }): string {
-  return status.resolved ? 'bg-solid-emerald-600' : status.started ? 'bg-solid-orange-500' : 'bg-slate-400'
+  return status.resolved ? 'bg-chart-done' : status.started ? 'bg-chart-in-progress' : 'bg-chart-committed'
 }
 
 /**

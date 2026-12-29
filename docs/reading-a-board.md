@@ -119,8 +119,8 @@ uncluttered.
   section below the card footer; each row ticks its criterion directly without opening or dragging
   the card. A lane's info tooltip describes only that lane's own policy and own criteria, so a
   subcolumn that merely inherits its parent's gate does not repeat them there. The info glyph
-  itself takes its column stage's offset ink — slate for Ideas, yellow for Explore, taupe for
-  Ready to commit, blue for Committed, orange for In Progress or emerald for Done — and is white
+  itself takes its column stage's offset ink — violet for Ideas, amber for Explore, taupe for
+  Ready to commit, slate for Committed, indigo for In Progress or green for Done — and is white
   on an over-limit header. [The stage colour style guide](stage-colour-style-guide.md) records
   the six families and their light and dark tokens.
 - **Compact** is one line per card: a type-tinted left accent slice with its 4px cap and the type's
@@ -685,10 +685,11 @@ counts once — however many levels of decomposition sit above it — and an arc
 completed still counts, so filing away finished work does not lower a parent's progress.
 **Cancelled** delivery items and **discarded** discovery options are not in the counts at all —
 dropped without claiming the work was finished — so they cannot flatter the bar or the percentage. The bar's title and accessible name carry every
-count. The same bar, in the same order and the Delivery column palette, is drawn on the card face,
-at **Summary**, and under the drawer's **Relationships** tab: emerald for Done, burnt terracotta
-for In Progress and blue for Committed — the same three colours as the **Cumulative Flow** diagram
-in the Flow view and the Delivery columns themselves. The child pips beside it use the same palette.
+count. The same bar, in the same order and the unified stage palette, is drawn on the card face,
+at **Summary**, and under the drawer's **Relationships** tab: green for Done, indigo for In
+Progress and slate for Committed — the same three families as the **Cumulative Flow** diagram in
+the Flow view and the Delivery columns themselves, in lighter progress segment tones. The child
+pips beside it use the same palette.
 At **Summary** the bar and percentage stand without an item-count line; the count
 stays in the bar's accessible name and in the drawer's reading.
 

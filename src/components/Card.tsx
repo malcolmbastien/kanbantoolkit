@@ -735,8 +735,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
     ? 'border-rose-300'
     : summary.done
       ? wide
-        ? 'border-emerald-300'
-        : 'border-emerald-200/80'
+        ? 'border-green-300'
+        : 'border-green-200/80'
       : 'border-slate-200'
   // A blocked card's entire surface takes the rose wash, with the header a step stronger.
   const cardSurface = blocked ? 'bg-rose-50' : 'bg-surface'
@@ -1176,7 +1176,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                 ? undefined
                 : cn(
                     'cursor-pointer hover:shadow-md',
-                    blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
+                    blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-green-300' : 'hover:border-slate-400',
                   ),
               selectedFocus &&
                 'border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]',
@@ -1212,7 +1212,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             ? 'cursor-default'
             : cn(
                 'cursor-pointer hover:shadow-sm',
-                blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
+                blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-green-300' : 'hover:border-slate-400',
               ),
           selectionCls,
           lockCls,
@@ -1306,7 +1306,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             ? 'cursor-default'
             : cn(
                 'cursor-pointer hover:shadow-sm',
-                blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
+                blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-green-300' : 'hover:border-slate-400',
               ),
           selectionCls,
           lockCls,
@@ -1865,7 +1865,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           ? 'cursor-default'
           : cn(
               'cursor-pointer hover:shadow-md',
-              blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-emerald-300' : 'hover:border-slate-400',
+              blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-green-300' : 'hover:border-slate-400',
             ),
         selectionCls,
         lockCls,

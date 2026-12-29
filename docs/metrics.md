@@ -282,7 +282,7 @@ Rules that need writing down and testing:
 
 - **One toolbar** above the panels: range, flow, and the definition of the four headline numbers.
 - Panels in the current visual language: white card, uppercase title, one line of explanation.
-  Delivery charts and progress marks use the same six-family column palette (`STAGE_STACK`): Committed blue, In Progress burnt terracotta and Done emerald, with themed track, gridline and axis tokens (`--color-chart-*`). Board columns and chips use the same palette; Discovery keeps slate, yellow and taupe so all six stage families stay distinct across both boards.
+  Delivery charts and progress marks use the unified six-stage palette (`STAGE_STACK`) in Stitch's lighter segment tones: Done green, In Progress indigo and Committed slate, with themed track, gridline and axis tokens (`--color-chart-{track,grid,axis}`). Board columns and chips use the same stage families at their deeper accents; Discovery keeps violet, amber and taupe so all six stage families stay distinct across both boards.
 - Every dot and every aging row opens the card panel.
 - The empty and thin states are sentences, not blank axes: what is missing, and what would make it
   appear.

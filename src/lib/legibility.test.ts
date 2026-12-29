@@ -121,17 +121,21 @@ describe('legibility', () => {
     }
     const surface = token('surface')
     const ground = token('ground')
-    // The dark theme's column surfaces, in the same classes the board draws: Ideas slate-50/60,
-
-    // Explore yellow-50/60, Ready to commit stone-50/60, Committed blue-50/50, In Progress
-    // orange-50/50 and Done emerald-50/40.
+    // The dark theme's column surfaces, in the same tokens the board draws: Discovery uses its
+    // warm-canvas role tokens (solid composites of Stitch's translucent fills), while Delivery
+    // uses the Slate, Indigo and Green families at their column washes.
+    const hexToken = (name: string): string => {
+      const match = new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6});`).exec(darkCss)
+      expect(match, `dark.css defines --color-${name}`).not.toBeNull()
+      return match![1]
+    }
     const columns = [
-      ['Ideas', blend(token('slate-50'), ground, 0.6)],
-      ['Explore', blend(token('yellow-50'), ground, 0.6)],
-      ['Ready to commit', blend(token('stone-50'), ground, 0.6)],
-      ['Committed', blend(token('blue-50'), ground, 0.5)],
-      ['In Progress', blend(token('orange-50'), ground, 0.5)],
-      ['Done', blend(token('emerald-50'), ground, 0.4)],
+      ['Ideas', hexToken('discovery-ideas-surface')],
+      ['Explore', hexToken('discovery-explore-surface')],
+      ['Ready to commit', hexToken('discovery-ready-surface')],
+      ['Committed', blend(token('slate-50'), ground, 0.6)],
+      ['In Progress', blend(token('indigo-50'), ground, 0.6)],
+      ['Done', blend(token('green-50'), ground, 0.6)],
     ] as const
     expect(contrastRatio(surface, ground), 'card over the dark ground').toBeGreaterThanOrEqual(1.3)
     for (const [stage, column] of columns) {
@@ -139,14 +143,14 @@ describe('legibility', () => {
     }
   })
 
-  it('keeps the darker Discovery column headers and controls readable on warm paper', () => {
+  it('keeps the Discovery column headers and controls readable on warm paper', () => {
     const pairs: Array<[string, string, string]> = [
-      ['Ideas header ink', '#0f172a', '#cbd5e1'],
-      ['Ideas fold ink', '#1e293b', '#cbd5e1'],
-      ['Ideas info ink', '#334155', '#cbd5e1'],
-      ['Explore header ink', '#422006', '#fde047'],
-      ['Explore fold ink', '#713f12', '#fde047'],
-      ['Explore info ink', '#854d0e', '#fde047'],
+      ['Ideas header ink', '#2e1065', '#e9d5ff'],
+      ['Ideas fold ink', '#5b21b6', '#e9d5ff'],
+      ['Ideas info ink', '#6d28d9', '#e9d5ff'],
+      ['Explore header ink', '#451a03', '#fde68a'],
+      ['Explore fold ink', '#78350f', '#fde68a'],
+      ['Explore info ink', '#92400e', '#fde68a'],
       ['Ready header ink', '#292524', '#e7e5e4'],
       ['Ready fold ink', '#292524', '#e7e5e4'],
       ['Ready info ink', '#44403c', '#e7e5e4'],
@@ -154,11 +158,22 @@ describe('legibility', () => {
     for (const [name, ink, ground] of pairs) {
       expect(contrastRatio(ink, ground), name).toBeGreaterThanOrEqual(CONTRAST_FLOOR)
     }
-    expect(darkCss).toMatch(/--color-discovery-ideas-surface:\s*#1c1f23;/)
-    expect(darkCss).toMatch(/--color-discovery-explore-surface:\s*#262116;/)
+    expect(indexCss).toMatch(/--color-discovery-ideas-surface:\s*#faf5ff;/)
+    expect(indexCss).toMatch(/--color-discovery-ideas-header:\s*#e9d5ff;/)
+    expect(indexCss).toMatch(/--color-discovery-ideas-border:\s*#a855f7;/)
+    expect(indexCss).toMatch(/--color-discovery-explore-surface:\s*#fffbeb;/)
+    expect(indexCss).toMatch(/--color-discovery-explore-header:\s*#fde68a;/)
+    expect(indexCss).toMatch(/--color-discovery-explore-border:\s*#f59e0b;/)
+    expect(indexCss).toMatch(/--color-discovery-ready-surface:\s*#f5f5f4;/)
+    expect(indexCss).toMatch(/--color-discovery-ready-header:\s*#e7e5e4;/)
+    expect(indexCss).toMatch(/--color-discovery-ready-border:\s*#78716c;/)
+    expect(darkCss).toMatch(/--color-discovery-ideas-surface:\s*#231636;/)
+    expect(darkCss).toMatch(/--color-discovery-ideas-border:\s*#6b21a8;/)
+    expect(darkCss).toMatch(/--color-discovery-explore-surface:\s*#2c1a0f;/)
+    expect(darkCss).toMatch(/--color-discovery-explore-border:\s*#92400e;/)
     expect(darkCss).toMatch(/--color-discovery-ready-surface:\s*#1c1917;/)
     expect(darkCss).toMatch(/--color-discovery-ready-header:\s*#292524;/)
-    expect(darkCss).toMatch(/--color-discovery-ready-border:\s*#a8a29e;/)
+    expect(darkCss).toMatch(/--color-discovery-ready-border:\s*#57534e;/)
   })
 
   it('keeps the Discovery sub-nav ink readable on its warm bar in both themes', () => {
@@ -178,30 +193,35 @@ describe('legibility', () => {
   })
 
   it('defines the six stage accent tokens in both themes', () => {
-    // Stitch's six stage families are the one source for accents: Ideas slate, Explore yellow,
-    // Ready to commit warm taupe, Committed blue, In Progress orange and Done emerald. Inline
-    // stage marks use these variables so light and dark resolve without a second palette in script.
+    // Stitch's unified six-stage palette is the one source for accents: Ideas plum/violet,
+    // Explore amber, Ready to commit warm taupe, Committed slate, In Progress indigo and Done
+    // green. Inline stage marks use these variables so light and dark resolve without a second
+    // palette in script.
     const accents = [
-      ['ideas', 'ideas', '#64748b', '#94a3b8'],
-      ['explore', 'explore', '#ca8a04', '#facc15'],
+      ['ideas', 'ideas', '#7e22ce', '#c084fc'],
+      ['explore', 'explore', '#b45309', '#fbbf24'],
       ['ready-to-commit', 'readyToCommit', '#78716c', '#a8a29e'],
-      ['committed', 'committed', '#1d4ed8', '#60a5fa'],
-      ['in-progress', 'inProgress', '#c2410c', '#fb923c'],
-      ['done', 'done', '#047857', '#34d399'],
+      ['committed', 'committed', '#64748b', '#94a3b8'],
+      ['in-progress', 'inProgress', '#4f46e5', '#818cf8'],
+      ['done', 'done', '#15803d', '#4ade80'],
     ] as const
     for (const [name, stage, light, dark] of accents) {
+      expect(indexCss, `light ${name}`).toMatch(new RegExp(`--color-stage-${name}:\\s*${light};`))
       expect(darkCss, `dark ${name}`).toMatch(new RegExp(`--color-stage-${name}:\\s*${dark};`))
       expect(STAGE_COLOR[stage], `light ${name}`).toBe(`var(--color-stage-${name}, ${light})`)
     }
   })
 
-  it('uses the Delivery column palette for progress, with six unique stage families', () => {
-    // Progress bars, pips and chart marks read the same family as their column: Committed blue,
-    // In Progress burnt terracotta and Done emerald. Discovery keeps slate, yellow and taupe, so
-    // all six stage families stay distinct across both boards.
-    expect(STAGE_STACK.committed).toBe('var(--color-stage-committed, #1d4ed8)')
-    expect(STAGE_STACK.inProgress).toBe('var(--color-stage-in-progress, #c2410c)')
-    expect(STAGE_STACK.done).toBe('var(--color-stage-done, #047857)')
+  it('uses Stitch unified six-stage palette with lighter progress segment tones', () => {
+    // Progress bars, pips and chart marks use the same six stage families as the columns, in the
+    // lighter segment tone Stitch calibrated for progress over pale surfaces. Six families stay
+    // unique across both boards: Discovery violet/amber/taupe, Delivery slate/indigo/green.
+    expect(STAGE_STACK.ideas).toBe('var(--color-chart-ideas, #a855f7)')
+    expect(STAGE_STACK.explore).toBe('var(--color-chart-explore, #f59e0b)')
+    expect(STAGE_STACK.readyToCommit).toBe('var(--color-chart-ready-to-commit, #a8a29e)')
+    expect(STAGE_STACK.committed).toBe('var(--color-chart-committed, #94a3b8)')
+    expect(STAGE_STACK.inProgress).toBe('var(--color-chart-in-progress, #6366f1)')
+    expect(STAGE_STACK.done).toBe('var(--color-chart-done, #22c55e)')
     expect(
       new Set([
         STAGE_COLOR.ideas,
@@ -212,8 +232,17 @@ describe('legibility', () => {
         STAGE_COLOR.done,
       ]).size,
     ).toBe(6)
-    expect(indexCss).not.toMatch(/--color-chart-(?:committed|in-progress|done):/)
-    expect(darkCss).not.toMatch(/--color-chart-(?:committed|in-progress|done):/)
+    for (const [name, light, dark] of [
+      ['ideas', '#a855f7', '#c084fc'],
+      ['explore', '#f59e0b', '#fbbf24'],
+      ['ready-to-commit', '#a8a29e', '#78716c'],
+      ['committed', '#94a3b8', '#64748b'],
+      ['in-progress', '#6366f1', '#818cf8'],
+      ['done', '#22c55e', '#4ade80'],
+    ] as const) {
+      expect(indexCss, `light segment ${name}`).toMatch(new RegExp(`--color-chart-${name}:\\s*${light};`))
+      expect(darkCss, `dark segment ${name}`).toMatch(new RegExp(`--color-chart-${name}:\\s*${dark};`))
+    }
     for (const [name, light, dark] of [
       ['track', '#e2e8f0', '#334155'],
       ['grid', '#f1f5f9', '#1e293b'],
@@ -223,7 +252,7 @@ describe('legibility', () => {
       expect(darkCss, `dark ${name}`).toMatch(new RegExp(`--color-chart-${name}:\\s*${dark};`))
     }
     // The three Delivery progress marks stay distinguishable on light and dark surfaces.
-    for (const [ink, ground] of [['#1d4ed8', '#ffffff'], ['#c2410c', '#ffffff'], ['#047857', '#ffffff'], ['#60a5fa', '#272e39'], ['#fb923c', '#272e39'], ['#34d399', '#272e39']] as const) {
+    for (const [ink, ground] of [['#94a3b8', '#ffffff'], ['#6366f1', '#ffffff'], ['#22c55e', '#ffffff'], ['#64748b', '#272e39'], ['#818cf8', '#272e39'], ['#4ade80', '#272e39']] as const) {
       expect(contrastRatio(ink, ground)).toBeGreaterThanOrEqual(2.2)
     }
   })
@@ -244,11 +273,14 @@ describe('legibility', () => {
     const grounds = {
       white: '#ffffff',
       'slate-50 — the item panel': '#f8fafc',
-      'slate-50 — the ideas column': '#f8fafc',
+      'violet-50 — the ideas column': '#faf5ff',
+      'amber-50 — the explore column': '#fffbeb',
+      'stone-100 — the ready to commit column': '#f5f5f4',
+      'slate-50 — the committed column': '#f8fafc',
+      'indigo-50 — the in-progress column': '#eef2ff',
+      'green-50 — the done column': '#f0fdf4',
       'slate-100 — the workspace ground': '#f1f5f9',
       'slate-200 — the workspace ground, behind the section labels': '#e2e8f0',
-      'orange-50 — the in-progress column': '#fff7ed',
-      'emerald-50 — the done column': '#ecfdf5',
     }
     const text = '#475569' // slate-600
     for (const [name, ground] of Object.entries(grounds)) {

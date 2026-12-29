@@ -93,8 +93,8 @@ test('Discovery wears a warm scratchpad canvas, a mode bar and dashed lanes', as
   const ideas = laneRegion(page, 'Ideas', 'Discovery')
   expect(await ideas.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe('dashed')
   for (const [name, surface, border, header] of [
-    ['Ideas', 'rgb(233, 237, 243)', 'rgb(148, 163, 184)', 'rgb(203, 213, 225)'],
-    ['Explore', 'rgb(248, 241, 199)', 'rgb(234, 179, 8)', 'rgb(253, 224, 71)'],
+    ['Ideas', 'rgb(250, 245, 255)', 'rgb(168, 85, 247)', 'rgb(233, 213, 255)'],
+    ['Explore', 'rgb(255, 251, 235)', 'rgb(245, 158, 11)', 'rgb(253, 230, 138)'],
     ['Ready to commit', 'rgb(245, 245, 244)', 'rgb(120, 113, 108)', 'rgb(231, 229, 228)'],
   ] as const) {
     const column = laneRegion(page, name, 'Discovery')
@@ -216,10 +216,10 @@ test('Discovery keeps its warm sub-nav and canvas in the dark theme', async ({ p
   expect(await option.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(36, 33, 29)')
   const ground = await view.evaluate((element) => getComputedStyle(element).backgroundColor)
   expect(ground).toBe('rgb(28, 26, 23)')
-  // Ideas and Explore keep their previous dark surfaces and headers; Ready to commit takes taupe.
+  // Discovery keeps its own three families in dark: violet Ideas, amber Explore and taupe Ready.
   for (const [name, surface, header] of [
-    ['Ideas', 'rgb(28, 31, 35)', 'rgb(53, 62, 74)'],
-    ['Explore', 'rgb(38, 33, 22)', 'rgb(83, 67, 28)'],
+    ['Ideas', 'rgb(35, 22, 54)', 'rgb(63, 42, 107)'],
+    ['Explore', 'rgb(44, 26, 15)', 'rgb(120, 53, 15)'],
     ['Ready to commit', 'rgb(28, 25, 23)', 'rgb(41, 37, 36)'],
   ] as const) {
     const column = laneRegion(page, name, 'Discovery')

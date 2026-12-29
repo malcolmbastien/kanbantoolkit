@@ -120,12 +120,12 @@
    * washes, headers and dashed borders step darker for separation without changing the stage
    * accents or the dark theme.
    */
-  --color-discovery-ideas-surface: #e9edf3;
-  --color-discovery-ideas-header: #cbd5e1;
-  --color-discovery-ideas-border: #94a3b8;
-  --color-discovery-explore-surface: #f8f1c7;
-  --color-discovery-explore-header: #fde047;
-  --color-discovery-explore-border: #eab308;
+  --color-discovery-ideas-surface: #faf5ff;
+  --color-discovery-ideas-header: #e9d5ff;
+  --color-discovery-ideas-border: #a855f7;
+  --color-discovery-explore-surface: #fffbeb;
+  --color-discovery-explore-header: #fde68a;
+  --color-discovery-explore-border: #f59e0b;
   --color-discovery-ready-surface: #f5f5f4;
   --color-discovery-ready-header: #e7e5e4;
   --color-discovery-ready-border: #78716c;
@@ -155,30 +155,37 @@
    * the strategic flow reads apart before a column is read. Role tokens keep the light and dark
    * answers explicit: in the dark theme they stay lower, not lighter.
    */
-  --color-initiative-committed-surface: #dbeafe;
-  --color-initiative-committed-header: #93c5fd;
-  --color-initiative-inprogress-surface: #ffedd5;
-  --color-initiative-inprogress-header: #fdba74;
-  --color-initiative-done-surface: #d1fae5;
-  --color-initiative-done-header: #6ee7b7;
+  --color-initiative-committed-surface: #e2e8f0;
+  --color-initiative-committed-header: #cbd5e1;
+  --color-initiative-inprogress-surface: #e0e7ff;
+  --color-initiative-inprogress-header: #a5b4fc;
+  --color-initiative-done-surface: #dcfce7;
+  --color-initiative-done-header: #86efac;
 
   /*
    * Stage accents: one hue per stage family, with Stitch's light and dark answers. The header and
    * surface tints come from the Tailwind steps; these carry the accent bar, dot, chart band and
    * Timeline border so a stage reads the same wherever its colour appears.
    */
-  --color-stage-ideas: #64748b;
-  --color-stage-explore: #ca8a04;
+  --color-stage-ideas: #7e22ce;
+  --color-stage-explore: #b45309;
   --color-stage-ready-to-commit: #78716c;
-  --color-stage-committed: #1d4ed8;
-  --color-stage-in-progress: #c2410c;
-  --color-stage-done: #047857;
+  --color-stage-committed: #64748b;
+  --color-stage-in-progress: #4f46e5;
+  --color-stage-done: #15803d;
 
   /*
-   * Neutral chart furniture for Delivery charts. Stage bands themselves read the same
-   * --color-stage-* accents as the board columns, so progress matches the Delivery columns and
-   * every one of the six stage families stays unique across Discovery and Delivery.
+   * Progress and chart marks use the six-stage families from Stitch's unified palette review
+   * (project 448764971023719070), in lighter segment tones that sit closer to the pale column
+   * surfaces than the deeper column accents. Six families stay unique across both boards:
+   * Discovery violet/amber/taupe, Delivery slate/indigo/green.
    */
+  --color-chart-ideas: #a855f7;
+  --color-chart-explore: #f59e0b;
+  --color-chart-ready-to-commit: #a8a29e;
+  --color-chart-committed: #94a3b8;
+  --color-chart-in-progress: #6366f1;
+  --color-chart-done: #22c55e;
   --color-chart-track: #e2e8f0;
   --color-chart-grid: #f1f5f9;
   --color-chart-axis: #64748b;

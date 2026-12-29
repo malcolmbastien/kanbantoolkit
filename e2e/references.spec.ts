@@ -171,10 +171,10 @@ test('a card mention chip shows its card mark and follows the target’s current
   }
   await expect(chips.nth(0).locator('[data-card-ref-title]')).toHaveText('Payment retries on soft decline')
   await expect(chips.nth(0).locator('[data-card-ref-status]')).toHaveText('In Progress')
-  await expect(chips.nth(0).locator('[data-card-ref-status]')).toHaveClass(/bg-orange-100/)
+  await expect(chips.nth(0).locator('[data-card-ref-status]')).toHaveClass(/bg-indigo-100/)
   await expect(chips.nth(1).locator('[data-card-ref-title]')).toHaveText('Migrate invoice numbering')
   await expect(chips.nth(1).locator('[data-card-ref-status]')).toHaveText('Committed')
-  await expect(chips.nth(1).locator('[data-card-ref-status]')).toHaveClass(/bg-blue-100/)
+  await expect(chips.nth(1).locator('[data-card-ref-status]')).toHaveClass(/bg-slate-100/)
 
   // Moving the referenced card updates the status badge the next time the source is read.
   await chips.nth(0).click()
@@ -188,5 +188,5 @@ test('a card mention chip shows its card mark and follows the target’s current
   const moved = panel.getByRole('textbox', { name: 'Description' }).locator('[data-card-ref]').nth(0)
   await expect(moved.locator('[data-card-ref-title]')).toHaveText('Payment retries on soft decline')
   await expect(moved.locator('[data-card-ref-status]')).toHaveText('Done')
-  await expect(moved.locator('[data-card-ref-status]')).toHaveClass(/bg-emerald-100/)
+  await expect(moved.locator('[data-card-ref-status]')).toHaveClass(/bg-green-100/)
 })

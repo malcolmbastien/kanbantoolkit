@@ -5,7 +5,7 @@ import { StageProgressBar } from './StageProgressBar'
 import { STAGE_STACK } from '@/lib/colors'
 
 describe('stage progress bars', () => {
-  it('shares the Delivery column and Cumulative Flow palette for the delivery stages', () => {
+  it('shares the unified stage palette for the delivery stages', () => {
     const html = renderToStaticMarkup(
       createElement(StageProgressBar, {
         counts: { total: 4, committed: 1, inProgress: 1, done: 2 },
