@@ -152,11 +152,22 @@ export type DependencyState =
   | 'OpenPlanningRisk'
   | 'OpenLiveBlockage'
 
+/** Whether this item sits in a discovery flow — an option, not committed delivery work. */
+export function inDiscovery(itemId: string, graph: Graph): boolean {
+  return graph.placements.some(
+    (placement) =>
+      placement.itemId === itemId &&
+      isDiscoveryStage(effectiveStage(graph.lanes, placement.laneId)),
+  )
+}
+
 /**
  * Whether `dependentId` may wait on `dependencyId`.
  *
- * A dependency is a relationship *across* the decomposition, never along it. A card that waits
- * on its own parent can never start — the parent is not done until the card is — and a parent
+ * Discovery options are pre-commitment: they have no dependencies in either direction, so their
+ * board connections stay a hierarchy and an option cannot wait on delivery elsewhere. A dependency
+ * between delivery work is a relationship *across* the decomposition, never along it. A card that
+ * waits on its own parent can never start — the parent is not done until the card is — and a parent
  * that waits on its own descendant says only what the rollup already says. Links also may not
  * close a loop through work that already waits: a link is a promise about which of two items
  * finishes first, and work that waits on itself has no first.
@@ -173,6 +184,8 @@ export function canDepend(dependentId: string, dependencyId: string, graph: Grap
   // A filed-away item is not work in play: a new link to or from it would plan around something
   // that has left the board. Existing links stay — they are still a fact about the history.
   if (dependent.archived || dependency.archived) return false
+  // A discovery option is organized by type and tags, not by dependencies.
+  if (inDiscovery(dependentId, graph) || inDiscovery(dependencyId, graph)) return false
   // An existing link is not a new one.
   if (graph.links.some((link) => link.from === dependencyId && link.to === dependentId)) return false
 

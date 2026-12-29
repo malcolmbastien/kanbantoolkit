@@ -31,6 +31,7 @@ import type {
   User,
 } from '../../src/domain/types'
 import { MAX_CRITERIA_CHECKS } from '../../src/domain/exitCriteria'
+import { effectiveStage, isDiscoveryStage } from '../../src/domain/lanes'
 import { safeExternalUrl } from '../../src/domain/externalLink'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import { isFlowColor } from '../../src/domain/flows'
@@ -297,12 +298,18 @@ export function parseWorkspace(input: unknown): Workspace | null {
   if (flows.some((flow) => flow.kind !== 'cards' && flow.kind !== 'initiatives' && flow.kind !== 'discovery')) return null
   if (lanes.length > 0 && flows.length === 0) return null
 
+  const placements = rows<Placement>(raw.placements, 20_000)
+  const discovery = new Set(
+    placements
+      .filter((placement) => isDiscoveryStage(effectiveStage(lanes, placement.laneId)))
+      .map((placement) => placement.itemId),
+  )
   return {
     users: rows<User>(raw.users, 2_000),
     issueTypes: rows<IssueType>(raw.issueTypes, 500),
     items,
     edges: rows<Edge>(raw.edges, 20_000),
-    links: rows<ItemLink>(raw.links, 20_000),
+    links: rows<ItemLink>(raw.links, 20_000).filter((link) => !discovery.has(link.from) && !discovery.has(link.to)),
     periods: rows<Period>(raw.periods, 500),
     objectives: rows<Objective>(raw.objectives, 2_000),
     keyResults: rows<KeyResult>(raw.keyResults, 5_000),
@@ -316,7 +323,7 @@ export function parseWorkspace(input: unknown): Workspace | null {
     boards,
     flows,
     lanes,
-    placements: rows<Placement>(raw.placements, 20_000),
+    placements,
   }
 }
 

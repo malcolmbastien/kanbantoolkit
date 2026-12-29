@@ -488,10 +488,11 @@ with the reason stated when an action is unavailable — without moving the draw
 closes it back to **More**. An unfinished delivery card offers **Cancel**, sending it to the board's
 Archive recorded as **Cancelled** with any optional reason. A discovery option offers only
 **Discard** (never **Cancel**, **Archive** or **Delete**); discarding sends it to the board's Archive
-recorded as **Discarded** with any optional reason. **Overview** opens with a compact **Details** summary — status and column,
+recorded as **Discarded** with any optional reason. Discovery options carry no dependencies in either
+direction; organize them with types and tags until they are committed to delivery. **Overview** opens with a compact **Details** summary — status and column,
 priority, type for a card, parent, people and, when set, tags, target window, due date, external
-link and the creator — with **Expand** / **Collapse** replacing that summary with the full fields
-in place. When
+link and the creator — with **Expand** / **Collapse** turning that summary into the editable version
+of the same facts in the same order, plus any unset fields, with nothing repeated. When
 a due date is overdue, due today or due soon, the summary shows the date itself beside the relative
 due chip:
 status and column, then priority and type sharing one row, then **Parent**, then people, tags,

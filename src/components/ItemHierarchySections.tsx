@@ -26,8 +26,8 @@ export function Section({
   children: React.ReactNode
 }) {
   return (
-    <section className="space-y-2">
-      <div className="flex min-h-6 items-center gap-2">
+    <section className="space-y-1.5">
+      <div className="flex min-h-5 items-center gap-2">
         <Heading className="text-micro font-semibold uppercase tracking-wide text-slate-600">{label}</Heading>
         {count !== undefined && count > 0 && (
           <span className="rounded-full bg-slate-100 px-1.5 text-micro font-semibold tabular-nums text-slate-600">{count}</span>
@@ -69,7 +69,7 @@ export function Field({
 }) {
   const Wrapper = bare ? 'div' : 'label'
   return (
-    <Wrapper data-field={label} className={cn('flex min-w-0 flex-col gap-1', className)}>
+    <Wrapper data-field={label} className={cn('flex min-w-0 flex-col gap-0.5', className)}>
       <span className="text-meta font-medium text-slate-600">{label}</span>
       {children}
       {hint && <span className="text-micro leading-snug text-slate-600">{hint}</span>}

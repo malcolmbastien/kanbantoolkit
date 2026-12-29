@@ -360,7 +360,7 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'add_dependency',
     description:
-      'Make an item wait on another: "this is not done until that is". A dependency runs across the decomposition, never along it — the domain refuses a self-link, a link to a parent or a descendant, and any link that would close a loop. The relationship is recorded in the dependent item’s history, and its revision moves. Refused with 423 while a person has the dependent item open; a link may still be added to an item nobody has open.',
+      'Make a delivery item wait on another: "this is not done until that is". Discovery options cannot have dependencies, and a dependency runs across the decomposition, never along it — the domain refuses a self-link, a link to a parent or a descendant, and any link that would close a loop. The relationship is recorded in the dependent item’s history, and its revision moves. Refused with 423 while a person has the dependent item open; a link may still be added to an item nobody has open.',
     scope: 'items:write',
     action: 'item.write',
     inputSchema: object(

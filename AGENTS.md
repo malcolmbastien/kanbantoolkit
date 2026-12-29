@@ -347,7 +347,8 @@ task-master list            # terminal 2
   The Discovery view works that flow (`view=discovery`), the Delivery view is the existing
   `view=board`, and End-to-end (`view=end-to-end`) is read-only; phone view access shares
   `boardViews`. Options reuse the existing card types or None (default), never the reserved
-  Initiative type or initiative categories until committed to Initiatives. The pure `commitOption`
+  Initiative type or initiative categories until committed to Initiatives. Discovery options have
+  no dependency links in either direction: type and tags organize them until commitment. The pure `commitOption`
   rule (`src/domain/commit.ts`) is the only crossing: it requires Ready to commit, checks exit
   criteria and the target Cards flow's WIP policy, rewrites the one existing placement, logs the
   crossing, and on Initiatives applies the reserved type while recording the old type. Every own
@@ -867,7 +868,8 @@ task-master list            # terminal 2
   initiative so it rolls up.
 - Dependency state is derived from the two endpoints' cells; never store a dependency
   status field. A dependency runs **across** the decomposition, never along it: `canDepend` refuses
-  a self-link, a link to a parent or descendant (the rollup already orders those), and any link
+  a self-link, a link to a parent or descendant (the rollup already orders those), any link touching
+  a discovery option (discovery stays organized by type and tags until commitment), and any link
   that would close a loop through the links and children already there. The picker and the store
   read the same rule, so a target that is offered is a target the write accepts. Attribution never
   counts as WIP. **An objective is served by a root initiative** —

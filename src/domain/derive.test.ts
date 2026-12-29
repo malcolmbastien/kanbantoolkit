@@ -17,6 +17,7 @@ import {
   isArchived,
   isComplete,
   isBlocked,
+  inDiscovery,
   initiativeOf,
   lineageOf,
   openDescendants,
@@ -231,6 +232,14 @@ describe('a dependency never runs along the decomposition', () => {
   it('accepts two cards side by side in the same subtree', () => {
     expect(canDepend('st-email', 'st-sso', g)).toBe(true)
     expect(canDepend('st-email', 'st-signup-form', g)).toBe(true)
+  })
+
+  it('refuses a link to or from a discovery option', () => {
+    // st-ratelimit sits in Nova's Ideas cell; st-signup-form is delivery work on Atlas.
+    expect(inDiscovery('st-ratelimit', g)).toBe(true)
+    expect(inDiscovery('st-signup-form', g)).toBe(false)
+    expect(canDepend('st-signup-form', 'st-ratelimit', g)).toBe(false)
+    expect(canDepend('st-ratelimit', 'st-signup-form', g)).toBe(false)
   })
 
   it('refuses a link to or from an item that has been filed away', () => {

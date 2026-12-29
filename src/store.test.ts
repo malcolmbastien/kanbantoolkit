@@ -1074,6 +1074,14 @@ describe('store actions', () => {
     expect(s().links.length).toBe(before + 1)
   })
 
+  it('refuses dependencies on discovery options in both directions', () => {
+    const before = s().links.length
+    expect(s().addDependency('st-signup-form', 'st-ratelimit')).toBe(false)
+    expect(s().addDependency('st-ratelimit', 'st-signup-form')).toBe(false)
+    expect(s().links).toHaveLength(before)
+    expect(s().items.find((i) => i.id === 'st-signup-form')!.log?.some((e) => e.kind === 'linked')).toBeFalsy()
+  })
+
   it('refuses a dependency that runs along the decomposition, or closes a loop', () => {
     const before = s().links.length
     const logs = s().items.find((i) => i.id === 'st-email')!.log?.length ?? 0
@@ -1137,6 +1145,32 @@ describe('store actions', () => {
     expect(migrated.links.map((l) => l.id)).toEqual(['l1'])
     expect(migrated.links[0]).toMatchObject({ from: 'a', to: 'b', reason: 'r' })
     expect('status' in migrated.links[0]).toBe(false)
+  })
+
+  it('migrateState drops dependencies that touch a discovery option', () => {
+    const migrated = migrateState({
+      flows: [
+        { id: 'f-disc', boardId: 'b', kind: 'discovery', name: 'Discovery', order: -1 },
+        { id: 'f-cards', boardId: 'b', kind: 'cards', name: 'Cards', order: 0 },
+      ],
+      lanes: [
+        { id: 'r-disc', boardId: 'b', parentId: null, order: 0, name: '', orientation: 'columns', flowId: 'f-disc' },
+        { id: 'ideas', boardId: 'b', parentId: 'r-disc', order: 0, name: 'Ideas', stage: 'ideas', flowId: 'f-disc' },
+        { id: 'r-cards', boardId: 'b', parentId: null, order: 0, name: '', orientation: 'columns', flowId: 'f-cards' },
+        { id: 'doing', boardId: 'b', parentId: 'r-cards', order: 0, name: 'In Progress', stage: 'inProgress', flowId: 'f-cards' },
+      ],
+      placements: [
+        { id: 'p-option', boardId: 'b', itemId: 'option', laneId: 'ideas' },
+        { id: 'p-card', boardId: 'b', itemId: 'card-a', laneId: 'doing' },
+        { id: 'p-card-b', boardId: 'b', itemId: 'card-b', laneId: 'doing' },
+      ],
+      links: [
+        { id: 'keep', from: 'card-a', to: 'card-b' },
+        { id: 'drop-option-waits', from: 'card-a', to: 'option' },
+        { id: 'drop-waits-option', from: 'option', to: 'card-b' },
+      ],
+    }) as { links: { id: string }[] }
+    expect(migrated.links.map((link) => link.id)).toEqual(['keep'])
   })
 
   it('migrateState splits the old shared tree into two independent workflows', () => {

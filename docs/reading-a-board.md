@@ -485,8 +485,8 @@ chip.
   and the creator.
   When the due chip reads a relative day — how many days overdue, due today or due in N days — the
   summary shows the absolute due date beside it as well.
-  The summary shows only populated facts; **Expand** / **Collapse** replaces the summary with the
-  full editable properties fields in place, with no duplicate read-only values above them. The
+  The summary shows only populated facts; **Expand** / **Collapse** replaces it with the editable
+  version of those facts in the same order and labels, plus unset fields, with nothing repeated. The
   fields keep their order: status and column, priority and type sharing a
   row, parent, people, tags, target start and target end, due date, external link and the
   creator. Description (a rich editor with a formatting toolbar and Markdown shortcuts),
@@ -534,9 +534,10 @@ chip.
   plain aggregate list of the people assigned to the initiative or to the work below it, with the
   work each person carries and unassigned leaf work at the end. A card's Relationships shows its
   own chain and dependencies, and no **Breaks down into** section: only an initiative can be a parent,
-  so a card never breaks down into anything. A dependency links two items and
+  so a card never breaks down into anything. A dependency links two delivery items and
   says one waits for the other. It runs **across** the hierarchy, never along it: a card cannot wait on
-  its own parent or on anything below it. A link that would close a loop is refused rather than
+  its own parent or on anything below it. Discovery options carry no dependencies in either direction;
+  organize them with types and tags until they commit to delivery. A link that would close a loop is refused rather than
   corrected. The picker is a searchable list that offers only the items the link would be accepted
   for: active work. An archived item — completed, cancelled or discarded — is not offered as a dependency, and an archived item
   cannot be given one. A parent link still points only at an active initiative, and the selector

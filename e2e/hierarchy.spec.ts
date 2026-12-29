@@ -125,7 +125,7 @@ test('the child list is always whole and opens a child', async ({ page }) => {
 })
 
 test('Add a dependency sits under Depends on, before Waiting on this', async ({ page }) => {
-  const panel = await hierarchyOf(page, '/app?board=b-nova&item=st-cost-attribution')
+  const panel = await hierarchyOf(page, '/app?board=b-nova&item=st-error-budget')
   const add = panel.getByRole('button', { name: 'Add a dependency' })
   await add.scrollIntoViewIfNeeded()
   const dependsOn = panel.getByText('Depends on', { exact: true })
@@ -135,6 +135,12 @@ test('Add a dependency sits under Depends on, before Waiting on this', async ({ 
   const waitingBox = (await waitingOn.boundingBox())!
   expect(dependsBox.y).toBeLessThan(addBox.y)
   expect(addBox.y + addBox.height).toBeLessThanOrEqual(waitingBox.y)
+})
+
+test('a discovery option has no Dependencies section', async ({ page }) => {
+  const panel = await hierarchyOf(page, '/app?board=b-nova&item=st-cost-attribution')
+  await expect(panel.getByRole('heading', { name: 'Dependencies' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Add a dependency' })).toHaveCount(0)
 })
 
 test('a parented item shows its parent once, with aligned board links, and edits it from Overview', async ({ page }) => {

@@ -466,7 +466,7 @@ export function v1Routes(runtime: Runtime) {
     {
       method: 'POST',
       path: '/items/:itemId/dependencies',
-      summary: 'Make an item wait on another. A dependency runs across the decomposition, never along it.',
+      summary: 'Make a delivery item wait on another. Discovery options cannot have dependencies; a dependency runs across the decomposition, never along it.',
       scope: 'items:write',
       action: 'item.write',
       body: {

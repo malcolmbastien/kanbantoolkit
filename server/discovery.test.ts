@@ -315,6 +315,30 @@ describe('discovery and commitment over the API', () => {
     expect((await site.db.get<{ lane_id: string }>('SELECT lane_id FROM placements WHERE item_id = ?1', [id]))?.lane_id).toBe('cards-committed')
   })
 
+  it('refuses dependencies touching a discovery option', async () => {
+    const site = await world()
+    const person = await site.signIn('editor@example.com')
+    const call = await site.token(person)
+    const id = await createOption(call)
+
+    const deliveryOnOption = await call('/items/delivery-card/dependencies', {
+      method: 'POST',
+      body: body({ dependsOn: id }),
+    })
+    expect(deliveryOnOption.status).toBe(422)
+    expect(((await deliveryOnOption.json()) as { error: { code: string } }).error.code).toBe('cannot_depend')
+
+    const optionOnDelivery = await call(`/items/${id}/dependencies`, {
+      method: 'POST',
+      body: body({ dependsOn: 'delivery-card' }),
+    })
+    expect(optionOnDelivery.status).toBe(422)
+    expect(((await optionOnDelivery.json()) as { error: { code: string } }).error.code).toBe('cannot_depend')
+
+    const links = await site.db.all<{ id: string }>('SELECT id FROM links')
+    expect(links).toHaveLength(0)
+  })
+
   it('refuses dragging delivery work back into discovery through the move route', async () => {
     const site = await world()
     const person = await site.signIn('editor@example.com')

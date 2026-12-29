@@ -13,6 +13,7 @@ import {
   canDepend,
   checklistItems,
   decompositionParent,
+  inDiscovery,
   dependenciesOf,
   dependentsOf,
   descendants,
@@ -128,7 +129,7 @@ const LOG_STYLES: Record<string, string> = {
  * finger's height; a well that holds a text field gives the field the whole of it (`WELL_FIELD`), so
  * the part that takes the tap is the part that is drawn.
  */
-const WELL = 'flex items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-2 py-1.5 pointer-coarse:min-h-11'
+const WELL = 'flex items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-2 py-1 pointer-coarse:min-h-11'
 /** A well around a text field: the field is the height, not the well's padding. */
 const WELL_FIELD = 'pointer-coarse:py-0'
 /** A text field inside a well, on a coarse pointer. */
@@ -791,6 +792,7 @@ export function ItemPanel({ itemId }: Props) {
   const historyTotal = historyPage?.total ?? log.length
   const historyLoading = historyPage === undefined && log.length === 0
   const itemPlacements = placements.filter((p) => p.itemId === item.id)
+  const discoveryItem = inDiscovery(item.id, graph)
 
   const initiativeTypeId = issueTypes.find((t) => t.name === 'Initiative')?.id
   const isInitiative = Boolean(initiativeTypeId && item.typeId === initiativeTypeId)
@@ -1881,7 +1883,7 @@ export function ItemPanel({ itemId }: Props) {
           there the whole panel scrolls, and the title, its block callout and tabs go with the
           body. Type joins the utility row so an untyped card never leaves a blank band above its
           title; Mark blocked joins the title row so it stays beside the heading either way. */}
-      <div data-panel-start tabIndex={-1} className="shrink-0 bg-surface px-4 pt-3 outline-none short:sticky short:top-0 short:z-10 short:pb-1">
+      <div data-panel-start tabIndex={-1} className="shrink-0 bg-surface px-4 pt-2.5 outline-none short:sticky short:top-0 short:z-10 short:pb-1">
         <div className="flex items-center gap-2">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
             {type.id !== NONE_TYPE_ID && (
@@ -1972,10 +1974,10 @@ export function ItemPanel({ itemId }: Props) {
           note={moreNote}
         />
       </div>
-      <header className="shrink-0 border-b border-slate-200 px-4 pb-3">
+      <header className="shrink-0 border-b border-slate-200 px-4 pb-2.5">
         {/* The title is the panel's heading: the one thing at the size the reading happens at,
             with Mark blocked beside it rather than in a row of its own above. */}
-        <div className="mt-2 flex items-start gap-2">
+        <div className="mt-1.5 flex items-start gap-2">
           <textarea
             ref={titleRef}
             rows={1}
@@ -2116,7 +2118,7 @@ export function ItemPanel({ itemId }: Props) {
 
         {/* One row, always: a label never breaks onto a second line, and a strip wider than the
             panel scrolls sideways rather than wrapping. */}
-        <div data-panel-tabs className="mt-3 flex items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-slate-100 p-0.5 [scrollbar-width:none] handheld:gap-0">
+        <div data-panel-tabs className="mt-2 flex items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-slate-100 p-0.5 [scrollbar-width:none] handheld:gap-0">
           {tabs.map((t) => {
             const on = tab === t.id
             return (
@@ -2215,7 +2217,7 @@ export function ItemPanel({ itemId }: Props) {
         disabled={locked}
         className="m-0 flex min-h-0 min-w-0 flex-1 flex-col border-0 p-0 short:flex-none"
       >
-      <div data-panel-scroll className="min-h-0 flex-1 select-text space-y-5 overflow-y-auto px-4 py-4 text-meta [scrollbar-gutter:stable] short:flex-none short:overflow-visible">
+      <div data-panel-scroll className="min-h-0 flex-1 select-text space-y-4 overflow-y-auto px-4 py-3 text-meta [scrollbar-gutter:stable] short:flex-none short:overflow-visible">
         {tab === 'overview' && (
           <>
             {/* Warnings first, because that is what they are for: the card's badge row says
@@ -2225,7 +2227,7 @@ export function ItemPanel({ itemId }: Props) {
               <section
                 data-card-warnings
                 aria-label={`${shownWarnings.length} warning${shownWarnings.length === 1 ? '' : 's'}`}
-                className="flex flex-col gap-2.5 rounded-xl border border-amber-300 bg-amber-50/70 p-3.5"
+                className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3"
               >
                 <div className="flex items-center gap-1.5 text-amber-900">
                   <TriangleAlert size={16} className="shrink-0" />
@@ -2295,7 +2297,7 @@ export function ItemPanel({ itemId }: Props) {
               <section
                 data-card-warnings
                 aria-label={`${shownCardWarnings.length} warning${shownCardWarnings.length === 1 ? '' : 's'}`}
-                className="flex flex-col gap-2.5 rounded-xl border border-amber-300 bg-amber-50/70 p-3.5"
+                className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3"
               >
                 <div className="flex items-center gap-1.5 text-amber-900">
                   <TriangleAlert size={16} className="shrink-0" />
@@ -2335,7 +2337,7 @@ export function ItemPanel({ itemId }: Props) {
               <section
                 data-parent-warnings
                 aria-label={`${parentWarnings.length} parent initiative warning${parentWarnings.length === 1 ? '' : 's'}`}
-                className="flex flex-col gap-2.5 rounded-xl border border-amber-300 bg-amber-50/70 p-3.5"
+                className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3"
               >
                 <div className="flex items-center gap-1.5 text-amber-900">
                   <TriangleAlert size={16} className="shrink-0" />
@@ -2393,9 +2395,9 @@ export function ItemPanel({ itemId }: Props) {
             >
               <summary
                 data-overview-summary
-                className="block cursor-pointer list-none rounded-xl px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 pointer-coarse:min-h-11"
+                className="block cursor-pointer list-none rounded-xl px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 pointer-coarse:min-h-11"
               >
-                <div data-overview-summary-header className="mb-2.5 flex items-center justify-between gap-2">
+                <div data-overview-summary-header className="mb-2 flex items-center justify-between gap-2">
                   <span className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Details</span>
                   <span
                     data-overview-toggle
@@ -2413,8 +2415,8 @@ export function ItemPanel({ itemId }: Props) {
                   </span>
                 </div>
 
-                <dl data-overview-summary-content className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-                  <div className={cn('min-w-0', !item.priority && 'col-span-2')}>
+                <dl data-overview-summary-content className="grid grid-cols-2 gap-x-4 gap-y-2">
+                  <div className="col-span-2 min-w-0">
                     <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">
                       {summaryColumn ? 'Status & column' : 'Status'}
                     </dt>
@@ -2438,7 +2440,10 @@ export function ItemPanel({ itemId }: Props) {
                   )}
 
                   {!isInitiative && (
-                    <div data-overview-summary-type={item.typeId} className="col-span-2 min-w-0">
+                    <div
+                      data-overview-summary-type={item.typeId}
+                      className={cn('min-w-0', !item.priority && 'col-span-2')}
+                    >
                       <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Type</dt>
                       <dd className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-slate-700">
                         {item.typeId !== NONE_TYPE_ID && (
@@ -2449,8 +2454,26 @@ export function ItemPanel({ itemId }: Props) {
                     </div>
                   )}
 
+                  {isInitiative && category && (
+                    <div
+                      data-overview-summary-category={category.id}
+                      className={cn('min-w-0', !item.priority && 'col-span-2')}
+                    >
+                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Category</dt>
+                      <dd className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-slate-700">
+                        <VocabularyMark
+                          icon={initiativeCategoryIconKey(category)}
+                          color={category.color}
+                          size={13}
+                          dotClassName="h-2.5 w-2.5"
+                        />
+                        <span className="truncate font-medium">{category.name}</span>
+                      </dd>
+                    </div>
+                  )}
+
                   {summaryParentTitle && (
-                    <div className={cn('min-w-0', summaryPeople.length === 0 && 'col-span-2')}>
+                    <div className="col-span-2 min-w-0">
                       <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Parent</dt>
                       <dd className="mt-0.5 min-w-0 text-meta text-slate-700">
                         <span className="block truncate font-medium">{summaryParentTitle}</span>
@@ -2459,7 +2482,7 @@ export function ItemPanel({ itemId }: Props) {
                   )}
 
                   {summaryPeople.length > 0 && (
-                    <div className={cn('min-w-0', !summaryParentTitle && 'col-span-2')}>
+                    <div className="col-span-2 min-w-0">
                       <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">People</dt>
                       <dd className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-meta text-slate-700">
                         {summaryPeople.map(({ id, user, name }) => (
@@ -2499,20 +2522,30 @@ export function ItemPanel({ itemId }: Props) {
                   )}
 
                   {summaryTargetDates && (
-                    <div className={cn('min-w-0', !item.dueDate && 'col-span-2')}>
-                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Target window</dt>
-                      <dd className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-slate-700">
-                        <CalendarDays size={12} className="shrink-0 text-slate-400" aria-hidden />
-                        <span className="truncate font-medium">
-                          {item.targetStartDate ? dueDay(item.targetStartDate) : '—'} →{' '}
-                          {item.targetEndDate ? dueDay(item.targetEndDate) : '—'}
-                        </span>
-                      </dd>
-                    </div>
+                    <>
+                      <div className="min-w-0">
+                        <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Target start</dt>
+                        <dd className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-slate-700">
+                          <CalendarDays size={12} className="shrink-0 text-slate-400" aria-hidden />
+                          <span className="truncate font-medium">
+                            {item.targetStartDate ? dueDay(item.targetStartDate) : '—'}
+                          </span>
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Target end</dt>
+                        <dd className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-slate-700">
+                          <CalendarDays size={12} className="shrink-0 text-slate-400" aria-hidden />
+                          <span className="truncate font-medium">
+                            {item.targetEndDate ? dueDay(item.targetEndDate) : '—'}
+                          </span>
+                        </dd>
+                      </div>
+                    </>
                   )}
 
                   {item.dueDate && (
-                    <div className={cn('min-w-0', !summaryTargetDates && 'col-span-2')}>
+                    <div className="col-span-2 min-w-0">
                       <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Due</dt>
                       <dd className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                         {summaryDue && summaryDue.tone !== 'later' && (
@@ -2556,29 +2589,17 @@ export function ItemPanel({ itemId }: Props) {
                 </dl>
               </summary>
 
-              <div data-overview-fields className="border-t border-slate-200 px-3 py-3">
-                <div className="grid grid-cols-2 gap-x-3 gap-y-3">
-                <Field label="Status" className={archived || isInitiative ? 'col-span-2' : undefined}>
-                  {/* Nothing here is typed in, so it wears no box and no chevron: a box means a
-                      control everywhere else in this panel, and this is a fact about the work.
-                      The dot and the word say it; the reason sits on the title. */}
-                  <div
-                    className="flex min-h-[30px] items-center gap-1.5"
-                    title="Set by its column and by the work below."
-                  >
-                    <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[stage])} />
-                    <span className="truncate text-meta font-medium text-slate-700">{STAGE_LABELS[stage]}</span>
-                  </div>
-                </Field>
-
-                {/* Where the card is, and a way to move it without a drag: on a phone the column it
-                    is going to may be four swipes away. It sits in the panel's fieldset and closes
-                    with the other fields when the panel is locked — somebody else's pen, a Viewer,
-                    a filed card. A card someone else holds is still moved from its menu or by a
-                    drag, where arrangement is not the lease's business. */}
-                {!isInitiative && !archived && (
-                  <ColumnControl itemId={item.id} boardId={boardId} disabled={!canWrite} />
-                )}
+              <div data-overview-fields className="border-t border-slate-200 px-3 py-2">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                {/* Status and column are one fact; the editable version keeps that shape and
+                    opens the column menu from the same value the summary shows. */}
+                <StatusColumnField
+                  itemId={item.id}
+                  boardId={boardId}
+                  disabled={!canWrite}
+                  stage={stage}
+                  canChangeColumn={!isInitiative && !archived}
+                />
 
                 <Field label="Priority">
                   <div ref={priorityMenuRef} className="relative w-full min-w-0">
@@ -2919,14 +2940,14 @@ export function ItemPanel({ itemId }: Props) {
                 {/* The promise gets its own full-width row: its label and explanation fill the
                     left column while the date and its due/overdue chip sit in the right column
                     directly beneath Target end. On a phone the row stacks like the other fields. */}
-                <div className="col-span-2 grid grid-cols-2 items-start gap-x-3 phone:grid-cols-1 phone:gap-y-2">
+                <div className="col-span-2 grid grid-cols-2 items-start gap-x-3 phone:grid-cols-1 phone:gap-y-1.5">
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="text-meta font-medium text-slate-600">Due</span>
                     <span className="max-w-[11rem] text-micro leading-snug text-slate-600">
                       The day it is promised for, apart from the target window.
                     </span>
                   </div>
-                  <div className="flex min-w-0 flex-col gap-1.5">
+                  <div className="flex min-w-0 flex-col gap-1">
                     <div className={cn(WELL, WELL_FIELD, 'w-full')}>
                       <CalendarClock size={13} className="shrink-0 text-slate-400" />
                       <input
@@ -3065,7 +3086,7 @@ export function ItemPanel({ itemId }: Props) {
                   {checklist.length === 0 && <p className="text-meta text-slate-600">No sub-tasks yet.</p>}
                   {checklist.map((entry) => (
                     <div key={entry.id} data-checklist-entry className="rounded-lg transition hover:bg-slate-50">
-                    <div className="group flex items-center gap-2 px-1.5 py-1.5 pointer-coarse:gap-0 pointer-coarse:py-0">
+                    <div className="group flex items-center gap-2 px-1.5 py-1 pointer-coarse:gap-0 pointer-coarse:py-0">
                       <button
                         onClick={() => toggleChecklistEntry(item.id, entry.id)}
                         title={entry.done ? 'Untick' : 'Tick'}
@@ -3238,7 +3259,7 @@ export function ItemPanel({ itemId }: Props) {
                     </div>
                   ))}
                 </div>
-                <div className="mt-2 flex items-center gap-1.5">
+                <div className="mt-1.5 flex items-center gap-1.5">
                   <input
                     value={newSubtask}
                     onChange={(e) => setNewSubtask(e.target.value)}
@@ -3439,8 +3460,10 @@ export function ItemPanel({ itemId }: Props) {
 
             {/* Dependencies — a link between two items, read both ways: what this card waits for,
                 and what waits for it. Drawn like the chain above — each row is one target, and a
-                board that is not this one is a way out rather than a word beside the title. */}
-            <Section label="Dependencies" count={dependencies.length + dependents.length}>
+                board that is not this one is a way out rather than a word beside the title.
+                Discovery options stay pre-commitment: type and tags organize them, never links. */}
+            {!discoveryItem && (
+              <Section label="Dependencies" count={dependencies.length + dependents.length}>
               <div className="space-y-1.5">
                 {dependencyGroup(
                   'Depends on',
@@ -3472,7 +3495,8 @@ export function ItemPanel({ itemId }: Props) {
                 'Nothing.',
                 dependents.map((dep) => linkRow(dep.dependent)),
               )}
-            </Section>
+              </Section>
+            )}
 
             {/* Card mentions — context written where the reason lives, in the descriptions. Derived
                 from the tokens rather than stored as another link table, so a rename is read live and
@@ -3545,7 +3569,7 @@ export function ItemPanel({ itemId }: Props) {
           purpose: `item.comment` is a Viewer's, so the one control a read-only role keeps is the
           one it may actually use. An archived card takes no new notes. */}
       {tab === 'comments' && !archived && !offOwnBoard && !readOnlyEndToEnd && (
-      <div className="shrink-0 border-t border-slate-200 bg-surface px-4 py-2.5 short:sticky short:bottom-0 short:z-10">
+      <div className="shrink-0 border-t border-slate-200 bg-surface px-4 py-2 short:sticky short:bottom-0 short:z-10">
         <div className="relative flex items-center gap-2">
           {picker && (
             <div
@@ -3687,7 +3711,19 @@ export function ItemPanel({ itemId }: Props) {
  * limit, a reason and the feedback all apply. A phone lists the columns in a sheet;
  * a wider window drops a list under the control, as Type does.
  */
-function ColumnControl({ itemId, boardId, disabled }: { itemId: string; boardId: string; disabled: boolean }) {
+function StatusColumnField({
+  itemId,
+  boardId,
+  disabled,
+  stage,
+  canChangeColumn,
+}: {
+  itemId: string
+  boardId: string
+  disabled: boolean
+  stage: Stage
+  canChangeColumn: boolean
+}) {
   const lanes = useStore((s) => s.lanes)
   const flows = useStore((s) => s.flows)
   const placements = useStore((s) => s.placements)
@@ -3717,15 +3753,28 @@ function ColumnControl({ itemId, boardId, disabled }: { itemId: string; boardId:
     }
   }, [open, phone])
 
-  const laneId = placementOn(placements, itemId, boardId)?.laneId
+  const laneId = canChangeColumn ? placementOn(placements, itemId, boardId)?.laneId : undefined
   const flowId = lanes.find((l) => l.id === laneId)?.flowId
   // A card read on another board, or sitting outside a cards or discovery flow, has no column here
   // to change. Within discovery the control rearranges options inside their own flow.
   const columnFlowKind = flows.find((f) => f.id === flowId)?.kind
-  if (!laneId || !flowId || (columnFlowKind !== 'cards' && columnFlowKind !== 'discovery')) return null
-  const columns = moveTargets(lanes, flowId)
+  const columns =
+    laneId && flowId && (columnFlowKind === 'cards' || columnFlowKind === 'discovery')
+      ? moveTargets(lanes, flowId)
+      : []
   const current = columns.find((c) => c.id === laneId)
-  if (!current) return null
+
+  if (!current) {
+    // Nothing to change: status is a fact about the work, so it wears no box and no chevron.
+    return (
+      <Field label="Status" className="col-span-2">
+        <div className="flex min-h-[30px] items-center gap-1.5" title="Set by its column and by the work below.">
+          <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[stage])} />
+          <span className="truncate text-meta font-medium text-slate-700">{STAGE_LABELS[stage]}</span>
+        </div>
+      </Field>
+    )
+  }
 
   const choose = (to: string) => {
     if (to === laneId) {
@@ -3737,7 +3786,7 @@ function ColumnControl({ itemId, boardId, disabled }: { itemId: string; boardId:
 
   return (
     <>
-      <Field label="Column">
+      <Field label="Status & column" className="col-span-2">
         <div ref={ref} className="relative min-w-0">
           <button
             type="button"
@@ -3748,7 +3797,8 @@ function ColumnControl({ itemId, boardId, disabled }: { itemId: string; boardId:
             onClick={() => setOpen((o) => !o)}
             className={cn(WELL, 'w-full text-left font-medium outline-none transition focus:ring-2 focus:ring-indigo-400 disabled:cursor-not-allowed disabled:opacity-60')}
           >
-            <span data-column-name className="min-w-0 truncate text-meta text-slate-800">
+            <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[stage])} />
+            <span data-column-name className="min-w-0 flex-1 truncate text-meta text-slate-800">
               {current.name}
             </span>
             <ChevronDown size={12} className={cn('ml-auto shrink-0 text-slate-400 transition', open && !phone && 'rotate-180')} />

@@ -4,7 +4,7 @@
  * Part of the operations contract in `./shared.ts`; `../operations.ts` re-exports it.
  */
 
-import { canDepend, decompositionParent, rollupOf } from '../../src/domain/derive'
+import { canDepend, decompositionParent, inDiscovery, rollupOf } from '../../src/domain/derive'
 import { boardCardTypeId, boardTags, canRetype, canServeObjective, canSetParent, defaultDropLane, isInitiativeItem, NONE_TYPE_ID } from '../../src/domain/board'
 import { moveCard, moveInitiative } from '../../src/domain/move'
 import { promoteToInitiative } from '../../src/domain/promote'
@@ -693,6 +693,14 @@ export async function linkItems(caller: OpCaller, itemId: string, body: Dependen
   // Asking twice for one link is not a second link; a retry gets the same answer and writes nothing.
   if (state.links.some((link) => link.from === dependsOn && link.to === itemId)) {
     return ok({ itemId, dependsOn, linked: true, replayed: true })
+  }
+  if (inDiscovery(itemId, state) || inDiscovery(dependsOn, state)) {
+    return no(
+      422,
+      'cannot_depend',
+      'discovery options cannot have dependencies; commit the option to a delivery flow first',
+      { itemId, dependsOn },
+    )
   }
   if (!canDepend(itemId, dependsOn, state)) {
     return no(

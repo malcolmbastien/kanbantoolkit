@@ -203,18 +203,17 @@ In the light theme, Discovery columns SHALL use surfaces #e9edf3 Ideas, #f8f1c7 
 
 ### Requirement: Discovery offers the board's reading controls
 
-The Discovery view SHALL offer the same sub-nav controls as Delivery: level of detail,
-**Connections**, **Activity**, **Filters**, **Edit layout** and **Board settings**, with the same
-permissions, responsive toolbar, handheld Board actions sheet and edit-mode rules. Filters SHALL
-narrow the discovery options and count them; Activity SHALL read the board stream; Connections
-SHALL draw hierarchy and dependency strings over rendered discovery options.
+The Discovery view SHALL offer the same sub-nav controls as Delivery with the same permissions,
+responsive toolbar, handheld Board actions sheet and edit-mode rules. Filters SHALL narrow and
+count discovery options; Activity SHALL read the board stream; Connections SHALL draw only
+hierarchy strings over rendered discovery options.
 
 #### Scenario: Reading discovery controls
 
 - **WHEN** a person opens a board's Discovery view
 - **THEN** the sub-nav offers detail, Connections, Activity, Filters, Edit layout and Board settings
 - **AND** a filter narrows the discovery options and the closed-filter notice counts options
-- **AND** Connections draws the board's hierarchy and dependency strings over discovery cards
+- **AND** Connections draws the board's hierarchy strings over discovery cards and no dependency strings
 
 #### Scenario: Handheld discovery controls
 
@@ -322,3 +321,15 @@ bottom of Ideas, and later moves, reorders or chosen sorts SHALL treat it like a
 
 - **WHEN** a person creates another option in Ideas
 - **THEN** it appends below both the seeded options and the first new option
+
+### Requirement: Discovery options are organized by type and tags, not dependencies
+
+Discovery options SHALL NOT have dependency links in either direction. They MAY carry a card type,
+None, and tags; those labels remain the way options are organized before commitment. A discovery
+option committed into delivery starts with no dependency links from its time in discovery.
+
+#### Scenario: Organizing options
+
+- **WHEN** a person sets an option's type or adds a tag in discovery
+- **THEN** the label is saved as usual
+- **AND** no dependency control is offered on the option

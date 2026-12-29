@@ -99,7 +99,7 @@ export function createSeed(): FlowState {
 
   const edge = (kind: Edge['kind'], from: string, to: string) => edges.push({ id: `e-${edges.length + 1}`, kind, from, to })
   const decompose = (parent: string, children: string[]) => children.forEach((child) => edge('decomposition', parent, child))
-  const link = (from: string, to: string, extra: Partial<ItemLink> = {}) => links.push({ id: `lnk-${links.length + 1}`, from, to, ...extra })
+  const link = (n: number, from: string, to: string, extra: Partial<ItemLink> = {}) => links.push({ id: `lnk-${n}`, from, to, ...extra })
 
   /**
    * A card's history, derived from where it ended up rather than hand-written: created, then the
@@ -416,13 +416,12 @@ export function createSeed(): FlowState {
    * waits on its own parent or its own descendant, because that is a
    * loop the rollup already describes. So these internal links join two
    * cards below the same initiative, not the initiative and its child.
+   * Discovery options carry no dependencies in either direction.
    * ---------------------------------------------------------------- */
 
-  link('init-identity', 'st-enterprise-sso', { reason: 'SSO is built on the identity platform' })
-  link('st-lakehouse-ingest', 'st-cost-attribution', { reason: 'Attribution needs the lakehouse tables' })
-  link('st-audit-backfill', 'st-auth-retire', { reason: 'Retiring auth needs the audit trail in place' })
-  link('st-identity-contract', 'st-enterprise-sso', { reason: 'The SSO buttons consume the contract' })
-  link('st-lakehouse-ingest', 'st-error-budget', { reason: 'Capacity planning reads the lakehouse ingest' })
+  link(1, 'init-identity', 'st-enterprise-sso', { reason: 'SSO is built on the identity platform' })
+  link(4, 'st-identity-contract', 'st-enterprise-sso', { reason: 'The SSO buttons consume the contract' })
+  link(5, 'st-lakehouse-ingest', 'st-error-budget', { reason: 'Capacity planning reads the lakehouse ingest' })
 
   /* ---------------------------------------------------------------- *
    * Placements — the work above, in the cells of each board's own flow.

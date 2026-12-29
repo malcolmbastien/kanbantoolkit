@@ -67,6 +67,7 @@ test('Overview opens with a structured Details summary and keeps the fields behi
   await expect(details).toHaveAttribute('open', '')
   await expect(summaryContent).toBeHidden()
   await expect(fields).toBeVisible()
+  await expect(fields.getByText('Status & column', { exact: true })).toBeVisible()
   await expect(fields.locator('[data-field="Priority"]')).toBeVisible()
   const open = (await toggle.boundingBox())!
   expect(Math.abs(open.width - closed.width), 'the toggle keeps one width').toBeLessThanOrEqual(0.5)
@@ -128,7 +129,8 @@ test('the Details summary adds tags, dates, a due promise and a link only when t
   // Seeded tags and a target window join the summary; an empty due date and link do not.
   await expect(summary.locator('[data-overview-summary-tag]')).toHaveCount(2)
   await expect(summary.getByText('Tags', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Target window', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Target start', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Target end', { exact: true })).toBeVisible()
   await expect(summary.getByText('Due', { exact: true })).toHaveCount(0)
   await expect(summary.getByText('External link', { exact: true })).toHaveCount(0)
 
@@ -1555,7 +1557,7 @@ test('the Files section says files need a server in the demo', async ({ page }) 
 
 
 test('a waiting warning names the item the card waits on', async ({ page }) => {
-  await page.goto('/app?board=b-nova&item=st-cost-attribution')
+  await page.goto('/app?board=b-nova&item=st-error-budget')
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   const warning = panel.locator('[data-card-warning="waiting"]')

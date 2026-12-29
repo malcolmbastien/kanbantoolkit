@@ -31,7 +31,6 @@ Archive as **Cancelled** and write a `cancelled` history entry with the reason.
 - **WHEN** a person cancels a selection containing finished and unfinished delivery work
 - **THEN** the finished work is archived and the unfinished work is recorded as Cancelled
 
-
 ### Requirement: Cancelled delivery work reads as cancelled
 
 A cancelled delivery item SHALL be left out of progress rollups and initiative health SHALL report it
@@ -2440,6 +2439,7 @@ An initiative category SHALL carry an icon from the curated set, chosen in its c
 
 - **WHEN** a board with a category icon is reloaded, saved as a template and copied into a new board
 - **THEN** the icon is still carried by the category and drawn on the new board's initiative cards
+
 ### Requirement: A wide initiative card wears a stacked identity
 
 A wide initiative card SHALL wear a rounded surface with a pale stacked sheet beneath it, an uppercase **Initiative** label with a target glyph and a `done/total cards` pill counting delivery leaves. It shows title, lineage, pips, progress bar, percentage, tags and people. A category adds its soft-tint cap strip above the identity row; none with no category. Empty initiatives draw no pill, percentage or bar.
@@ -2932,10 +2932,10 @@ callout and warning sections SHALL stay above the Details card.
 ### Requirement: The Details summary shows populated facts only
 
 The collapsed summary SHALL show **Status & column** (or **Status** where there is no column),
-**Priority**, **Type** for a card (with the type's mark, or bare **None** when unset), **Parent**
-and **People**, and SHALL add **Tags**, **Target window**, **Due**, **External link** and
-**Created by** when those facts have values. Empty optional fields SHALL stay in the expanded
-properties grid rather than appearing in the summary.
+**Priority**, **Type** for a card (with the type's mark, or bare **None** when unset), **Category**
+for an initiative when set, **Parent** and **People**, and SHALL add **Tags**, **Target start**,
+**Target end**, **Due**, **External link** and **Created by** when those facts have values. Empty
+optional fields SHALL stay in the expanded properties grid rather than appearing in the summary.
 
 #### Scenario: A card with summary facts
 
@@ -2954,27 +2954,28 @@ properties grid rather than appearing in the summary.
 #### Scenario: An initiative summary
 
 - **WHEN** a person reads an initiative's collapsed summary
-- **THEN** no Type row is drawn and its editable Category remains in the expanded properties
+- **THEN** no Type row is drawn and its **Category** appears when set
 
 ### Requirement: The Details control expands the existing properties in place
 
 Activating the Details summary SHALL hide the read-only summary facts and replace them with the
-existing editable properties fields beneath the Details header. Activating it again SHALL hide the
-fields and restore the summary facts and **Expand** control. The fields SHALL keep their existing
-controls, order, validation, disabled states and values.
+editable version of the same facts and any unset optional fields. The editable fields SHALL keep
+the summary's order and labels, with **Status & column** as one field. Activating it again SHALL
+hide the fields and restore the summary facts and **Expand** control.
 
 #### Scenario: Expanding and collapsing the fields
 
 - **WHEN** the person activates the Details summary
-- **THEN** the control reads Collapse, the read-only summary facts are hidden, and the full properties fields are visible in their place
+- **THEN** the control reads Collapse, the read-only summary facts are hidden, and the editable fields appear in the same order and grouping
 - **AND** activating it again hides the fields, restores Expand, and shows the summary facts again
 - **AND** the toggle keeps the same width and height across both labels
 
 #### Scenario: No duplicate read-only facts while editing
 
 - **WHEN** Details is expanded on a card with a parent, people, tags or dates
-- **THEN** each such fact appears once as its editable field
-- **AND** the collapsed summary version of that fact is not shown above it
+- **THEN** each populated fact appears once as its editable field in the summary's order
+- **AND** unset optional fields appear once as additional editable fields
+- **AND** no read-only summary facts remain visible above them
 
 ### Requirement: Clicking the board dismisses any open board side drawer
 

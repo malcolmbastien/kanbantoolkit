@@ -47,38 +47,39 @@ test('the front page is the site, and it is readable with no JavaScript at all',
   }
 })
 
-test('the Features page covers the whole product, not only the newest views', async ({ page }) => {
+test('the Features page covers the whole product', async ({ page }) => {
   await page.goto('/product/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Features')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Closer to the work, from every angle')
   for (const name of [
+    'Plan against real dates, inline.',
+    'See who is carrying what.',
+    'Shape options before committing delivery.',
+    'Read the portfolio by objective.',
+    'Details first, warnings stated once.',
     'Automatic roll-ups',
     'Flows shaped around your team',
-    'Discovery before delivery',
-    'Four levels of detail, one board',
+    'Four levels of detail',
     'See how work is connected',
-    'Details first, warnings stated once',
-    'Initiatives, computed from the work below',
-    'Timeline: dates on the row',
-    'Work map: who is carrying what',
-    'Objectives over the work',
-    'Flow, measured from the moves',
-    'Planning: delivery history and forecasts',
-    'Dashboard and warnings without maintenance',
+    'Computed from the work below',
     'Team, program and portfolio boards',
+    'Flow, measured from the moves',
+    'Delivery history and forecasts',
+    'Warnings without maintenance',
     'Search, saved views and share links',
     'Today, Files and My work',
     'What comes back to you',
-    'Ready for a team: roles, sign-in and live editing',
-    'API, MCP and agents with a trail',
+    'Roles, sign-in and live editing',
+    'MCP and agents with a trail',
     'Import, templates and backup',
-    'Own your workspace',
+    'Open source, on a server you control',
+    'Nothing is written that nobody wrote.',
   ]) {
-    await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   }
   const hrefs = await page
-    .locator('.feature-index a')
+    .locator('.feature-map a')
     .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))
-  expect(hrefs.length).toBeGreaterThanOrEqual(20)
+  expect(hrefs).toHaveLength(22)
   for (const href of hrefs) await expect(page.locator(href)).toHaveCount(1)
 })
 

@@ -8,7 +8,7 @@
 
 import { BUILT_IN_TEMPLATES } from '@/domain/seed'
 import { NONE_TYPE, NONE_TYPE_ID, initiativeTypeId } from '@/domain/board'
-import { defaultColumns, effectiveStage } from '@/domain/lanes'
+import { defaultColumns, effectiveStage, isDiscoveryStage } from '@/domain/lanes'
 import { createDiscoveryFlow } from '@/domain/flows'
 import { withInitiatives } from '@/domain/template'
 import { isBoardDetail } from '@/domain/boardDetail'
@@ -26,6 +26,7 @@ import type {
   FlowKind,
   IssueType,
   Item,
+  ItemLink,
   KeyResult,
   Lane,
   Objective,
@@ -89,8 +90,11 @@ const uid = makeUid
  *
  * 50 renames initiative kinds to initiative categories: boards and templates carry
  * `initiativeCategories`, items carry `initiativeCategoryId`, and the old kind fields map onto them.
+ *
+ * 51 removes dependencies touching discovery options. Discovery is pre-commitment and keeps its
+ * options organized by type and tags, so those links are dropped from old state.
  */
-export const PERSIST_VERSION = 50
+export const PERSIST_VERSION = 51
 /**
  * The oldest shape this build can migrate. Below it there is no migration, only a guess — and a
  * guess is not what a person's workspace gets.
@@ -716,6 +720,17 @@ export function migrateState(persisted: unknown): Partial<Store> {
     if (filters.kindId !== undefined && filters.categoryId == null) filters.categoryId = filters.kindId
     delete filters.kindId
     p.timelineFilters = filters
+  }
+
+  // v51: discovery options have no dependencies in either direction. Drop links that touch one,
+  // including a delivery card that previously waited on an option or vice versa.
+  if (Array.isArray(p.links) && Array.isArray(p.placements) && Array.isArray(p.lanes)) {
+    const discovery = new Set(
+      (p.placements as Placement[])
+        .filter((placement) => isDiscoveryStage(effectiveStage(p.lanes as Lane[], placement.laneId)))
+        .map((placement) => placement.itemId),
+    )
+    p.links = (p.links as ItemLink[]).filter((link) => !discovery.has(link.from) && !discovery.has(link.to))
   }
 
   // v49 templates: no Backlog root, Not Started becomes Committed; discovery flow is board

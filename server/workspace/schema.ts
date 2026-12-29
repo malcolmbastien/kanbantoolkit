@@ -204,5 +204,8 @@ export const WORKSPACE_SCHEMA = 1
  * 72 renames initiative kinds to initiative categories: the board and template kind tables and
  * `items.initiative_type_id` become the category tables and `items.initiative_category_id`, so
  * existing rows survive the rename.
+ *
+ * 73 removes stored dependency links that touch a discovery option, so old workspaces match the
+ * rule that discovery stays organized by type and tags.
  */
-export const REQUIRED_SCHEMA = 72
+export const REQUIRED_SCHEMA = 73
