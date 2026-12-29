@@ -1,4 +1,4 @@
-import { Archive, CalendarRange, ChartNoAxesGantt, Kanban, LayoutDashboard, Lightbulb, Search, TrendingUp, Waypoints, type LucideIcon } from 'lucide-react'
+import { Archive, CalendarRange, ChartNoAxesGantt, LayoutDashboard, Lightbulb, Rocket, Search, TrendingUp, Waypoints, type LucideIcon } from 'lucide-react'
 import { isPortfolio } from '@/domain/board'
 import { isBoardSurface } from '@/store/view'
 import type { Board } from '@/domain/types'
@@ -65,7 +65,7 @@ export function boardViews(input: BoardViewsInput): BoardViewEntry[] {
   if (!portfolio) {
     views.push(
       { id: 'discovery', label: 'Discovery', icon: Lightbulb, active: input.showDiscovery, onSelect: input.onShowDiscovery },
-      { id: 'board', label: 'Delivery', icon: Kanban, active: boardActive, onSelect: input.onShowBoard },
+      { id: 'board', label: 'Delivery', icon: Rocket, active: boardActive, onSelect: input.onShowBoard },
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, active: input.showDashboard, onSelect: input.onShowDashboard },
       { id: 'timeline', label: 'Timeline', icon: ChartNoAxesGantt, active: input.showTimeline, onSelect: input.onShowTimeline },
       { id: 'planning', label: 'Planning', icon: CalendarRange, active: input.showPlanning, onSelect: input.onShowPlanning },

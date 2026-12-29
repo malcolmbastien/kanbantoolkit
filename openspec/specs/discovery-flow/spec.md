@@ -108,9 +108,9 @@ Commitment SHALL change the existing placement's cell from the discovery flow to
 
 A Team or Program board SHALL offer a **Discovery** working view and the existing **Delivery** board
 view in its top bar and phone view controls. In the wide top bar, Discovery and Delivery SHALL sit
-together as one segmented toggle labelled **Primary board views** before the secondary views.
-Those controls SHALL NOT list an **End-to-end** view; an explicit `view=end-to-end` link SHALL still
-open the read-only composition.
+together as one segmented toggle labelled **Primary board views** before the secondary views;
+Discovery SHALL use a lightbulb glyph and Delivery a rocket. Those controls SHALL NOT list an
+**End-to-end** view; an explicit `view=end-to-end` link SHALL still open the read-only composition.
 
 #### Scenario: Switching views
 
@@ -123,6 +123,7 @@ open the read-only composition.
 - **WHEN** a Team or Program board is read in the wide top bar
 - **THEN** Discovery and Delivery sit adjacent inside one segmented group labelled Primary board
   views, ahead of Dashboard, Timeline, Planning, Flow, Work map, Archive and Search
+- **AND** Discovery shows the lightbulb icon and Delivery the rocket icon
 - **AND** each segment keeps its own pressed state and accessible button name
 - **AND** a portfolio board, which has neither view, shows no toggle
 

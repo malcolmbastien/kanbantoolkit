@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { Lightbulb, Rocket } from 'lucide-react'
 import { boardViews, viewBarSplit, type BoardViewsInput } from '../components/boardViews'
 import { placeFromQuery, urlQuery, viewOf, type ViewFlags } from './url'
 import type { Board } from '../domain/types'
@@ -58,6 +59,8 @@ describe('Discovery and Delivery views', () => {
         ['discovery', 'Discovery'],
         ['board', 'Delivery'],
       ])
+      expect(views[0].icon).toBe(Lightbulb)
+      expect(views[1].icon).toBe(Rocket)
       expect(views.some((view) => view.id === 'end-to-end')).toBe(false)
       const { bar, more } = viewBarSplit(views)
       expect(bar.some((view) => view.id === 'discovery')).toBe(true)

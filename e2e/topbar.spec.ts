@@ -52,6 +52,8 @@ test('Discovery and Delivery sit together as the board-mode toggle', async ({ pa
   const delivery = toggle.getByRole('button', { name: 'Delivery', exact: true })
   await expect(discovery).toHaveAttribute('aria-pressed', 'false')
   await expect(delivery).toHaveAttribute('aria-pressed', 'true')
+  await expect(discovery.locator('svg')).toHaveClass(/lucide-lightbulb/)
+  await expect(delivery.locator('svg')).toHaveClass(/lucide-rocket/)
 
   // The pair shares one track and reads ahead of the secondary views.
   const discoveryBox = (await discovery.boundingBox())!
