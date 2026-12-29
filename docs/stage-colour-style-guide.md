@@ -43,29 +43,33 @@ operational ground.
   treatment. Labels, icons and text carry the meaning wherever a mark is small.
 
 
-## Delivery progress and charts — Stitch follow-up
+## Delivery progress and charts — unified with the columns
 
-A later Google Stitch review (**Delivery Views — Progress & Chart Colour Specification**, project
-`448764971023719070`) found the Delivery progress bars and charts hard to read semantically: the
-bright blue/orange/emerald bar next to one another looked like the columns rather than a familiar
-not-started → in-progress → done sequence. Delivery progress and charts now use a separate,
-semantic chart palette; the six board column families above stay unchanged.
+A Google Stitch review (project `448764971023719070`) once proposed a separate chart palette —
+slate for Committed, indigo for In Progress and sage green for Done. On the real board that reused
+slate from Discovery's **Ideas** and did not match the Delivery columns' blue, burnt terracotta and
+emerald. Progress describes the same stages as the columns, and the six column families must stay
+distinct across both boards, so the separate chart palette is retired.
 
-| Role | Stitch token | Light | Dark |
+Delivery progress bars, the Cumulative Flow diagram, the drawer's Flow split, status pips and
+dashboard chart marks now read `STAGE_STACK`, which is the same six-family column palette as the
+board. Delivery progress uses Committed blue, In Progress burnt terracotta and Done emerald;
+Discovery keeps slate, yellow-gold and warm taupe, and neither board borrows the other's families.
+
+| Delivery progress role | Family | Light | Dark |
 | --- | --- | --- | --- |
-| **Committed / Not started** | Cool Slate | `#94a3b8` | `#cbd5e1` |
-| **In Progress** | Calm Indigo | `#4f46e5` | `#818cf8` |
-| **Done** | Muted Sage | `#15803d` | `#4ade80` |
+| **Committed / Not started** | True Blue | `#1d4ed8` | `#60a5fa` |
+| **In Progress** | Burnt Terracotta | `#c2410c` | `#fb923c` |
+| **Done** | Emerald | `#047857` | `#34d399` |
 | **Neutral track** | Chart Track | `#e2e8f0` | `#334155` |
 | **Gridlines** | Chart Grid | `#f1f5f9` | `#1e293b` |
 | **Axis text** | Chart Axis | `#64748b` | `#94a3b8` |
 
-Stitch preferred this candidate over slate/blue/green because indigo and sage keep stronger hue and
-luminance separation under protanopia and deuteranopia, while slate stays perceptually neutral for
-work that has not started. The palette is shared by the initiative progress bars, the Cumulative
-Flow diagram, the drawer's Flow split, status pips and dashboard chart marks; column headers,
-stage chips and the Timeline keep their column stage families. The tokens live in `src/index.css`
-as `--color-chart-{committed,in-progress,done,track,grid,axis}` with dark overrides in `src/dark.css`.
+The neutral track, gridlines and axis text keep the `--color-chart-{track,grid,axis}` furniture
+tokens in `src/index.css` and `src/dark.css`; there are no separate chart stage-colour tokens. The
+palette is shared by the initiative progress bars, the Cumulative Flow diagram, the drawer's Flow
+split, status pips and dashboard chart marks; column headers, stage chips and the Timeline keep
+their same column stage families.
 
 ## Discovery columns on warm paper
 
@@ -137,9 +141,8 @@ The palette lives in one place in the client: `src/lib/colors.ts`.
 - **Headers, surfaces and ink** use the Tailwind family steps in `STAGE_COLUMN` and the related
   stage maps. `src/dark.css` carries the dark ramps for the stone (warm taupe) and orange families
   and the initiative-section tint tokens for In Progress orange.
-- **Stage marks** — chips, pills and header dots — read the same families through `stageChip`,
-  `STAGE_PILL` and `STAGE_DOT`; progress pips (`BUCKET_DOT`) and chart marks read `STAGE_STACK`'s
-  semantic chart palette.
+- **Stage marks** — chips, pills, header dots, progress pips and chart marks — read the same
+  families through `stageChip`, `STAGE_PILL`, `STAGE_DOT`, `BUCKET_DOT` and `STAGE_STACK`.
 - **Discovery chrome** reads `--color-discovery-bar*` tokens defined in `src/index.css` and
   `src/dark.css`; the warm canvas and dot grid use `--color-discovery-ground` and
   `--color-discovery-dot`.

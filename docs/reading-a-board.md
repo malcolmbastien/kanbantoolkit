@@ -685,10 +685,11 @@ counts once — however many levels of decomposition sit above it — and an arc
 completed still counts, so filing away finished work does not lower a parent's progress.
 **Cancelled** delivery items and **discarded** discovery options are not in the counts at all —
 dropped without claiming the work was finished — so they cannot flatter the bar or the percentage. The bar's title and accessible name carry every
-count. The same bar, in the same order and the Delivery chart palette, is drawn on the card face,
-at **Summary**, and under the drawer's **Relationships** tab: sage green for Done, indigo for In
-Progress and neutral slate for Committed — the same three colours as the **Cumulative Flow**
-diagram in the Flow view. The child pips beside it use the same chart palette. At **Summary** the bar and percentage stand without an item-count line; the count
+count. The same bar, in the same order and the Delivery column palette, is drawn on the card face,
+at **Summary**, and under the drawer's **Relationships** tab: emerald for Done, burnt terracotta
+for In Progress and blue for Committed — the same three colours as the **Cumulative Flow** diagram
+in the Flow view and the Delivery columns themselves. The child pips beside it use the same palette.
+At **Summary** the bar and percentage stand without an item-count line; the count
 stays in the bar's accessible name and in the drawer's reading.
 
 On an initiative the due date, **Done** stamp, tags and people sit in the footer band, with a

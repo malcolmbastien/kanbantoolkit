@@ -195,21 +195,25 @@ describe('legibility', () => {
     }
   })
 
-  it('defines the Delivery progress and chart palette in both themes', () => {
-    // Google Stitch's Delivery Views review (project 448764971023719070): neutral slate for
-    // not-started work, indigo for work under way, sage green for done, plus chart furniture.
-    const tokens = [
-      ['committed', '#94a3b8', '#cbd5e1'],
-      ['in-progress', '#4f46e5', '#818cf8'],
-      ['done', '#15803d', '#4ade80'],
-    ] as const
-    for (const [name, light, dark] of tokens) {
-      expect(indexCss, `light ${name}`).toMatch(new RegExp(`--color-chart-${name}:\\s*${light};`))
-      expect(darkCss, `dark ${name}`).toMatch(new RegExp(`--color-chart-${name}:\\s*${dark};`))
-    }
-    expect(STAGE_STACK.committed).toBe('var(--color-chart-committed, #94a3b8)')
-    expect(STAGE_STACK.inProgress).toBe('var(--color-chart-in-progress, #4f46e5)')
-    expect(STAGE_STACK.done).toBe('var(--color-chart-done, #15803d)')
+  it('uses the Delivery column palette for progress, with six unique stage families', () => {
+    // Progress bars, pips and chart marks read the same family as their column: Committed blue,
+    // In Progress burnt terracotta and Done emerald. Discovery keeps slate, yellow and taupe, so
+    // all six stage families stay distinct across both boards.
+    expect(STAGE_STACK.committed).toBe('var(--color-stage-committed, #1d4ed8)')
+    expect(STAGE_STACK.inProgress).toBe('var(--color-stage-in-progress, #c2410c)')
+    expect(STAGE_STACK.done).toBe('var(--color-stage-done, #047857)')
+    expect(
+      new Set([
+        STAGE_COLOR.ideas,
+        STAGE_COLOR.explore,
+        STAGE_COLOR.readyToCommit,
+        STAGE_COLOR.committed,
+        STAGE_COLOR.inProgress,
+        STAGE_COLOR.done,
+      ]).size,
+    ).toBe(6)
+    expect(indexCss).not.toMatch(/--color-chart-(?:committed|in-progress|done):/)
+    expect(darkCss).not.toMatch(/--color-chart-(?:committed|in-progress|done):/)
     for (const [name, light, dark] of [
       ['track', '#e2e8f0', '#334155'],
       ['grid', '#f1f5f9', '#1e293b'],
@@ -218,9 +222,9 @@ describe('legibility', () => {
       expect(indexCss, `light ${name}`).toMatch(new RegExp(`--color-chart-${name}:\\s*${light};`))
       expect(darkCss, `dark ${name}`).toMatch(new RegExp(`--color-chart-${name}:\\s*${dark};`))
     }
-    // The three chart marks stay distinguishable on the white light canvas and dark surface.
-    for (const [light, dark] of [['#94a3b8', '#ffffff'], ['#4f46e5', '#ffffff'], ['#15803d', '#ffffff'], ['#cbd5e1', '#272e39'], ['#818cf8', '#272e39'], ['#4ade80', '#272e39']] as const) {
-      expect(contrastRatio(light, dark)).toBeGreaterThanOrEqual(2.2)
+    // The three Delivery progress marks stay distinguishable on light and dark surfaces.
+    for (const [ink, ground] of [['#1d4ed8', '#ffffff'], ['#c2410c', '#ffffff'], ['#047857', '#ffffff'], ['#60a5fa', '#272e39'], ['#fb923c', '#272e39'], ['#34d399', '#272e39']] as const) {
+      expect(contrastRatio(ink, ground)).toBeGreaterThanOrEqual(2.2)
     }
   })
 

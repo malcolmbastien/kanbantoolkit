@@ -175,13 +175,10 @@
   --color-stage-done: #047857;
 
   /*
-   * Delivery progress and chart tokens, from Google Stitch's Delivery Views colour review
-   * (project 448764971023719070): neutral not-started slate, active indigo, successful sage,
-   * with quiet chart furniture. Charts read these instead of borrowing the column families.
+   * Neutral chart furniture for Delivery charts. Stage bands themselves read the same
+   * --color-stage-* accents as the board columns, so progress matches the Delivery columns and
+   * every one of the six stage families stays unique across Discovery and Delivery.
    */
-  --color-chart-committed: #94a3b8;
-  --color-chart-in-progress: #4f46e5;
-  --color-chart-done: #15803d;
   --color-chart-track: #e2e8f0;
   --color-chart-grid: #f1f5f9;
   --color-chart-axis: #64748b;
@@ -200,9 +197,6 @@
   --color-solid-emerald-700: oklch(50.8% 0.118 165.612);
   --color-solid-emerald-800: oklch(43.2% 0.095 166.913);
   --color-solid-fuchsia-500: oklch(66.7% 0.295 322.15);
-  --color-solid-green-500: oklch(72.3% 0.219 149.579);
-  --color-solid-green-600: oklch(62.7% 0.194 149.214);
-  --color-solid-green-700: oklch(52.7% 0.154 150.069);
   --color-solid-indigo-500: oklch(58.5% 0.233 277.117);
   --color-solid-indigo-600: oklch(51.1% 0.262 276.966);
   --color-solid-indigo-700: oklch(45.7% 0.24 277.023);

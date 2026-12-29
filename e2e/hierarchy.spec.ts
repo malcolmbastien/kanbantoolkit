@@ -43,13 +43,13 @@ test('an initiative reads progress and planned dates above its children', async 
       elements.map((element) => element.getAttribute('data-stage-segment')),
     ),
   ).toEqual(['inProgress', 'committed'])
-  // The stages keep the root columns' hues in both themes; the same palette is shared with the
-  // Flow view's Cumulative Flow diagram.
+  // The stages keep the root columns' hues in both themes — In Progress terracotta, Committed
+  // blue — and the same palette is shared with the Flow view's Cumulative Flow diagram.
   expect(
     await bar
       .locator('[data-stage-segment]')
       .evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor)),
-  ).toEqual(['rgb(79, 70, 229)', 'rgb(148, 163, 184)'])
+  ).toEqual(['rgb(194, 65, 12)', 'rgb(29, 78, 216)'])
 
   // Progress below is only the detailed progress reading: no warning chips, no filter group.
   await expect(panel.locator('[data-hierarchy-flag]')).toHaveCount(0)

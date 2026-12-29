@@ -77,9 +77,6 @@
     --color-stage-in-progress: #fb923c;
     --color-stage-done: #34d399;
 
-    --color-chart-committed: #cbd5e1;
-    --color-chart-in-progress: #818cf8;
-    --color-chart-done: #4ade80;
     --color-chart-track: #334155;
     --color-chart-grid: #1e293b;
     --color-chart-axis: #94a3b8;
@@ -143,18 +140,6 @@
     --color-emerald-800: oklch(0.860 0.095 162.5);
     --color-emerald-900: oklch(0.920 0.060 162.5);
     --color-emerald-950: oklch(0.960 0.030 162.5);
-
-    --color-green-50: oklch(0.270 0.035 149.2);
-    --color-green-100: oklch(0.315 0.055 149.2);
-    --color-green-200: oklch(0.390 0.075 149.2);
-    --color-green-300: oklch(0.460 0.105 149.2);
-    --color-green-400: oklch(0.580 0.135 149.2);
-    --color-green-500: oklch(0.680 0.155 149.2);
-    --color-green-600: oklch(0.745 0.145 149.2);
-    --color-green-700: oklch(0.800 0.125 149.2);
-    --color-green-800: oklch(0.860 0.095 149.2);
-    --color-green-900: oklch(0.920 0.060 149.2);
-    --color-green-950: oklch(0.960 0.030 149.2);
 
     --color-fuchsia-50: oklch(0.270 0.035 322.2);
     --color-fuchsia-100: oklch(0.315 0.055 322.2);

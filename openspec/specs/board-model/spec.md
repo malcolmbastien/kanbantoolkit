@@ -1282,34 +1282,35 @@ strings. Dimming for an active card pick SHALL remain unchanged.
 - **THEN** the highlight and connector strings are removed
 - **AND** no cards are left dimmed
 
-### Requirement: Progress bars and the Cumulative Flow diagram share the Delivery chart palette
+### Requirement: Progress bars and the Cumulative Flow diagram share the Delivery column palette
 
 An initiative's stacked stage progress bar and the Flow view's **Cumulative Flow** diagram SHALL use
-the semantic Delivery chart palette from Google Stitch's Delivery Views review: Slate for
-Committed/Not Started, Indigo for In Progress and Sage Green for Done, in both themes. The bar SHALL
-keep its Done → In Progress → Not Started → Backlog order, counts, labels and accessible text, and
-its neutral track, chart gridlines and chart axis text SHALL use the themed chart furniture tokens.
+the Delivery column palette in both themes: Committed blue, In Progress burnt terracotta and Done
+emerald, with legacy Backlog slate as Ideas and Not Started as Committed. The bar SHALL keep its
+Done → In Progress → Not Started → Backlog order, counts, labels and accessible text; its neutral
+track, gridlines and axis SHALL use the themed chart furniture tokens.
 
 #### Scenario: Progress bar segments match the cumulative flow legend
 
 - **WHEN** an initiative has leaves in all four stages and its progress bar is drawn
 - **THEN** each segment's colour equals the same stage's band in the Cumulative Flow diagram
-- **AND** each segment uses the chart palette's Slate, Indigo or Green hue
+- **AND** each segment uses the Delivery column palette's blue, burnt terracotta or emerald hue
 - **AND** the bar's segment order and accessible counts are unchanged
 
 #### Scenario: Other stage marks keep their hue coding
 
 - **WHEN** a person reads the initiative card's pips, the drawer Flow split or the dashboard chart marks
-- **THEN** those marks use the same Delivery chart palette
+- **THEN** those marks use the same Delivery column palette as the board
 - **AND** board columns, stage chips and the Timeline legend keep their six-family column palette
 
 ### Requirement: Stage columns use six distinct colour families
 
-The six top-level stage columns SHALL use distinct colour families: Ideas Slate, Explore Yellow,
-Ready to commit Warm Taupe, Committed Blue, In Progress Orange and Done Emerald; Backlog aliases
-Ideas and Not Started aliases Committed. Columns, chips and the Timeline SHALL keep that family in
-both themes; Delivery chart marks use their separate chart palette. Rose stays Blocked/WIP breach
-and amber warnings; names, dashed/solid frames and queue gates keep colour from being the only cue.
+The six top-level stage columns SHALL use distinct colour families across both boards: Ideas Slate,
+Explore Yellow, Ready to commit Warm Taupe, Committed Blue, In Progress Orange and Done Emerald;
+Backlog aliases Ideas and Not Started aliases Committed. Columns, chips, Timeline and Delivery
+progress bars, pips and charts SHALL keep that family in both themes, with none shared across the
+boards. Rose and amber stay reserved signals; names, frames and queues keep colour from being the
+only cue.
 
 #### Scenario: The six stage columns
 
@@ -1319,9 +1320,9 @@ and amber warnings; names, dashed/solid frames and queue gates keep colour from 
 
 #### Scenario: Stage marks agree
 
-- **WHEN** a stage appears on a column, a stage chip or the Timeline legend
-- **THEN** each uses the same column stage family
-- **AND** progress bars and pips use the Delivery chart palette instead of the column family
+- **WHEN** a stage appears on a column, a stage chip, the Timeline legend, a progress bar or a pip
+- **THEN** each uses the same six-family column palette
+- **AND** Delivery progress uses the blue/burnt terracotta/emerald Delivery families without borrowing Discovery's slate, yellow or taupe
 
 #### Scenario: A status signal is not a stage hue
 

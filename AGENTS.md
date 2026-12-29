@@ -1040,18 +1040,18 @@ task-master list            # terminal 2
   message, a stack, the path, the view, the build and the browser — not a place's query, which is
   where board and item ids live. Reporting is silent in development, capped per page, and the
   endpoint answers `503` rather than failing when its database is not configured.
-- **Stage columns use six distinct colour families; Delivery charts use a semantic chart palette.**
+- **Stage columns use six distinct colour families across both boards; progress shares them.**
   Ideas is slate, Explore yellow-gold, Ready to commit warm taupe (stone), Committed blue, In
   Progress burnt terracotta and Done emerald; legacy Backlog aliases Ideas and Not Started aliases
-  Committed. `STAGE_COLOR`, `STAGE_ACCENT`, `STAGE_BAR`, `STAGE_COLUMN`, `STAGE_PILL`, `STAGE_DOT`
-  and `stageChip` read the shared column stage palette in light and dark. Delivery progress bars,
-  the Cumulative Flow diagram, the drawer Flow split and progress pips (`STAGE_STACK`, `BUCKET_DOT`)
-  use Google Stitch's semantic chart palette (project `448764971023719070`): slate for not-started
-  Committed work, indigo for In Progress and sage green for Done, with `--color-chart-{track,grid,axis}`
-  for chart furniture; columns, chips and the Timeline keep their column families. Reserved signals
-  stay separate — rose for Blocked / WIP breach (Discovery and Delivery alike), amber for warnings —
-  and stage identity never relies on colour alone (names, dashed Discovery/solid Delivery frames,
-  queue gate). See [docs/stage-colour-style-guide.md](docs/stage-colour-style-guide.md).
+  Committed. `STAGE_COLOR`, `STAGE_ACCENT`, `STAGE_BAR`, `STAGE_COLUMN`, `STAGE_PILL`, `STAGE_DOT`,
+  `stageChip`, `STAGE_STACK`, `BUCKET_DOT` and `statusDot` read the one shared palette in light and
+  dark. Delivery progress bars, the Cumulative Flow diagram, the drawer Flow split, pips and
+  dashboard chart marks use the Delivery columns' blue/burnt terracotta/emerald — never a separate
+  chart palette — and no stage family is reused across Discovery and Delivery; chart furniture keeps
+  `--color-chart-{track,grid,axis}`. Reserved signals stay separate — rose for Blocked / WIP breach
+  (Discovery and Delivery alike), amber for warnings — and stage identity never relies on colour
+  alone (names, dashed Discovery/solid Delivery frames, queue gate). See
+  [docs/stage-colour-style-guide.md](docs/stage-colour-style-guide.md).
 - **The dark theme redefines what a colour step means; a class names a role.** Under `.dark`
   every Tailwind step keeps its job and changes its value (`src/dark.css`), so a component is
   written once and there is **no `dark:` variant** anywhere. That holds only while a class says
