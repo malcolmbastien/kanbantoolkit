@@ -137,6 +137,8 @@ test('a board card reads fixed factual work and portfolio readings', async ({ pa
   const noCoverage = portfolioReading.locator('[data-board-reading-stat="unserved"] > div').first()
   const fits = await noCoverage.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
   expect(fits, 'the No coverage label is never clipped').toBe(true)
+  const readingValue = portfolioReading.locator('[data-board-reading-stat="objectives"] > div').nth(1)
+  expect(await readingValue.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13)
   await expect(portfolioReading.locator('[data-board-reading-stat="open"]')).toHaveCount(0)
   await expect(portfolioReading.locator('[data-board-reading-stat="blocked"]')).toHaveCount(0)
   await expect(portfolioReading.locator('[data-board-reading-stat="waiting"]')).toHaveCount(0)
@@ -210,6 +212,15 @@ test('rail counts are factual and aligned', async ({ page }) => {
     elements.map((element) => Math.round(element.getBoundingClientRect().right)),
   )
   expect(new Set(rightEdges).size, 'every category and label count shares one column').toBe(1)
+  const railBox = (await rail(page).boundingBox())!
+  const firstCountBox = (await counts.first().boundingBox())!
+  expect(railBox.x + railBox.width - (firstCountBox.x + firstCountBox.width), 'counts sit at the rail edge').toBeLessThanOrEqual(24)
+  const countStyle = await counts.first().evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { fontSize: parseFloat(style.fontSize), fontWeight: Number(style.fontWeight) }
+  })
+  expect(countStyle.fontSize).toBeGreaterThanOrEqual(12)
+  expect(countStyle.fontWeight, 'counts stay lighter than the sidebar entries').toBeLessThanOrEqual(400)
   const rowCount = (name: RegExp) =>
     page.locator('[data-home-rail] li').filter({ has: page.getByRole('button', { name }) }).locator('[data-rail-count]')
   await expect(rowCount(/^Engineering/)).toHaveText('2')

@@ -196,3 +196,34 @@ test('on a board the palette navigates every view and the Discovery and Delivery
     if (view.id === 'board') await expect(page.locator('[data-workflow="cards"]').first()).toBeVisible()
   }
 })
+test('palette entries wear a type icon and left-side type label', async ({ page }) => {
+  await openBoard(page)
+  await palette(page)
+  const dialog = page.getByRole('dialog', { name: 'Command palette' })
+  const query = page.getByLabel('Command palette query')
+  const cases = [
+    { id: 'board:b-atlas', query: 'Team Atlas', kind: 'Board', icon: 'lucide-square-kanban' },
+    { id: 'item:st-enterprise-sso', query: 'Add SSO for enterprise tenants', kind: 'Card', icon: 'lucide-square-check' },
+    { id: 'action:today', query: 'Today', kind: 'Place', icon: 'lucide-house' },
+    { id: 'action:shortcuts', query: 'Keyboard shortcuts', kind: 'Action', icon: 'lucide-command' },
+    { id: 'view:discovery', query: 'Discovery', kind: 'View', icon: 'lucide-eye' },
+    { id: 'category:cat-engineering', query: 'Engineering', kind: 'Category', icon: 'lucide-building-2' },
+    { id: 'label:label-customer-facing', query: 'Customer-facing', kind: 'Label', icon: 'lucide-tag' },
+  ]
+
+  for (const item of cases) {
+    await query.fill(item.query)
+    const entry = dialog.locator(`[data-palette-entry="${item.id}"]`)
+    await expect(entry, item.id).toBeVisible()
+    await expect(entry.locator('[data-palette-kind-label]'), item.id).toHaveText(item.kind)
+    await expect(entry.locator('svg').first(), item.id).toHaveClass(new RegExp(item.icon))
+    const iconBox = (await entry.locator('svg').first().boundingBox())!
+    const kindBox = (await entry.locator('[data-palette-kind-label]').boundingBox())!
+    const labelBox = (await entry.locator('[data-palette-label]').boundingBox())!
+    expect(iconBox.x, item.id).toBeLessThan(kindBox.x)
+    expect(kindBox.x + kindBox.width, item.id).toBeLessThanOrEqual(labelBox.x + 1)
+    const nameWeight = await entry.locator('[data-palette-label]').evaluate((el) => Number(getComputedStyle(el).fontWeight))
+    const kindWeight = await entry.locator('[data-palette-kind-label]').evaluate((el) => Number(getComputedStyle(el).fontWeight))
+    expect(nameWeight, item.id).toBeGreaterThan(kindWeight)
+  }
+})

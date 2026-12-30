@@ -61,7 +61,7 @@ export function WorkspaceTitle({
   )
 }
 
-const COUNT_CLASS = 'w-7 shrink-0 text-right font-mono text-micro font-semibold tabular-nums'
+const COUNT_CLASS = 'w-8 shrink-0 text-right text-meta font-normal tabular-nums'
 const ACTION_SLOT = 'flex w-10 shrink-0 items-center justify-end gap-0.5 pointer-coarse:w-24'
 
 function focusRing() {
@@ -273,18 +273,21 @@ function WorkspaceRail({
               <span
                 data-today-rail-all
                 title={`${todayCounts.all} open assigned issue${todayCounts.all === 1 ? '' : 's'}`}
-                className="font-mono text-micro font-semibold tabular-nums text-slate-600"
+                className="text-meta font-normal tabular-nums text-slate-600"
               >
                 {todayCounts.all}
               </span>
               {todayCounts.urgent > 0 && (
-                <span
-                  data-today-rail-urgent
-                  title={`${todayCounts.urgent} overdue or blocked`}
-                  className="font-mono text-micro font-semibold tabular-nums text-rose-700"
-                >
-                  {todayCounts.urgent}
-                </span>
+                <>
+                  <span aria-hidden data-today-rail-divider className="h-3 w-px shrink-0 rounded-full bg-slate-300" />
+                  <span
+                      data-today-rail-urgent
+                    title={`${todayCounts.urgent} overdue or blocked`}
+                    className="text-meta font-normal tabular-nums text-rose-700"
+                  >
+                    {todayCounts.urgent}
+                  </span>
+                </>
               )}
             </span>
           }
@@ -372,13 +375,13 @@ function WorkspaceRail({
                 </span>
                 <span className="min-w-0 flex-1 truncate">{UNFILED_CATEGORY_NAME}</span>
               </button>
+              <span className={ACTION_SLOT} aria-hidden />
               <span
                 data-rail-count="category"
                 className={cn(COUNT_CLASS, active === 'boards' && homeCategoryId === UNFILED_CATEGORY ? 'text-indigo-800' : 'text-slate-600')}
               >
                 {categoryCounts.get(UNFILED_CATEGORY) ?? 0}
               </span>
-              <span className={ACTION_SLOT} aria-hidden />
             </div>
           </li>
           {boardCategories.map((category) => {
@@ -425,9 +428,6 @@ function WorkspaceRail({
                       <span className="min-w-0 flex-1 truncate">{category.name}</span>
                     </button>
                   )}
-                  <span data-rail-count="category" className={cn(COUNT_CLASS, selected ? 'text-indigo-800' : 'text-slate-600')}>
-                    {categoryCounts.get(category.id) ?? 0}
-                  </span>
                   <span
                     className={cn(
                       ACTION_SLOT,
@@ -459,6 +459,9 @@ function WorkspaceRail({
                         </button>
                       </>
                     )}
+                  </span>
+                  <span data-rail-count="category" className={cn(COUNT_CLASS, selected ? 'text-indigo-800' : 'text-slate-600')}>
+                    {categoryCounts.get(category.id) ?? 0}
                   </span>
                 </div>
               </li>
@@ -591,9 +594,6 @@ function WorkspaceRail({
                       <span className="min-w-0 flex-1 truncate">{label.name}</span>
                       {selected && <Check size={11} className="shrink-0 text-indigo-700" aria-hidden />}
                     </button>
-                    <span data-rail-count="label" className={cn(COUNT_CLASS, selected ? 'text-indigo-800' : 'text-slate-600')}>
-                      {labelCounts.get(label.id) ?? 0}
-                    </span>
                     <span
                       className={cn(
                         ACTION_SLOT,
@@ -624,6 +624,9 @@ function WorkspaceRail({
                         </>
                       )}
                     </span>
+                    <span data-rail-count="label" className={cn(COUNT_CLASS, selected ? 'text-indigo-800' : 'text-slate-600')}>
+                      {labelCounts.get(label.id) ?? 0}
+                    </span>
                   </div>
                 )}
               </li>
@@ -644,7 +647,7 @@ function WorkspaceRail({
           >
             <Archive size={13} aria-hidden />
             <span className="min-w-0 flex-1 truncate">{showArchived ? 'Hide archived' : 'Archived boards'}</span>
-            <span className="text-micro tabular-nums">{archivedCount}</span>
+            <span className="text-meta font-normal tabular-nums">{archivedCount}</span>
           </button>
         )}
         <button

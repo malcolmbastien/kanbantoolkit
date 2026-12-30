@@ -53,8 +53,18 @@ test('Today shows the personal pulse, my work, watched updates and recent boards
   const urgentCount = await page.locator('[data-today-item]').evaluateAll(
     (rows) => rows.filter((row) => row.querySelector('[data-today-signal="overdue"], [data-today-signal="blocked"]')).length,
   )
-  if (urgentCount > 0) await expect(rail.locator('[data-today-rail-urgent]')).toHaveText(String(urgentCount))
-  else await expect(rail.locator('[data-today-rail-urgent]')).toHaveCount(0)
+  const railDivider = rail.locator('[data-today-rail-divider]')
+  if (urgentCount > 0) {
+    const allBox = (await rail.locator('[data-today-rail-all]').boundingBox())!
+    const dividerBox = (await railDivider.boundingBox())!
+    const urgentBox = (await rail.locator('[data-today-rail-urgent]').boundingBox())!
+    await expect(rail.locator('[data-today-rail-urgent]')).toHaveText(String(urgentCount))
+    expect(allBox.x + allBox.width).toBeLessThanOrEqual(dividerBox.x)
+    expect(dividerBox.x + dividerBox.width).toBeLessThanOrEqual(urgentBox.x)
+  } else {
+    await expect(rail.locator('[data-today-rail-urgent]')).toHaveCount(0)
+    await expect(railDivider).toHaveCount(0)
+  }
   // Type badges reserve no empty icon slot: labels without an icon sit flush after the badge pad.
   await expect(page.locator('[data-today-view] [data-type-icon-slot]')).toHaveCount(0)
   const openIssues = page.locator('[data-today-stat="open"]')

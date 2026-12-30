@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Command, LayoutGrid, Search, X } from 'lucide-react'
+import { Building2, Command, Eye, History, House, Search, SquareCheck, SquareKanban, Tag, X } from 'lucide-react'
 import { canDesignBoard, isInitiativeItem, isPortfolio } from '@/domain/board'
 import { boardCategoryChoices } from '@/domain/boardOrganization'
 import { cardsFlows } from '@/domain/flows'
@@ -40,6 +40,18 @@ const BOARD_KIND: Record<'team' | 'program' | 'portfolio', string> = {
   team: 'Team',
   program: 'Program',
   portfolio: 'Portfolio',
+}
+
+/** Each palette entry type has its own mark and tone, shown beside the type label on the left. */
+const KIND_META: Record<PaletteKind, { icon: typeof Command; tone: string }> = {
+  board: { icon: SquareKanban, tone: 'text-emerald-600' },
+  item: { icon: SquareCheck, tone: 'text-sky-600' },
+  recent: { icon: History, tone: 'text-slate-500' },
+  action: { icon: Command, tone: 'text-amber-600' },
+  place: { icon: House, tone: 'text-violet-600' },
+  view: { icon: Eye, tone: 'text-cyan-600' },
+  category: { icon: Building2, tone: 'text-orange-600' },
+  label: { icon: Tag, tone: 'text-rose-600' },
 }
 
 /** How each board view reads in the palette. Labels and availability come from `boardViews`. */
@@ -602,7 +614,7 @@ export function CommandPalette({
             <>
               {flat.length === 0 && <div className="px-4 py-3 text-meta text-slate-600">Nothing matches that.</div>}
               {flat.map((entry, i) => {
-            const Icon = entry.kind === 'action' ? Command : LayoutGrid
+            const { icon: Icon, tone } = KIND_META[entry.kind]
             return (
               <button
                 key={entry.id}
@@ -615,12 +627,17 @@ export function CommandPalette({
                   i === active ? 'bg-indigo-50' : 'hover:bg-slate-50',
                 )}
               >
-                <Icon size={12} className={cn('shrink-0', entry.kind === 'action' ? 'text-slate-400' : 'text-indigo-500')} />
-                <span className="min-w-0 flex-1 truncate text-meta font-medium text-slate-800">{entry.label}</span>
-                {entry.hint && <span className="shrink-0 max-w-[45%] truncate text-micro text-slate-600">{entry.hint}</span>}
-                <span className="shrink-0 rounded-md bg-slate-100 px-1 text-micro font-semibold uppercase tracking-wide text-slate-600 phone:hidden">
-                  {KIND_LABEL[entry.kind]}
+                <span className="flex w-[78px] shrink-0 items-center gap-1.5">
+                  <Icon size={12} strokeWidth={2} className={cn('shrink-0', tone)} aria-hidden />
+                  <span
+                    data-palette-kind-label
+                    className="truncate text-micro font-medium text-slate-600"
+                  >
+                    {KIND_LABEL[entry.kind]}
+                  </span>
                 </span>
+                <span data-palette-label className="min-w-0 flex-1 truncate text-body font-semibold text-slate-900">{entry.label}</span>
+                {entry.hint && <span className="shrink-0 max-w-[38%] truncate text-micro text-slate-600">{entry.hint}</span>}
               </button>
               )
             })}

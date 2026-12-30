@@ -29,7 +29,7 @@ function ReadingCell({ cell }: { cell: HomeReadingCell }) {
       title={`${cell.label}: ${cell.value}`}
     >
       <div className="min-h-[26px] break-words text-micro font-semibold leading-3.5">{cell.label}</div>
-      <div className="font-mono text-micro font-semibold leading-3.5 tabular-nums">{cell.value}</div>
+      <div className="font-mono text-body font-semibold leading-4 tabular-nums">{cell.value}</div>
     </div>
   )
 }
