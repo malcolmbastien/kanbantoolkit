@@ -16,7 +16,10 @@ test('Today shows the personal pulse, my work, watched updates and recent boards
     'aria-current',
     'page',
   )
-  await expect(page.locator('[data-today-stat="open"]')).toContainText(/\d+/)
+  await expect(page.locator('[data-today-stat="high"]')).toContainText('High Priority')
+  await expect(page.locator('[data-today-stat="open"]')).toContainText('Open issues')
+  await expect(page.getByText('Open cards', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('All issues', { exact: true })).toHaveCount(0)
   await expect(page.locator('[data-today-stat="overdue"]')).toBeVisible()
   await expect(page.locator('[data-today-stat="blocked"]')).toBeVisible()
 
@@ -54,45 +57,66 @@ test('Today shows the personal pulse, my work, watched updates and recent boards
   else await expect(rail.locator('[data-today-rail-urgent]')).toHaveCount(0)
   // Type badges reserve no empty icon slot: labels without an icon sit flush after the badge pad.
   await expect(page.locator('[data-today-view] [data-type-icon-slot]')).toHaveCount(0)
-  const allIssues = page.locator('[data-today-stat="all"]')
-  await expect(allIssues).toBeVisible()
-  await expect(allIssues).toContainText('All issues')
-  await expect(allIssues.locator('[data-today-stat-value]')).toHaveText(String(openCount))
-  await expect(allIssues).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('[data-attention-summary]')).toContainText(`All issues · ${openCount} item`)
-  // Rows show when work is planned to start, ordered by that start date with undated work last.
-  const firstRow = page.locator('[data-today-item]').first()
-  await expect(firstRow.locator('[data-today-start]')).toBeVisible()
-  await expect(firstRow.locator('[data-today-start]')).toContainText(/Starts|No start date/)
-  const starts = await page
-    .locator('[data-today-item] [data-today-start]')
-    .evaluateAll((elements) =>
-      elements.map((el) => el.getAttribute('data-today-start') || '9999-12-31'),
-    )
-  expect([...starts].sort()).toEqual(starts)
+  const openIssues = page.locator('[data-today-stat="open"]')
+  await expect(openIssues).toBeVisible()
+  await expect(openIssues).toContainText('Open issues')
+  await expect(openIssues.locator('[data-today-stat-value]')).toHaveText(String(openCount))
+  await expect(openIssues).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-attention-summary]')).toContainText(`Open issues · ${openCount} item`)
+  await expect(page.locator('[data-today-my-table] thead')).not.toContainText('Start')
+  await expect(page.locator('[data-today-my-table] thead')).toContainText('Item')
+  await expect(page.locator('[data-today-my-table] thead')).toContainText('Priority')
+  await expect(page.locator('[data-today-my-table] thead')).toContainText('Status')
+  await expect(page.locator('[data-today-my-table] thead')).toContainText('Due')
+  await expect(page.locator('[data-today-my-table] thead')).toContainText('Signals')
+  await expect(page.locator('[data-today-my-table] [data-today-start]')).toHaveCount(0)
 
-  // A pulse card narrows the My work table; the count and list agree, and All issues or Clear
+  // High Priority replaces the old Open cards tile and counts both urgent and high priority work.
+  const highPriority = page.locator('[data-today-stat="high"]')
+  const highCount = await page.locator('[data-today-item]').evaluateAll((rows) =>
+    rows.filter((row) => {
+      const priority = row.querySelector('[data-priority]')?.getAttribute('data-priority')
+      return priority === 'urgent' || priority === 'high'
+    }).length,
+  )
+  expect(highCount).toBeGreaterThan(0)
+  await expect(highPriority.locator('[data-today-stat-value]')).toHaveText(String(highCount))
+  await highPriority.click()
+  await expect(highPriority).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-today-my-filter="high"]')).toBeVisible()
+  await expect(page.locator('[data-today-my-filter]')).toContainText('High Priority')
+  await expect(page.locator('[data-today-item]')).toHaveCount(highCount)
+  const priorities = await page
+    .locator('[data-today-item] [data-priority]')
+    .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-priority')))
+  expect(priorities).toHaveLength(highCount)
+  expect(priorities.every((priority) => priority === 'urgent' || priority === 'high')).toBe(true)
+  await openIssues.click()
+  await expect(openIssues).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-today-item]')).toHaveCount(openCount)
+
+  // A pulse card narrows the My work table; the count and list agree, and Open issues or Clear
   // filter restores the full open-work list.
   const overdue = page.locator('[data-today-stat="overdue"]')
   const overdueCount = Number(await overdue.locator('[data-today-stat-value]').innerText())
   await overdue.click()
   await expect(overdue).toHaveAttribute('aria-pressed', 'true')
-  await expect(allIssues).toHaveAttribute('aria-pressed', 'false')
+  await expect(openIssues).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('[data-today-my-filter="overdue"]')).toBeVisible()
   await expect(page.locator('[data-today-my-filter]')).toContainText('Overdue')
   await expect(page.locator('[data-today-item]')).toHaveCount(overdueCount)
-  await allIssues.click()
-  await expect(allIssues).toHaveAttribute('aria-pressed', 'true')
+  await openIssues.click()
+  await expect(openIssues).toHaveAttribute('aria-pressed', 'true')
   await expect(overdue).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('[data-today-my-filter]')).toHaveCount(0)
   await expect(page.locator('[data-today-item]')).toHaveCount(openCount)
   await overdue.click()
   await page.getByRole('button', { name: 'Clear filter' }).click()
   await expect(overdue).toHaveAttribute('aria-pressed', 'false')
-  await expect(allIssues).toHaveAttribute('aria-pressed', 'true')
+  await expect(openIssues).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-today-my-filter]')).toHaveCount(0)
   await expect(page.locator('[data-today-item]')).toHaveCount(openCount)
-  await expect(page.locator('[data-attention-summary]')).toContainText('All issues')
+  await expect(page.locator('[data-attention-summary]')).toContainText('Open issues')
 
   // Today is not a top-bar workspace view; the logo still returns to Workspace Home.
   await expect(page.locator('[data-workspace-nav]')).toHaveCount(0)
@@ -148,7 +172,7 @@ test('a My work row opens the drawer on Today while Open goes to the board', asy
   await expect(panel).toHaveAttribute('aria-label', `Card details: ${title}`)
 })
 
-test('Today and Files are reachable from the workspace dashboard, not the top bar or palette', async ({ page }) => {
+test('Today and Files are reachable from the workspace dashboard, the rail and the command palette', async ({ page }) => {
   await openBoard(page)
   await expect(page.locator('[data-workspace-nav]')).toHaveCount(0)
 
@@ -174,15 +198,26 @@ test('Today and Files are reachable from the workspace dashboard, not the top ba
   await expect(page.getByRole('heading', { name: 'Files', exact: true })).toBeVisible()
   await expect(page.locator('[data-workspace-nav]')).toHaveCount(0)
 
-  // The command palette no longer offers either workspace view; the rail does.
+  // The command palette also reaches Today, Files and Workspace Home.
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog', { name: 'Command palette' })
   const query = palette.getByLabel('Command palette query')
+  await expect(query).toBeVisible()
   await query.fill('Today')
-  await expect(palette.getByRole('button', { name: /^Today/ })).toHaveCount(0)
+  await palette.locator('[data-palette-entry="action:today"]').click()
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+
+  await page.keyboard.press('Control+k')
+  await expect(query).toBeVisible()
   await query.fill('Files')
-  await expect(palette.getByRole('button', { name: /^Files/ })).toHaveCount(0)
-  await page.keyboard.press('Escape')
+  await palette.locator('[data-palette-entry="action:files"]').click()
+  await expect(page.getByRole('heading', { name: 'Files', exact: true })).toBeVisible()
+
+  await page.keyboard.press('Control+k')
+  await expect(query).toBeVisible()
+  await query.fill('Workspace Home')
+  await palette.locator('[data-palette-entry="action:workspace-home"]').click()
+  await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
 })
 
 test('a watched card is managed in the watched table, and its activity feed row opens the card', async ({ page }) => {
@@ -214,6 +249,8 @@ test('a watched card is managed in the watched table, and its activity feed row 
   // The watched cards table lists the card plainly so the list can be seen and managed.
   const watchedTable = page.locator('[data-today-watch-table]')
   await expect(watchedTable).toBeVisible()
+  await expect(watchedTable.locator('thead')).not.toContainText('Start')
+  await expect(watchedTable.locator('[data-today-watched-start]')).toHaveCount(0)
   const watchedRow = watchedTable.locator(`[data-today-watched-card="${id}"]`)
   await expect(watchedRow).toContainText(title)
   await expect(watchedRow).toContainText('Team Atlas')

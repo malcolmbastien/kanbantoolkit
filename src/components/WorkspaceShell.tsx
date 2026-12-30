@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   Archive,
   Building2,
@@ -26,6 +26,7 @@ import {
   UNFILED_CATEGORY_NAME,
 } from '@/domain/boardOrganization'
 import { myWork } from '@/domain/mywork'
+import { preloadFilesView, preloadTodayView, preloadWorkspaceViewsSoon } from '@/lib/workspacePreload'
 import type { BoardCategory, BoardLabel } from '@/domain/types'
 
 export type WorkspacePlace = 'boards' | 'templates' | 'today' | 'files' | 'settings'
@@ -87,6 +88,7 @@ export function WorkspaceShell({
   showArchived?: boolean
   onToggleArchived?: () => void
 }) {
+  useEffect(() => preloadWorkspaceViewsSoon(), [])
   return (
     <div className="flex h-full min-h-0 flex-col overflow-auto bg-home-canvas text-meta text-slate-700 md:flex-row md:overflow-hidden">
       <WorkspaceRail
@@ -264,6 +266,7 @@ function WorkspaceRail({
           icon={<CalendarCheck size={14} />}
           label="Today"
           active={active === 'today'}
+          onPreload={preloadTodayView}
           onClick={() => setView('today')}
           trailing={
             <span className="flex shrink-0 items-center gap-1.5">
@@ -286,7 +289,7 @@ function WorkspaceRail({
             </span>
           }
         />
-        <RailNavButton icon={<Paperclip size={14} />} label="Files" active={active === 'files'} onClick={() => setView('files')} />
+        <RailNavButton icon={<Paperclip size={14} />} label="Files" active={active === 'files'} onPreload={preloadFilesView} onClick={() => setView('files')} />
         {canTemplates && (
           <RailNavButton
             active={active === 'templates'}
@@ -668,18 +671,23 @@ function RailNavButton({
   icon,
   label,
   trailing,
+  onPreload,
   onClick,
 }: {
   active?: boolean
   icon: ReactNode
   label: string
   trailing?: ReactNode
+  onPreload?: () => void
   onClick: () => void
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      onPointerEnter={onPreload}
+      onPointerDown={onPreload}
+      onFocus={onPreload}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'tap flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body font-medium transition',

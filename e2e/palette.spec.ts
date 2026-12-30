@@ -17,6 +17,7 @@ async function beMaya(page: Page): Promise<void> {
 }
 
 async function palette(page: Page): Promise<void> {
+  await page.waitForLoadState('networkidle')
   await page.keyboard.press('Control+k')
   await expect(page.getByLabel('Command palette query')).toBeVisible()
 }
@@ -115,4 +116,83 @@ test('nothing is offered that the board would refuse', async ({ page }) => {
   await palette(page)
   await page.getByLabel('Command palette query').fill('move to done')
   await expect(page.getByRole('button', { name: /^Move to Done/ })).toHaveCount(0)
+})
+test('the palette navigates workspace places, categories and labels from anywhere', async ({ page }) => {
+  await openBoard(page)
+  const dialog = page.getByRole('dialog', { name: 'Command palette' })
+  const query = page.getByLabel('Command palette query')
+
+  await palette(page)
+  await query.fill('today')
+  await dialog.locator('[data-palette-entry="action:today"]').click()
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await expect(page).toHaveURL(/view=today/)
+
+  // Board views are offered only while a board is on screen.
+  await page.keyboard.press('Control+k')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('[data-palette-entry^="view:"]')).toHaveCount(0)
+  await query.fill('files')
+  await dialog.locator('[data-palette-entry="action:files"]').click()
+  await expect(page.getByRole('heading', { name: 'Files', exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/view=files/)
+
+  await page.keyboard.press('Control+k')
+  await expect(query).toBeVisible()
+  await query.fill('workspace home')
+  await dialog.locator('[data-palette-entry="action:workspace-home"]').click()
+  await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
+
+  await page.keyboard.press('Control+k')
+  await expect(query).toBeVisible()
+  await query.fill('Engineering')
+  await dialog.locator('[data-palette-entry="category:cat-engineering"]').click()
+  await expect(page.locator('[data-home-title]')).toHaveText('Engineering')
+  await expect(page).toHaveURL(/category=cat-engineering/)
+
+  await page.keyboard.press('Control+k')
+  await expect(query).toBeVisible()
+  await query.fill('Customer-facing')
+  await dialog.locator('[data-palette-entry="label:label-customer-facing"]').click()
+  await expect(page.locator('[data-home-title]')).toHaveText('Customer-facing')
+  await expect(page).toHaveURL(/label=label-customer-facing/)
+})
+
+test('on a board the palette navigates every view and the Discovery and Delivery flows', async ({ page }) => {
+  await openBoard(page)
+  const dialog = page.getByRole('dialog', { name: 'Command palette' })
+  const query = page.getByLabel('Command palette query')
+
+  // Board type hints are title case in the palette.
+  await palette(page)
+  await query.fill('Team Atlas')
+  await expect(dialog.locator('[data-palette-entry="board:b-atlas"]')).toContainText('Team board')
+  await query.fill('Product Delivery')
+  await expect(dialog.locator('[data-palette-entry="board:b-delivery"]')).toContainText('Program board')
+  await query.fill('Company Strategy')
+  await expect(dialog.locator('[data-palette-entry="board:b-strategy"]')).toContainText('Portfolio board')
+  await page.keyboard.press('Escape')
+
+  const views: Array<{ id: string; label: string; url: RegExp }> = [
+    { id: 'discovery', label: 'Discovery', url: /view=discovery/ },
+    { id: 'board', label: 'Delivery', url: /board=b-atlas/ },
+    { id: 'dashboard', label: 'Dashboard', url: /view=dashboard/ },
+    { id: 'timeline', label: 'Timeline', url: /view=timeline/ },
+    { id: 'planning', label: 'Planning', url: /view=planning/ },
+    { id: 'flow', label: 'Flow', url: /view=flow/ },
+    { id: 'workmap', label: 'Work map', url: /view=workmap/ },
+    { id: 'archive', label: 'Archive', url: /view=archive/ },
+    { id: 'search', label: 'Search', url: /view=search/ },
+  ]
+
+  for (const view of views) {
+    await palette(page)
+    await query.fill(view.label)
+    const entry = dialog.locator(`[data-palette-entry="view:${view.id}"]`)
+    await expect(entry, view.label).toBeVisible()
+    await entry.click()
+    await expect(page).toHaveURL(view.url)
+    if (view.id === 'discovery') await expect(page.locator('[data-discovery-view]')).toBeVisible()
+    if (view.id === 'board') await expect(page.locator('[data-workflow="cards"]').first()).toBeVisible()
+  }
 })

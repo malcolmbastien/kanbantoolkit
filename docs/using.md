@@ -20,17 +20,22 @@ CSV in as one new board, with a mapping and preview step for lists, people and t
 
 The same left rail stays on **Today**, **Files** and **Workspace settings** (`view=today`,
 `view=files` and `view=admin`), with the current place marked; choosing a category or label from
-another workspace view opens Workspace Home with that filter. Those places are not in the top bar,
-the command palette or the phone's **More** sheet. **Today**
+another workspace view opens Workspace Home with that filter. Today and Files warm in the background
+and show a matching rail-and-page placeholder while their code is still arriving, so the workspace
+chrome does not blank out on first visit. None of these is a top bar button or a phone **More**
+entry; **Workspace settings** stays in the rail, while the command palette also reaches
+**Workspace Home**, **Today**, **Files**, every **Category** and every **Label**. **Today**
 is the daily reading of the current person's assigned and watched work. **My work** uses the board Dashboard's
-**Needs attention** pattern with only the four signals Today needs: **Open cards**, **Due this
+**Needs attention** pattern with only the four signals Today needs: **High Priority**, **Due this
 week**, **Overdue** and **Blocked** as count tiles over an **Items to review** table (item,
-priority, column, planned start, due, signals and Open), led by an **All issues** tile for every
-open assigned issue. The table lists all open assigned work, ordered by planned start with undated
-work last, and each row shows its planned start date. Choosing a row or its title opens the item's
-side drawer on Today; the row's **Open** control goes to its board. Choosing a signal tile narrows the table and
-shows **Clear filter**; choosing it again, pressing **Clear filter**, or choosing **All issues**
-restores the full open-work list. A plain **Watched cards** table lets you see and manage the watch list with **Stop watching**;
+priority, column, due, signals and Open), led by an **Open issues** tile for every open assigned
+issue. **High Priority** counts both urgent and high priority open work. The table has no
+**Start** column and lists all open assigned work, ordered by planned start with undated work last.
+Choosing a row or its title opens the item's side drawer on Today; the row's **Open** control goes
+to its board. Choosing a signal tile narrows the table and shows **Clear filter**; choosing it
+again, pressing **Clear filter**, or choosing **Open issues** restores the full open-work list. A
+plain **Watched cards** table (with no **Start** column) lets you see and manage the watch list
+with **Stop watching**;
 **Watched updates** is an activity feed for currently watched items; and up to six of the boards
 opened most recently in this browser lead the view at the top, above **My work**, for quick access
 — with no header count and no “more recent” row. It does not list workspace-wide deadlines or boards
@@ -38,7 +43,7 @@ needing attention, and Watched updates carries no inbox unread controls. Under *
 signed-out demo, pick whose work to show; on a signed-in instance it is the account's person.
 **Today**'s pulse reads as five tinted count cells above the review table, recent boards wear the
 same separate kind badges as Workspace Home, and Watched cards sits beside Watched updates. The
-sidebar Today entry carries the current person's all-issues count and a second red count for
+sidebar Today entry carries the current person's open-issues count and a second red count for
 overdue or blocked issues.
 **Files** sits in the same shell and lists every attachment uploaded to a card in the workspace,
 newest first, with search by file, card or board and a count in the header and footer. It is
@@ -46,7 +51,7 @@ read-only: a file opens through the same signed download address, its card and b
 the work, and **Copy link** copies the absolute attachment link. Uploading and deleting files stays
 on the card's **Files** section, and the view explains when the instance has no file storage.
 
-<img src="img/guide/today-view.webp" alt="The Today view: Recent boards above My work with the All issues, Open cards, Due this week, Overdue and Blocked tiles, the review table, watched cards and watched updates" width="1100">
+<img src="img/guide/today-view.webp" alt="The Today view: Recent boards above My work with the Open issues, High Priority, Due this week, Overdue and Blocked tiles, the review table, watched cards and watched updates" width="1100">
 
 *Today reads the current person’s week in one place: what is planned, what is late or blocked, and the cards they watch.*
 
@@ -75,10 +80,13 @@ On a browser-only build, the browser holds the whole workspace and nothing is se
 instance, the boards are shared, and signing in adds your account to the workspace's people.
 
 The **command palette** (<kbd>Ctrl</kbd>+<kbd>K</kbd>, or <kbd>⌘</kbd>+<kbd>K</kbd>) reaches every
-board, card and view, and the verbs that make them. Each verb is the same call the drawer or the card menu makes, so the board's
-own rules decide — a full `block` column refuses the move with the same sentence, and a verb that
-would be refused is not offered. The search field beside it searches every board by title,
-description and comment, and shows the line that matched.
+board, card and view, and the verbs that make them. From anywhere it also opens **Workspace Home**,
+**Today**, **Files**, and any **Category** or **Label** (as that single selection), while a board is
+open it lists that board's views — **Discovery** and **Delivery** flows included. Each verb is the
+same call the drawer or the card menu makes, so the board's own rules decide — a full `block`
+column refuses the move with the same sentence, and a verb that would be refused is not offered.
+The search field beside it searches every board by title, description and comment, and shows the
+line that matched.
 
 The app is drawn **light or dark**. It follows your device until you say otherwise: the appearance
 button in the top bar, to the right of **Keyboard shortcuts**, steps through **System**, **Light** and
@@ -486,9 +494,14 @@ long type name is never clipped. Every card face insets its header, priority mar
 details 6px from its left and right edges. A **Blocked** card gives up its type colours and takes
 the blocked rose treatment across the whole face: the cap is solid rose, the header strip is
 rose-100 with its icon and label ink in rose-800, and the card surface, body, footer and
-exit-criteria section are rose-50 with rose hairlines and a rose-300 outer border. The type's icon
-glyph and name stay, the **Blocked** pill stays solid rose, and **Waiting on N** sits on the parent
-row in the body. A type None card draws no cap or strip.
+exit-criteria and links sections are rose-50 with rose hairlines and a rose-300 outer border. The
+type's icon glyph and name stay, the **Blocked** pill stays solid rose, and **Waiting on N** sits on
+the parent row in the body. A type None card draws no cap or strip. At Full, below the footer and
+exit-criteria checklist, a **Links (N)** section lists every non-archived dependency in both
+directions: **Depends on** (*must finish first*) and **Waiting on this** (*waiting on this card*),
+each row naming the linked item and its stage pill, with an arrow for another board. Pressing a row
+opens that item where it lives without opening the card carrying it; **Waiting on N** remains the
+live open-wait count.
 Priority is a bold chevron mark in the top-right corner: double up for **Urgent**,
 one up for **High**, a dash for **Medium**, one down for **Low**, in stronger tones at each step.
 The Mini tile draws no priority mark; hovering or focusing it shows the priority in the reading

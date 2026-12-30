@@ -484,6 +484,35 @@ body {
   animation: view-enter-back 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* A cold workspace screen keeps the rail and page shape while its chunk arrives. */
+.view-loading {
+  @apply flex h-full min-h-0 flex-col overflow-hidden bg-home-canvas md:flex-row;
+}
+.view-loading-rail {
+  @apply shrink-0 space-y-1.5 border-b border-slate-200 bg-home-rail p-3 md:h-full md:w-56 md:border-r md:border-b-0;
+}
+.view-loading-main {
+  @apply min-h-0 min-w-0 flex-1 space-y-3 p-4;
+}
+.view-loading-bar {
+  @apply bg-slate-200/70;
+}
+.view-loading-title {
+  @apply h-7 w-44 rounded-lg bg-slate-200/70;
+}
+[data-view-loading='files'] .view-loading-title {
+  width: 6rem;
+}
+.view-loading-panel {
+  @apply rounded-xl border border-slate-200 bg-surface;
+}
+.view-loading-card {
+  @apply h-36 rounded-xl border border-slate-200 bg-surface;
+}
+[data-view-loading='files'] .view-loading-card {
+  @apply h-14;
+}
+
 /*
  * Motion is a courtesy, and one some people cannot accept — a card that slides, a panel that
  * fades, a row that brushes past can cost a person the screen they were reading. Where the system

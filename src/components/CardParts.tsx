@@ -8,11 +8,13 @@
  */
 
 import type { ReactNode } from 'react'
-import { Ban, Check, ClipboardCheck, Link2, ListChecks, Tag as TagIcon, Target, TriangleAlert } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Ban, Check, ClipboardCheck, Link2, ListChecks, Tag as TagIcon, Target, TriangleAlert } from 'lucide-react'
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
+import type { CardLinks } from '@/domain/boardModel'
+import { STAGE_LABELS } from '@/domain/lanes'
 import type { InitiativeCategory, Item, Tag } from '@/domain/types'
-import { cardTypeColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, STAGE_STACK, tintOn, UNOWNED_STATUS_STYLE } from '@/lib/colors'
+import { cardTypeColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, STAGE_STACK, stageChip, tintOn, UNOWNED_STATUS_STYLE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { isTypeIconKey, typeIconKey } from '@/domain/typeIcons'
 import { TypeIcon } from './TypeIcon'
@@ -540,6 +542,115 @@ export function ExitCriteriaChecklist({
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/**
+ * The dependency links touching a Full card, in both directions.
+ *
+ * A card that waits on work reads **Depends on** (what must finish first); work waiting on it
+ * reads **Waiting on this**. Every non-archived link is named with its target's stage, not only
+ * the open waits — the waiting count above is the live reading, while this section is the whole
+ * relationship. A row is a way into the linked item: it opens that item on its own board, without
+ * opening the card it is listed on. Locked or read-only cards keep the rows readable but inert.
+ */
+export function DependencyLinks({
+  links,
+  blocked = false,
+  onOpen,
+  className,
+}: {
+  links: CardLinks
+  /** A blocked card's whole surface is rose-tinted, including this section. */
+  blocked?: boolean
+  /** Absent on a locked or read-only card: the rows show their reading without opening. */
+  onOpen?: (itemId: string) => void
+  className?: string
+}) {
+  const total = links.dependencies.length + links.dependents.length
+  if (total === 0) return null
+  const groups = [
+    { key: 'dependencies', title: 'Depends on', hint: 'must finish first', entries: links.dependencies },
+    { key: 'dependents', title: 'Waiting on this', hint: 'waiting on this card', entries: links.dependents },
+  ] as const
+  return (
+    <div
+      data-card-links
+      data-card-link-count={total}
+      className={cn(
+        'border-t px-1.5 pb-1 pt-1',
+        blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-100 bg-surface',
+        className,
+      )}
+    >
+      <p className={cn('flex items-center gap-1 text-micro font-semibold', blocked ? 'text-rose-900' : 'text-slate-800')}>
+        <ArrowLeftRight size={12} className={cn('shrink-0', blocked ? 'text-rose-700' : 'text-slate-500')} aria-hidden />
+        <span>Links ({total})</span>
+      </p>
+      <div className="mt-1 space-y-1">
+        {groups.map((group) => {
+          if (group.entries.length === 0) return null
+          const depends = group.key === 'dependencies'
+          return (
+            <div key={group.key} data-card-link-group={group.key}>
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
+                <span
+                  aria-hidden
+                  className={cn(
+                    'grid h-4 w-4 shrink-0 place-items-center rounded-full',
+                    depends ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800',
+                  )}
+                >
+                  {depends ? <ArrowDownLeft size={10} strokeWidth={2.5} /> : <ArrowUpRight size={10} strokeWidth={2.5} />}
+                </span>
+                <span className={cn('text-micro font-bold uppercase tracking-wide', depends ? 'text-emerald-800' : 'text-indigo-800')}>
+                  {group.title}
+                </span>
+                <span className="text-micro text-slate-600">{group.hint}</span>
+              </div>
+              <ul className="mt-1 space-y-0.5">
+                {group.entries.map((link) => {
+                  const stage = STAGE_LABELS[link.stage]
+                  return (
+                    <li key={link.id}>
+                      <button
+                        type="button"
+                        data-card-link=""
+                        data-card-link-id={link.id}
+                        data-card-link-stage={link.stage}
+                        data-card-link-away={link.away ? '' : undefined}
+                        disabled={!onOpen}
+                        title={`Open ${link.title} — ${stage}${link.away ? ' on another board' : ''}`}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onOpen?.(link.id)
+                        }}
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+                        }}
+                        className={cn(
+                          'flex w-full items-center gap-1.5 rounded-md border-l-2 py-1 pl-1.5 pr-1 text-left transition pointer-coarse:min-h-6',
+                          depends ? 'border-emerald-400' : 'border-indigo-400',
+                          blocked ? 'bg-rose-100' : 'bg-slate-50',
+                          onOpen ? (blocked ? 'cursor-pointer hover:bg-rose-200/70' : 'cursor-pointer hover:bg-slate-100') : 'cursor-default',
+                        )}
+                      >
+                        <span className="min-w-0 flex-1 break-words text-meta font-medium leading-snug text-slate-800">{link.title}</span>
+                        {link.away && <ArrowUpRight size={10} className="shrink-0 text-slate-500" aria-hidden />}
+                        <span className={cn('shrink-0 whitespace-nowrap rounded-md px-1.5 py-px text-micro font-semibold', stageChip(link.stage))}>
+                          {stage}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

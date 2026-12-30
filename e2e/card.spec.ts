@@ -591,3 +591,99 @@ test('a new card is selected, with its title ready to type', async ({ page }) =>
   await expect(page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'A fresh card' })).toHaveCount(1)
   await expect(page.locator('[data-workflow="cards"] [data-card-id]')).toHaveCount(before + 1)
 })
+test('Full cards list dependency links in both directions and open the linked item', async ({ page }) => {
+  await openBoard(page)
+  await page.waitForFunction(() => Boolean(localStorage.getItem('kanbantoolkit-state-v3')))
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const stored = JSON.parse(localStorage.getItem(key)!) as {
+      state?: { links?: Array<{ id: string; from: string; to: string }> }
+    }
+    if (!stored.state?.links) return false
+    stored.state.links.push(
+      { id: 'lnk-card-links-done', from: 'st-identity-contract-v1', to: 'st-enterprise-sso' },
+      { id: 'lnk-card-links-successor', from: 'st-enterprise-sso', to: 'st-signup-validation' },
+      { id: 'lnk-card-links-archived', from: 'st-register-export', to: 'st-enterprise-sso' },
+    )
+    localStorage.setItem(key, JSON.stringify(stored))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+
+  const card = page.locator('[data-card-id="st-enterprise-sso"]')
+  await expect(card).toHaveAttribute('data-card-detail', 'full')
+  const links = card.locator('[data-card-links]')
+  await expect(links).toBeVisible()
+  await expect(links).toHaveAttribute('data-card-link-count', '4')
+  await expect(links).toContainText('Links (4)')
+  // The live waiting count stays open-only, while the links section names every live relation.
+  await expect(card.locator('[data-open-dependencies]')).toContainText('Waiting on 2')
+
+  const depends = links.locator('[data-card-link-group="dependencies"]')
+  const waiting = links.locator('[data-card-link-group="dependents"]')
+  await expect(depends).toContainText('Depends on')
+  await expect(depends).toContainText('must finish first')
+  await expect(waiting).toContainText('Waiting on this')
+  await expect(waiting).toContainText('waiting on this card')
+
+  const rows = depends.locator('[data-card-link]')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(0)).toHaveAttribute('data-card-link-id', 'init-identity')
+  await expect(rows.nth(0)).toContainText('Identity platform')
+  await expect(rows.nth(0)).toContainText('In Progress')
+  await expect(rows.nth(0)).toHaveAttribute('data-card-link-away', '')
+  await expect(rows.nth(1)).toHaveAttribute('data-card-link-id', 'st-identity-contract')
+  await expect(rows.nth(1)).toContainText('Define the identity contract')
+  await expect(rows.nth(2)).toHaveAttribute('data-card-link-id', 'st-identity-contract-v1')
+  await expect(rows.nth(2)).toContainText('Identity contract v1')
+  await expect(rows.nth(2)).toContainText('Done')
+  await expect(rows.nth(2)).toHaveAttribute('data-card-link-stage', 'done')
+  // Archived links stay in the drawer rather than becoming a card-face row.
+  await expect(links).not.toContainText('Export the register as CSV')
+
+  const successor = waiting.locator('[data-card-link]')
+  await expect(successor).toHaveCount(1)
+  await expect(successor).toHaveAttribute('data-card-link-id', 'st-signup-validation')
+  await expect(successor).toContainText('Signup validation on retry')
+  await expect(successor).toContainText('In Progress')
+  await expect(successor).not.toHaveAttribute('data-card-link-away')
+
+  // The section sits below the footer and its rows are inset to the card's 6px edge.
+  const footerBox = (await card.locator('[data-card-footer]').boundingBox())!
+  const linksBox = (await links.boundingBox())!
+  expect(linksBox.y).toBeGreaterThanOrEqual(footerBox.y + footerBox.height - 1)
+  await expect(links).toHaveClass(/px-1\.5/)
+
+  // A same-board link opens that card's drawer without opening the source card.
+  await successor.click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toHaveAttribute('aria-label', 'Card details: Signup validation on retry')
+  await expect(page).toHaveURL(/board=b-atlas/)
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+
+  // A link to another board takes the reader there with the linked item open.
+  await rows.nth(0).click()
+  await expect(page).toHaveURL(/board=b-nova/)
+  await expect(panel).toHaveAttribute('aria-label', 'Card details: Identity platform')
+})
+
+test('dependency links draw only at Full and take the blocked card’s rose surface', async ({ page }) => {
+  await openBoard(page)
+  const card = page.locator('[data-card-id="st-enterprise-sso"]')
+  const links = card.locator('[data-card-links]')
+  await expect(links).toBeVisible()
+  await expect(links).toHaveClass(/bg-rose-50/)
+  const row = links.locator('[data-card-link-id="init-identity"]')
+  await expect(row).toHaveClass(/bg-rose-100/)
+  await expect(row).toHaveAttribute('title', /on another board/)
+
+  for (const level of ['Summary', 'Compact', 'Mini'] as const) {
+    await page.getByRole('radio', { name: level }).click()
+    await expect(card).toHaveAttribute('data-card-detail', level.toLowerCase())
+    await expect(card.locator('[data-card-links]')).toHaveCount(0)
+  }
+  await page.getByRole('radio', { name: 'Full' }).click()
+  await expect(card.locator('[data-card-links]')).toBeVisible()
+})

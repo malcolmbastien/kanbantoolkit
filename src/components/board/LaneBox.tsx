@@ -343,6 +343,8 @@ export interface Ctx {
   openCard: (itemId: string) => void
   /** Open a card at its dependencies: Hierarchy, with its own connections showing. */
   openDependencies: (itemId: string) => void
+  /** Open a dependency link's item where it lives — both on this board and beyond it. */
+  openLink: (itemId: string) => void
   openItem: (id: string) => void
   splitLane: (laneId: string, orientation: 'columns' | 'rows', count?: number) => void
   addLane: (parentId: string) => void
@@ -1223,6 +1225,8 @@ export function LaneBox({
               locked={ctx.editMode}
               onOpen={ctx.openCard}
               onOpenDependencies={ctx.openDependencies}
+              dependencyLinks={ctx.model.cardLinks.get(c.id)}
+              onOpenLink={ctx.openLink}
               connectionsOpen={ctx.connectionScopeId === c.id}
               onToggleCriterion={ctx.interactive ? ctx.toggleCriterionCheck : undefined}
               lateStart={lateStartDay(c.targetStartDate, stage)}

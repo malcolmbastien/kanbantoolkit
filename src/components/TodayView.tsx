@@ -5,12 +5,11 @@ import {
   BellOff,
   CalendarCheck,
   CalendarClock,
-  CalendarDays,
   CircleAlert,
   Clock,
   History,
   Inbox,
-  ListChecks,
+  ChevronsUp,
   SquareArrowOutUpRight,
   UserRound,
 } from 'lucide-react'
@@ -23,7 +22,6 @@ import { issueTypeIconKey } from '@/domain/typeIcons'
 import { myWork, type MyWorkEntry, type MyWorkGroup } from '@/domain/mywork'
 import { isInitiativeItem } from '@/domain/board'
 import { recentBoardList } from '@/domain/boardShortcuts'
-import { dueDay } from '@/domain/due'
 import { effectiveStage } from '@/domain/lanes'
 import { inboxSentence, inboxWhere, type InboxRow } from '@/domain/inbox'
 import { todayReading } from '@/domain/today'
@@ -35,7 +33,7 @@ import { useStore } from '@/store'
 import { WorkspaceShell, WorkspaceTitle } from './WorkspaceShell'
 import type { IssueType, Item, Stage } from '@/domain/types'
 
-type PulseFilter = 'open' | 'due' | 'overdue' | 'blocked'
+type PulseFilter = 'high' | 'due' | 'overdue' | 'blocked'
 
 interface MyWorkRow extends MyWorkEntry {
   boardId: string
@@ -54,7 +52,7 @@ interface WatchedRow {
 }
 
 const PULSE_LABELS: Record<PulseFilter, string> = {
-  open: 'Open cards',
+  high: 'High Priority',
   due: 'Due this week',
   overdue: 'Overdue',
   blocked: 'Blocked',
@@ -134,25 +132,6 @@ function TypeChip({ item, issueTypes }: { item: Item; issueTypes: IssueType[] })
   )
 }
 
-function StartChip({ item }: { item: Item }) {
-  const start = item.targetStartDate
-  if (!start) {
-    return (
-      <span data-today-start="" className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-micro font-medium text-slate-500 ring-1 ring-slate-200">
-        <CalendarDays size={10} /> No start date
-      </span>
-    )
-  }
-  return (
-    <span
-      data-today-start={start}
-      title={`Target start ${dueDay(start)}`}
-      className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-micro font-medium text-slate-700 ring-1 ring-slate-200"
-    >
-      <CalendarDays size={10} /> Starts {dueDay(start)}
-    </span>
-  )
-}
 
 function rowSignals(
   row: MyWorkRow,
@@ -234,7 +213,7 @@ export function TodayView() {
     [myGroups, placements, lanes],
   )
   // The pulse reads the same assigned rows the My work table shows, so counts and lists agree.
-  const reading = useMemo(() => todayReading(myRows, issueTypes), [myRows, issueTypes])
+  const reading = useMemo(() => todayReading(myRows), [myRows])
   const openAssigned = useMemo(() => myRows.filter((row) => !row.isResolved), [myRows])
   // The review table lists all open assigned work, overdue included; the pulse tiles narrow it.
   const defaultRows = useMemo(
@@ -280,11 +259,13 @@ export function TodayView() {
   const updates = watchedUpdates.slice(0, 8)
   const filteredAssigned = useMemo<MyWorkRow[]>(() => {
     if (!pulseFilter) return []
-    if (pulseFilter === 'open') return openAssigned.filter((row) => !isInitiativeItem(row.item, issueTypes))
+    if (pulseFilter === 'high') {
+      return openAssigned.filter((row) => row.item.priority === 'urgent' || row.item.priority === 'high')
+    }
     if (pulseFilter === 'due') return openAssigned.filter((row) => row.isDueSoon)
     if (pulseFilter === 'overdue') return openAssigned.filter((row) => row.isOverdue)
     return openAssigned.filter((row) => Boolean(row.item.blocked))
-  }, [pulseFilter, openAssigned, issueTypes])
+  }, [pulseFilter, openAssigned])
   const tableRows = pulseFilter ? filteredAssigned : defaultRows
   const me = users.find((user) => user.id === meUserId)
   const watchedKey = inboxRows.map((row) => JSON.stringify(row)).join('|')
@@ -315,8 +296,8 @@ export function TodayView() {
     month: 'long',
   })
 
-  const pulseCards: Array<{ key: PulseFilter; label: string; value: number; icon: typeof ListChecks; tone: string; toneClass: string }> = [
-    { key: 'open', label: 'Open cards', value: reading.stats.openCards, icon: ListChecks, tone: 'text-indigo-600', toneClass: 'bg-slate-50' },
+  const pulseCards: Array<{ key: PulseFilter; label: string; value: number; icon: typeof ChevronsUp; tone: string; toneClass: string }> = [
+    { key: 'high', label: 'High Priority', value: reading.stats.highPriority, icon: ChevronsUp, tone: 'text-indigo-600', toneClass: 'bg-slate-50' },
     { key: 'due', label: 'Due this week', value: reading.stats.dueThisWeek, icon: CalendarClock, tone: 'text-amber-700', toneClass: 'bg-home-cell-waiting' },
     { key: 'overdue', label: 'Overdue', value: reading.stats.overdue, icon: Clock, tone: 'text-rose-700', toneClass: 'bg-home-cell-blocked' },
     { key: 'blocked', label: 'Blocked', value: reading.stats.blocked, icon: CircleAlert, tone: 'text-rose-700', toneClass: 'bg-home-cell-blocked' },
@@ -324,7 +305,7 @@ export function TodayView() {
   const countLabel = (n: number) => `${n} item${n === 1 ? '' : 's'}`
   const summary = pulseFilter
     ? `${PULSE_LABELS[pulseFilter]} · ${filteredAssigned.length} of ${countLabel(openAssigned.length)}`
-    : `All issues · ${countLabel(defaultRows.length)}`
+    : `Open issues · ${countLabel(defaultRows.length)}`
 
   return (
     <WorkspaceShell active="today">
@@ -411,7 +392,7 @@ export function TodayView() {
             {/* Not a signal: every open assigned issue, and the way back from a filter. */}
             <button
               type="button"
-              data-today-stat="all"
+              data-today-stat="open"
               aria-pressed={pulseFilter === null}
               title="Every open assigned issue"
               onClick={() => setPulseFilter(null)}
@@ -421,7 +402,7 @@ export function TodayView() {
               )}
             >
               <span className="flex items-center gap-1.5 text-micro font-semibold uppercase tracking-wide text-slate-600">
-                <Inbox size={13} className="text-slate-500" /> All issues
+                <Inbox size={13} className="text-slate-500" /> Open issues
               </span>
               <span className="font-mono text-title font-bold leading-none tabular-nums text-slate-800" data-today-stat-value>
                 {defaultRows.length}
@@ -496,13 +477,12 @@ export function TodayView() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] border-collapse text-left">
+              <table data-today-my-table className="w-full min-w-[740px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-100 text-micro uppercase tracking-wide text-slate-600">
                     <th scope="col" className="px-4 py-2 font-semibold">Item</th>
                     <th scope="col" className="w-24 px-4 py-2 font-semibold">Priority</th>
                     <th scope="col" className="px-4 py-2 font-semibold">Status</th>
-                    <th scope="col" className="px-4 py-2 font-semibold">Start</th>
                     <th scope="col" className="px-4 py-2 font-semibold">Due</th>
                     <th scope="col" className="px-4 py-2 font-semibold">Signals</th>
                     <th scope="col" className="w-16 px-2 py-2 font-semibold">
@@ -564,9 +544,6 @@ export function TodayView() {
                           )}
                         </td>
                         <td className="px-4 py-2">
-                          <StartChip item={row.item} />
-                        </td>
-                        <td className="px-4 py-2">
                           <DueChip item={row.item} complete={row.isResolved} />
                         </td>
                         <td className="px-4 py-2">
@@ -617,13 +594,12 @@ export function TodayView() {
                 <EmptyLine>Watch a card from its Overview panel.</EmptyLine>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] border-collapse text-left" data-today-watch-table>
+                  <table className="w-full min-w-[620px] border-collapse text-left" data-today-watch-table>
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50/80 text-micro uppercase tracking-wide text-slate-500">
                         <th scope="col" className="px-3 py-2 font-semibold">Card</th>
                         <th scope="col" className="px-3 py-2 font-semibold">Board</th>
                         <th scope="col" className="px-3 py-2 font-semibold">Column</th>
-                        <th scope="col" className="px-3 py-2 font-semibold">Start</th>
                         <th scope="col" className="px-3 py-2 font-semibold">Due</th>
                         <th scope="col" className="px-3 py-2 text-right font-semibold">Following</th>
                       </tr>
@@ -650,13 +626,6 @@ export function TodayView() {
                           </td>
                           <td className="px-3 py-2 text-meta text-slate-600">{row.boardName ?? '—'}</td>
                           <td className="px-3 py-2 text-meta text-slate-600">{row.laneName ?? '—'}</td>
-                          <td className="px-3 py-2 text-meta text-slate-600">
-                            {row.item?.targetStartDate ? (
-                              <span data-today-watched-start={row.item.targetStartDate}>Starts {dueDay(row.item.targetStartDate)}</span>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
                           <td className="px-3 py-2">{row.item ? <DueChip item={row.item} complete={row.complete} /> : '—'}</td>
                           <td className="px-3 py-2 text-right">
                             <button

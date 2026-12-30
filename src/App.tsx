@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ElementType } from 'react'
 import { BoardView } from './components/BoardView'
 import { StorageBanner } from './components/StorageBanner'
 import { QuarantineBanner } from './components/QuarantineBanner'
@@ -23,6 +23,12 @@ import { viewOf } from './lib/url'
 import { headingFor } from './lib/title'
 import { cn } from './lib/utils'
 import { HANDHELD_QUERY, matches, useHandheld, usePhone } from './lib/viewport'
+import {
+  loadFilesView,
+  loadTodayView,
+  loadedFilesView,
+  loadedTodayView,
+} from './lib/workspacePreload'
 
 /**
  * The board is the app's own path, so it is downloaded with the app. The workspace home — the
@@ -31,9 +37,19 @@ import { HANDHELD_QUERY, matches, useHandheld, usePhone } from './lib/viewport'
  * The placeholder is full height on purpose. It is what the screen will occupy, so a slow
  * connection shows a gap that is about to fill rather than a page that jumps when it does.
  */
+/** Render a preloaded workspace screen on the first pass; a cold screen still uses its lazy shell. */
+function preloaded<T>(loaded: () => T | undefined, fallback: ElementType, pick: (module: T) => ElementType) {
+  return function Screen() {
+    const module = loaded()
+    const Component = module ? pick(module) : fallback
+    return <Component />
+  }
+}
+
 const BoardWorkspace = lazy(() => import('./components/BoardWorkspace').then((m) => ({ default: m.BoardWorkspace })))
-const TodayView = lazy(() => import('./components/TodayView').then((m) => ({ default: m.TodayView })))
-const FilesView = lazy(() => import('./components/FilesView').then((m) => ({ default: m.FilesView })))
+const TodayScreen = preloaded(loadedTodayView, lazy(() => loadTodayView().then((m) => ({ default: m.TodayView }))), (m) => m.TodayView)
+const FilesScreen = preloaded(loadedFilesView, lazy(() => loadFilesView().then((m) => ({ default: m.FilesView }))), (m) => m.FilesView)
+const AdminView = lazy(() => import('./components/AdminView').then((m) => ({ default: m.AdminView })))
 const ArchiveView = lazy(() => import('./components/ArchiveView').then((m) => ({ default: m.ArchiveView })))
 const MyWorkView = lazy(() => import('./components/MyWorkView').then((m) => ({ default: m.MyWorkView })))
 const ManagementDashboard = lazy(() => import('./components/ManagementDashboard').then((m) => ({ default: m.ManagementDashboard })))
@@ -43,7 +59,7 @@ const WorkMapView = lazy(() => import('./components/WorkMapView').then((m) => ({
 const DiscoveryView = lazy(() => import('./components/DiscoveryView').then((m) => ({ default: m.DiscoveryView })))
 const EndToEndView = lazy(() => import('./components/EndToEndView').then((m) => ({ default: m.EndToEndView })))
 const TimelineView = lazy(() => import('./components/TimelineView').then((m) => ({ default: m.TimelineView })))
-const AdminView = lazy(() => import('./components/AdminView').then((m) => ({ default: m.AdminView })))
+
 const ItemPanel = lazy(() => import('./components/ItemPanel').then((m) => ({ default: m.ItemPanel })))
 const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })))
 const BoardSettings = lazy(() => import('./components/BoardSettings').then((m) => ({ default: m.BoardSettings })))
@@ -54,8 +70,26 @@ const BoardSearchView = lazy(() => import('./components/BoardSearchView').then((
 const ConfirmDialog = lazy(() => import('./components/ConfirmDialog').then((m) => ({ default: m.ConfirmDialog })))
 const ReasonDialog = lazy(() => import('./components/ReasonDialog').then((m) => ({ default: m.ReasonDialog })))
 
-function ViewLoading() {
-  return <div aria-busy="true" className="h-full w-full" />
+function ViewLoading({ view }: { view: string }) {
+  if (!['boards', 'today', 'files', 'admin'].includes(view)) return <div aria-busy="true" className="h-full w-full" />
+  return (
+    <div aria-busy="true" data-view-loading={view} className="view-loading">
+      <div className="view-loading-rail">
+        {[0, 1, 2, 3, 4].map((n) => (
+          <div key={n} className="view-loading-bar h-7 rounded-md" />
+        ))}
+      </div>
+      <div className="view-loading-main">
+        <div className="view-loading-title" />
+        <div className="view-loading-panel h-10" />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((n) => (
+            <div key={n} className="view-loading-card" />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 /**
@@ -371,9 +405,10 @@ export default function App() {
    * Leaving while it is open must say that, and the confirmation is the only thing that ends the
    * draft: cancelling the dialog leaves the reader exactly where they were.
    */
-  const goToWorkspace = (view: 'boards' | 'today' | 'files') => {
+  const goToWorkspace = (view: 'boards' | 'today' | 'files', apply?: () => void) => {
     const state = useStore.getState()
     if (!state.editMode) {
+      apply?.()
       setView(view)
       return
     }
@@ -385,11 +420,33 @@ export default function App() {
       onConfirm: () => {
         const after = useStore.getState()
         after.cancelEdit()
+        apply?.()
         after.setView(view)
       },
     })
   }
   const goToBoards = () => goToWorkspace('boards')
+  const goToWorkspaceHome = () =>
+    goToWorkspace('boards', () => {
+      const state = useStore.getState()
+      state.setHomeTab('boards')
+      state.clearHomeFilters()
+    })
+  const goToCategory = (categoryId: string) =>
+    goToWorkspace('boards', () => {
+      const state = useStore.getState()
+      state.setHomeTab('boards')
+      state.clearHomeFilters()
+      state.setHomeCategory(categoryId)
+    })
+  const goToLabel = (labelId: string) =>
+    goToWorkspace('boards', () => {
+      const state = useStore.getState()
+      state.setHomeTab('boards')
+      state.clearHomeFilters()
+      state.setHomeLabelIds([labelId])
+    })
+  const inBoard = view !== 'boards' && view !== 'today' && view !== 'files' && view !== 'admin'
 
 
   return (
@@ -408,7 +465,19 @@ export default function App() {
           cannot disagree. */}
       <ErrorBoundary label="The command palette">
         <Suspense fallback={null}>
-          <CommandPalette onNewCard={quickAdd} onNewInitiative={quickAddInitiative} onGoToBoards={goToBoards} makesCards={makesCards} addsInitiatives={addsInitiatives} />
+          <CommandPalette
+            onNewCard={quickAdd}
+            onNewInitiative={quickAddInitiative}
+            onGoToWorkspaceHome={goToWorkspaceHome}
+            onGoToToday={() => goToWorkspace('today')}
+            onGoToFiles={() => goToWorkspace('files')}
+            onGoToCategory={goToCategory}
+            onGoToLabel={goToLabel}
+            views={views}
+            inBoard={inBoard}
+            makesCards={makesCards}
+            addsInitiatives={addsInitiatives}
+          />
         </Suspense>
       </ErrorBoundary>
       <div className="contents" inert={covered}>
@@ -462,7 +531,7 @@ export default function App() {
             </h1>
           )}
           <ErrorBoundary key={view} label={heading}>
-            <Suspense fallback={<ViewLoading />}>
+            <Suspense fallback={<ViewLoading view={view} />}>
               <div className="h-full min-h-0 overflow-x-clip">
                 <div
                   key={view}
@@ -474,9 +543,9 @@ export default function App() {
                   )}
                 >
               {showToday ? (
-                <TodayView />
+                <TodayScreen />
               ) : showFiles ? (
-                <FilesView />
+                <FilesScreen />
               ) : showBoards ? (
                 <BoardWorkspace />
               ) : showArchive ? (

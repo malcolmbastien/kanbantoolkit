@@ -5,8 +5,7 @@
  * cannot disagree. Watched work has its own table and activity feed.
  */
 
-import { isInitiativeItem } from './board'
-import type { IssueType, Item } from './types'
+import type { Item } from './types'
 
 export interface TodayWorkEntry {
   item: Item
@@ -17,7 +16,7 @@ export interface TodayWorkEntry {
 
 export interface TodayReading {
   stats: {
-    openCards: number
+    highPriority: number
     dueThisWeek: number
     overdue: number
     blocked: number
@@ -25,11 +24,13 @@ export interface TodayReading {
 }
 
 /** The pulse for the person's assigned My work entries. */
-export function todayReading(entries: readonly TodayWorkEntry[], issueTypes: IssueType[]): TodayReading {
+export function todayReading(entries: readonly TodayWorkEntry[]): TodayReading {
   const open = entries.filter((entry) => !entry.isResolved)
   return {
     stats: {
-      openCards: open.filter((entry) => !isInitiativeItem(entry.item, issueTypes)).length,
+      highPriority: open.filter(
+        (entry) => entry.item.priority === 'urgent' || entry.item.priority === 'high',
+      ).length,
       dueThisWeek: open.filter((entry) => entry.isDueSoon).length,
       overdue: open.filter((entry) => entry.isOverdue).length,
       blocked: open.filter((entry) => Boolean(entry.item.blocked)).length,

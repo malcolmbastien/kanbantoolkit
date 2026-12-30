@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Command, LayoutGrid, Search, X } from 'lucide-react'
 import { canDesignBoard, isInitiativeItem, isPortfolio } from '@/domain/board'
+import { boardCategoryChoices } from '@/domain/boardOrganization'
 import { cardsFlows } from '@/domain/flows'
 import { effectiveStage, leafLanes } from '@/domain/lanes'
 import { KIND_LABEL, rankEntries, type PaletteEntry, type PaletteKind } from '@/domain/palette'
@@ -15,16 +16,43 @@ import { useDialogFocus } from '@/lib/useDialogFocus'
 import { useMay } from '@/lib/permissions'
 import { announce } from '@/lib/announce'
 import { toggleWatch } from '@/lib/watch'
+import type { BoardViewEntry, BoardViewId } from './boardViews'
 
 interface Props {
   onNewCard: () => void
   onNewInitiative: () => void
-  /** The workspace home, through the same door the toolbar uses (with its unsaved-design check). */
-  onGoToBoards: () => void
+  /** Workspace destinations, through the same unsaved-design door the toolbar uses. */
+  onGoToWorkspaceHome: () => void
+  onGoToToday: () => void
+  onGoToFiles: () => void
+  onGoToCategory: (categoryId: string) => void
+  onGoToLabel: (labelId: string) => void
+  /** The board's available views, offered while a board surface is on screen. */
+  views: BoardViewEntry[]
+  inBoard: boolean
   /** False on a board that renders no cards workflow — the same rule the toolbar's button keeps. */
   makesCards: boolean
   /** False on a portfolio, which connects the initiatives that exist rather than making new ones. */
   addsInitiatives: boolean
+}
+
+const BOARD_KIND: Record<'team' | 'program' | 'portfolio', string> = {
+  team: 'Team',
+  program: 'Program',
+  portfolio: 'Portfolio',
+}
+
+/** How each board view reads in the palette. Labels and availability come from `boardViews`. */
+const VIEW_COPY: Partial<Record<BoardViewId, { hint: string; keywords: string }>> = {
+  discovery: { hint: 'Discovery flow', keywords: 'discovery ideas explore ready commit flow' },
+  board: { hint: 'Delivery flow', keywords: 'delivery board flow' },
+  dashboard: { hint: "This board's initiatives", keywords: 'dashboard summary overview' },
+  timeline: { hint: "This board's initiatives over time", keywords: 'timeline dates gantt' },
+  planning: { hint: 'Initiative planning and forecasts', keywords: 'planning forecasts periods' },
+  flow: { hint: 'Delivery readings across workflows', keywords: 'flow metrics cfd report' },
+  workmap: { hint: "Who's working on what across this team", keywords: 'work map people team' },
+  archive: { hint: 'Filed-away items', keywords: 'archive done filed old' },
+  search: { hint: 'Find work on this board', keywords: 'search find board' },
 }
 
 /**
@@ -38,20 +66,29 @@ interface Props {
  * An empty palette is not blank: it leads with the cards opened lately, then the boards, then the
  * actions. That list is view state — it is about this session, not about the work.
  */
-export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makesCards, addsInitiatives }: Props) {
+export function CommandPalette({
+  onNewCard,
+  onNewInitiative,
+  onGoToWorkspaceHome,
+  onGoToToday,
+  onGoToFiles,
+  onGoToCategory,
+  onGoToLabel,
+  views,
+  inBoard,
+  makesCards,
+  addsInitiatives,
+}: Props) {
   const items = useStore((s) => s.items)
   const boards = useStore((s) => s.boards)
+  const boardCategories = useStore((s) => s.boardCategories)
+  const boardLabels = useStore((s) => s.boardLabels)
   const boardId = useStore((s) => s.boardId)
   const placements = useStore((s) => s.placements)
   const issueTypes = useStore((s) => s.issueTypes)
   const recentItemIds = useStore((s) => s.recentItemIds)
   const selectBoard = useStore((s) => s.selectBoard)
   const openItem = useStore((s) => s.openItem)
-  const setBoard = useStore((s) => s.setBoard)
-  const setDashboard = useStore((s) => s.setDashboard)
-  const setTimeline = useStore((s) => s.setTimeline)
-  const setMetrics = useStore((s) => s.setMetrics)
-  const setArchive = useStore((s) => s.setArchive)
   const setMyWork = useStore((s) => s.setMyWork)
   const toggleFilters = useStore((s) => s.toggleFilters)
   const toggleBoardSettings = useStore((s) => s.toggleBoardSettings)
@@ -169,7 +206,7 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
       id: `board:${id}`,
       kind: 'board',
       label: board?.name ?? 'Board',
-      hint: `${board?.band ?? 'team'} board`,
+      hint: `${BOARD_KIND[board?.band ?? 'team']} board`,
       keywords: board?.description,
     }
   }
@@ -297,6 +334,35 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
   const actions: (PaletteEntry & { run: () => void; keepOpen?: boolean })[] = useMemo(
     () => [
       ...itemActions,
+      ...(inBoard && !editMode
+        ? views.map((view) => ({
+            id: `view:${view.id}`,
+            kind: 'view' as PaletteKind,
+            label: view.label,
+            hint: VIEW_COPY[view.id]?.hint ?? 'Board view',
+            keywords: VIEW_COPY[view.id]?.keywords ?? 'view',
+            run: view.onSelect,
+          }))
+        : []),
+      { id: 'action:workspace-home', kind: 'place', label: 'Workspace Home', hint: 'All boards, categories and labels', keywords: 'home all boards workspace categories labels', run: onGoToWorkspaceHome },
+      { id: 'action:today', kind: 'place', label: 'Today', hint: 'Your assigned and watched work', keywords: 'today my work assigned watched pulse', run: onGoToToday },
+      { id: 'action:files', kind: 'place', label: 'Files', hint: 'Workspace attachments', keywords: 'files attachments uploads', run: onGoToFiles },
+      ...boardCategoryChoices(boardCategories).map((category) => ({
+        id: `category:${category.id}`,
+        kind: 'category' as PaletteKind,
+        label: category.name,
+        hint: 'Workspace category',
+        keywords: 'category organization group boards',
+        run: () => onGoToCategory(category.id),
+      })),
+      ...boardLabels.map((label) => ({
+        id: `label:${label.id}`,
+        kind: 'label' as PaletteKind,
+        label: label.name,
+        hint: 'Workspace label',
+        keywords: 'label tag context boards',
+        run: () => onGoToLabel(label.id),
+      })),
       ...(makesCards && canWrite
         ? [{ id: 'action:new-card', kind: 'action' as PaletteKind, label: 'New card', hint: "In this board's default cell", keywords: 'create add task story bug', run: onNewCard }]
         : []),
@@ -334,17 +400,34 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
             run: toggleBoardSettings,
           }]
         : []),
-      { id: 'action:board', kind: 'action', label: 'Go to the board', hint: 'Leave whatever view is open', keywords: 'back home', run: setBoard },
-      { id: 'action:dashboard', kind: 'action', label: 'Dashboard', hint: "This board's initiatives", keywords: 'summary overview', run: () => setDashboard(true) },
-      { id: 'action:timeline', kind: 'action', label: 'Timeline', hint: "This board's initiatives over time", keywords: 'dates gantt', run: () => setTimeline(true) },
-      ...(!isPortfolio(boards.find((candidate) => candidate.id === boardId))
-        ? [{ id: 'action:flow', kind: 'action' as PaletteKind, label: 'Flow metrics', hint: 'Delivery readings across workflows', keywords: 'metrics cfd report', run: () => setMetrics(true) }]
-        : []),
-      { id: 'action:archive', kind: 'action', label: 'Archive', hint: 'Filed-away items', keywords: 'done filed old', run: () => setArchive(true) },
       { id: 'action:mywork', kind: 'action', label: 'My work', hint: 'Everything assigned to you', keywords: 'mine assigned', run: () => setMyWork(true) },
-      { id: 'action:boards', kind: 'action', label: 'All boards', hint: 'The board workspace', keywords: 'workspace switch', run: onGoToBoards },
     ],
-    [addsInitiatives, beginEdit, boardId, boards, canDesign, canSettings, canWrite, editMode, itemActions, makesCards, onGoToBoards, onNewCard, onNewInitiative, setArchive, setBoard, setDashboard, setMetrics, setMyWork, setTimeline, toggleBoardSettings, toggleFilters],
+    [
+      addsInitiatives,
+      beginEdit,
+      boardCategories,
+      boardId,
+      boardLabels,
+      boards,
+      canDesign,
+      canSettings,
+      canWrite,
+      editMode,
+      inBoard,
+      itemActions,
+      makesCards,
+      onGoToCategory,
+      onGoToFiles,
+      onGoToLabel,
+      onGoToToday,
+      onGoToWorkspaceHome,
+      onNewCard,
+      onNewInitiative,
+      setMyWork,
+      toggleBoardSettings,
+      toggleFilters,
+      views,
+    ],
   )
 
   // An open board design closes the board switcher. The palette follows the same rule: the
@@ -523,6 +606,8 @@ export function CommandPalette({ onNewCard, onNewInitiative, onGoToBoards, makes
             return (
               <button
                 key={entry.id}
+                data-palette-entry={entry.id}
+                data-palette-kind={entry.kind}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => choose(entry)}
                 className={cn(

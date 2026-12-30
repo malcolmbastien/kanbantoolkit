@@ -160,7 +160,11 @@ When no S3-compatible bucket is configured and a file directory is, the server S
 
 ### Requirement: The workspace files view lists every attachment read-only
 
-The app SHALL offer a Files view named by `view=files` inside the shared workspace rail with Files current, not the top bar, command palette or phone More. It SHALL list every workspace file in dense rows with its name, size, upload time, kind badge, card and board context, link to its download route, open its card and board, offer **Copy link**, and search by file name, card or board. It SHALL NOT offer upload, rename, delete or other management.
+The app SHALL offer a Files view named by `view=files` inside the shared workspace rail with Files
+current, reachable from the command palette, not the top bar or phone More. It SHALL list every
+workspace file in dense rows with its name, size, upload time, kind badge, card and board context,
+link to its download route, open its card and board, offer **Copy link**, and search by file name,
+card or board. It SHALL NOT offer upload, rename, delete or other management.
 
 #### Scenario: An editor opens Files
 
@@ -187,9 +191,9 @@ The app SHALL offer a Files view named by `view=files` inside the shared workspa
 
 #### Scenario: Files is reached from the Dashboard
 
-- **WHEN** a person looks for Files in the top bar, command palette or phone More sheet
+- **WHEN** a person looks for Files in the top bar or phone More sheet
 - **THEN** no Files entry is offered there
-- **AND** the workspace rail offers Files while a board Dashboard does not
+- **AND** the workspace rail and command palette offer Files while a board Dashboard does not
 
 ### Requirement: A workspace attachments list route
 

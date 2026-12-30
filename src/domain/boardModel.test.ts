@@ -105,6 +105,74 @@ describe('the board model', () => {
     expect(model.rollup.get('archived')?.percent).toBe(50)
   })
 
+  it('resolves each item’s non-archived dependency links for the Full card face', () => {
+    const item = (id: string, title: string, extra: Partial<Graph['items'][number]> = {}): Graph['items'][number] => ({
+      id,
+      title,
+      typeId: 't-story',
+      createdAt: 0,
+      ...extra,
+    })
+    const lane = (id: string, boardId: string, stage: Graph['lanes'][number]['stage']): Graph['lanes'][number] => ({
+      id,
+      boardId,
+      parentId: null,
+      order: 0,
+      name: id,
+      stage,
+      flowId: 'f-cards',
+    })
+    const place = (itemId: string, boardId: string, laneId: string): Graph['placements'][number] => ({
+      id: `p-${itemId}-${boardId}`,
+      boardId,
+      itemId,
+      laneId,
+    })
+    const graph: Graph = {
+      items: [item('a', 'A'), item('b', 'B'), item('c', 'C'), item('d', 'D'), item('e', 'E', { archived: true }), item('f', 'F')],
+      edges: [{ id: 'e-c-d', kind: 'decomposition', from: 'c', to: 'd' }],
+      links: [
+        { id: 'l-b-a', from: 'b', to: 'a' },
+        { id: 'l-c-a', from: 'c', to: 'a' },
+        { id: 'l-e-a', from: 'e', to: 'a' },
+        { id: 'l-a-f', from: 'a', to: 'f' },
+      ],
+      placements: [
+        place('a', 'b1', 'l1i'),
+        place('b', 'b2', 'l2d'),
+        place('c', 'b2', 'l2c'),
+        place('d', 'b2', 'l2i'),
+        place('e', 'b2', 'l2c'),
+        place('f', 'b1', 'l1c'),
+      ],
+      lanes: [
+        lane('l1c', 'b1', 'committed'),
+        lane('l1i', 'b1', 'inProgress'),
+        lane('l2c', 'b2', 'committed'),
+        lane('l2d', 'b2', 'done'),
+        lane('l2i', 'b2', 'inProgress'),
+      ],
+    }
+    const model = buildBoardModel(graph)
+
+    expect(model.cardLinks.get('a')).toEqual({
+      dependencies: [
+        { id: 'b', title: 'B', stage: 'done', away: true },
+        { id: 'c', title: 'C', stage: 'inProgress', away: true },
+      ],
+      dependents: [{ id: 'f', title: 'F', stage: 'committed', away: false }],
+    })
+    // The same link read from the other endpoint: archived targets are left to the drawer.
+    expect(model.cardLinks.get('f')?.dependencies).toEqual([
+      { id: 'a', title: 'A', stage: 'inProgress', away: false },
+    ])
+    expect(model.cardLinks.get('b')?.dependents).toEqual([
+      { id: 'a', title: 'A', stage: 'inProgress', away: true },
+    ])
+    expect(model.cardLinks.get('e')).toBeUndefined()
+    expect(model.cardLinks.get('d')).toBeUndefined()
+  })
+
   it('answers exactly as the per-card functions do on a stress board', () => {
     const seed = createSeed()
     const stress = stressBoard(300, seed.issueTypes)

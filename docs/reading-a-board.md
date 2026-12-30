@@ -183,10 +183,19 @@ a pip names its warnings. When the card itself is blocked, **Blocked** is the on
 
 A card that waits on open work wears a **Waiting on N** pill on its parent row in the body at Full
 detail; its title names up to two of the blockers. The count is open links only — a satisfied or
-closed link stays in the drawer and does not count. At Summary and Mini the same door keeps the
-compact icon and number. A blocker that is itself blocked or overdue gives the door an amber tone;
-the card's own **Blocked** badge remains the hard stop, because waiting and blocked are different
-facts.
+closed link does not count. At Summary and Mini the same door keeps the compact icon and number. A
+blocker that is itself blocked or overdue gives the door an amber tone; the card's own **Blocked**
+badge remains the hard stop, because waiting and blocked are different facts.
+
+A Full card also names its dependency links explicitly in a **Links (N)** section below the
+footer and exit-criteria checklist. **Depends on** (*must finish first*) lists the non-archived
+work this card waits on, then **Waiting on this** (*waiting on this card*) lists the work waiting
+on it. Each row names the linked item with its current stage pill — an initiative's derived stage
+or a card's column — and an outward arrow marks a link on another board. Every non-archived link is
+listed, including satisfied and closed ones, while **Waiting on N** stays the live open-wait count.
+Pressing a row opens that item where it lives, navigating to its board when needed, without opening
+the card carrying the row; the rows stay readable but disabled on a locked or read-only card.
+Summary, Compact and Mini do not draw the list.
 
 At Full the body's last row carries the card's tags and sub-task progress on the left. The
 **footer** is a white band under a quiet `border-slate-100` hairline: due date, lane age and

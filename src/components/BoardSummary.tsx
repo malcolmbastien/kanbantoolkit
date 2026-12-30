@@ -497,6 +497,8 @@ export function BoardSummary({
         // The menu is new here: initiative cards never had one.
         onContextMenu={openMenuForBand}
         onOpenDependencies={openItemDependencies}
+        dependencyLinks={model.cardLinks.get(c.id)}
+        onOpenLink={revealItem}
         connectionsOpen={connectionScopeId === c.id}
         openDependencies={model.openDependencies.get(c.id)?.size ?? 0}
         openDependencyItems={[...(model.openDependencies.get(c.id) ?? [])]

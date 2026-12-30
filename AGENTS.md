@@ -138,7 +138,9 @@ task-master list            # terminal 2
   flow are `pointer-events-none` so the cell beneath answers; the initiatives flow shows
   `cursor-grabbing` where it accepts the drop and `cursor-not-allowed` where it refuses — over empty
   space or over another card — with `data-drop-refusal` on the flow. A lifted card held at a flow's edge pages to the
-  next column and at the board's top or bottom scrolls it (`src/lib/edgeScroll.ts`). Every route — drag,
+  next column and at the board's top or bottom scrolls it (`src/lib/edgeScroll.ts`); while a card is
+  in the air the scroll keeper stands down so transient drop gaps cannot move the view, then anchors
+  again after the drop. Every route — drag,
   lift, the card menu's **Move to**, the panel's **Column** — ends in `moveCard`, so a limit, the reason
   dialog and the exit criteria of a forward move hold for all of them; moving backwards to an earlier
   stage is allowed.
@@ -263,7 +265,13 @@ task-master list            # terminal 2
   the frame's indigo so no type-colour sliver shows; there is no inner surface hairline, selection
   adds no check marker or other element to the header strip, and the frame stays inside the card
   so a column edge cannot clip it. The tickable exit-criteria checklist stays below the footer with
-  `px-1.5 pb-0.5 pt-0.5` padding and a `py-px` row. Summary's title row uses `4px` top and bottom
+  `px-1.5 pb-0.5 pt-0.5` padding and a `py-px` row. At Full a **Links (N)** section sits below the
+  exit-criteria checklist with the same `px-1.5` inset: **Depends on** (must finish first) then
+  **Waiting on this** (waiting on this card), each row a button naming the non-archived linked item
+  and its stage pill, with an outward arrow for another board; pressing a row opens that item where
+  it lives without opening or dragging the source card, rows are disabled when the card is locked,
+  read-only or inert, and archived targets stay in the drawer. Blocked cards take the same rose-50
+  section and rose-100 rows. Summary's title row uses `4px` top and bottom
   padding so the title sits higher between the header and footer; a wide initiative's Summary
   title row uses `4px` top padding so the selected inset frame clears its label, and its title
   sits `4px` below the Initiative label, while the Summary footer band uses `4px` top and
@@ -907,6 +915,11 @@ task-master list            # terminal 2
   `boardLabels`), board assignments ride on the Board design, unknown references read as Uncategorized
   or are ignored, and PERSIST_VERSION 52 / schema 74 own the migration. The same workspace shell
   and rail stay on Today, Files and Workspace settings (view=admin), with the current place lit;
+  Today and Files warm their chunks after the shell settles and on rail hover/focus/press, and a cold
+  workspace screen shows a shell-shaped placeholder (rail plus page shape) rather than a blank main region;
+  the command palette reaches Workspace Home, Today, Files and every category and label from
+  anywhere, and while a board is the surface it also lists that board's views from `boardViews`
+  (Discovery and Delivery flows included), omitting them on workspace views;
   Today and Files wear the same tinted canvas, kind badges and reading cells, and Workspace
   settings opens with the Workspace tab's two-column overview (This workspace and Workspace data;
   At a glance counts and Recent snapshots) while keeping its permitted tabs. Attribution rides

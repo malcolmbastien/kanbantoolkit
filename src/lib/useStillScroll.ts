@@ -103,6 +103,9 @@ export function useStillScroll(
 
 
     const settle = () => {
+      // A card in the air draws a transient gap as the pointer crosses columns; the gesture owns
+      // the view (including edge scroll), so the keeper must not chase that preview height.
+      if (document.querySelector('[data-drag-layer]')) return
       const current = anchor.current
       if (!current || !current.node.isConnected) {
         record()

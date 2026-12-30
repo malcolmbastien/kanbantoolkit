@@ -4,6 +4,7 @@ import { ArrowLeftRight, Ban, Check, CornerDownRight, Layers, Link2, ListChecks,
 import { cn } from '@/lib/utils'
 import { BUCKET_DOT, cardTypeColors, softChipColors, STAGE_STACK, tintOn } from '@/lib/colors'
 import type { BoardDetail } from '@/domain/boardDetail'
+import type { CardLinks } from '@/domain/boardModel'
 import { NONE_TYPE_ID } from '@/domain/board'
 import { STAGE_LABELS } from '@/domain/lanes'
 import { peopleOf } from '@/domain/users'
@@ -14,7 +15,7 @@ import { lateSubtasks } from '@/domain/due'
 import type { HealthFlagInfo } from '@/domain/health'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
 import type { InitiativeCategory, Tag } from '@/domain/types'
-import { CardHeader, CardPeople, ChecklistPill, CompactBlockedAccent, CompactInitiativeAccent, CompactTypeAccent, DoneStamp, ExitCriteriaChecklist, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, INITIATIVE_IDENTITY_COLOR, MARK, TagChips, UnownedBadge, WarningBadge } from './CardParts'
+import { CardHeader, CardPeople, ChecklistPill, CompactBlockedAccent, CompactInitiativeAccent, CompactTypeAccent, DependencyLinks, DoneStamp, ExitCriteriaChecklist, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, INITIATIVE_IDENTITY_COLOR, MARK, TagChips, UnownedBadge, WarningBadge } from './CardParts'
 import { CardFooter } from './card/CardFooter'
 import { cardAttention } from './card/attention'
 import { PersonAvatar } from './PersonAvatar'
@@ -418,6 +419,13 @@ interface Props {
    * The badge is a door; a surface that has no drawer leaves it out and the count is read only.
    */
   onOpenDependencies?: (itemId: string) => void
+  /**
+   * The dependency links touching this card in both directions, resolved once by the board
+   * model. Only the Full face draws them, below the exit-criteria checklist.
+   */
+  dependencyLinks?: CardLinks
+  /** Open one linked item where it lives. Absent on a read-only surface. */
+  onOpenLink?: (itemId: string) => void
   /** The open drawer's scoped connections are this card's: the badge is a pressed toggle. */
   connectionsOpen?: boolean
   /**
@@ -658,7 +666,7 @@ function PriorityMark({
   )
 }
 
-function CardBase({ item, type, summary, completed = false, parent, wide, symbols, onOpenChild, flags, category, detail = 'full', tags, dropTarget, blockedTone = 'detail', draggable, onDragStateChange, locked, selected, boundary, openDependencies, openDependencyItems, hasDependencies, onOpenDependencies, connectionsOpen = false, showConnections = true, lateStart, multi, dimmed, filterDimmed, inert: inertProp, connectRoot, users, onOpen, onMultiSelect, onContextMenu, onLift, onToggleCriterion }: Props) {
+function CardBase({ item, type, summary, completed = false, parent, wide, symbols, onOpenChild, flags, category, detail = 'full', tags, dropTarget, blockedTone = 'detail', draggable, onDragStateChange, locked, selected, boundary, openDependencies, openDependencyItems, hasDependencies, onOpenDependencies, dependencyLinks, onOpenLink, connectionsOpen = false, showConnections = true, lateStart, multi, dimmed, filterDimmed, inert: inertProp, connectRoot, users, onOpen, onMultiSelect, onContextMenu, onLift, onToggleCriterion }: Props) {
   const complete = summary.done || completed
   // A card dimmed by an active filter is context, not a control: it keeps its place and its
   // reading, but every interaction waits for the filter to be cleared.
@@ -820,6 +828,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   const attention = (withDue: boolean) => cardAttention(item, { complete, summary, flags, lateStart, blockedTone, aged, withDue })
   const miniAttention = attention(true)
   const openDependenciesDoor = onOpenDependencies && !locked && !inert ? () => onOpenDependencies(item.id) : undefined
+  const openLink = onOpenLink && !locked && !inert ? onOpenLink : undefined
 
   const openOnClick = (e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation()
@@ -1970,6 +1979,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             onMultiSelect={onMultiSelect && !locked && !inert ? () => onMultiSelect(item.id) : undefined}
           />
         )}
+        {dependencyLinks && <DependencyLinks links={dependencyLinks} blocked={blocked} onOpen={openLink} />}
       </div>
       {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
       {selectedWash('rounded-[7px]')}
@@ -2023,6 +2033,7 @@ export function cardPropsEqual(a: Props, b: Props): boolean {
   const depsA = a.openDependencyItems ?? []
   const depsB = b.openDependencyItems ?? []
   if (depsA.length !== depsB.length || depsA.some((item, i) => item !== depsB[i])) return false
+  if (!dependencyLinksEqual(a.dependencyLinks, b.dependencyLinks)) return false
   if (a.connectionsOpen !== b.connectionsOpen) return false
   if (a.hasDependencies !== b.hasDependencies) return false
   if (a.showConnections !== b.showConnections) return false
@@ -2040,6 +2051,24 @@ export function cardPropsEqual(a: Props, b: Props): boolean {
   if (a.flags && b.flags && a.flags.some((f, i) => f.flag !== b.flags![i].flag || f.label !== b.flags![i].label || f.tone !== b.flags![i].tone)) return false
   return summaryEqual(a.summary, b.summary)
 }
+
+const linkListEqual = (a: CardLinks['dependencies'], b: CardLinks['dependencies']) =>
+  a === b ||
+  (a.length === b.length &&
+    a.every(
+      (link, index) =>
+        link.id === b[index].id &&
+        link.title === b[index].title &&
+        link.stage === b[index].stage &&
+        link.away === b[index].away,
+    ))
+
+const dependencyLinksEqual = (a?: CardLinks, b?: CardLinks) =>
+  a === b ||
+  (Boolean(a) &&
+    Boolean(b) &&
+    linkListEqual(a!.dependencies, b!.dependencies) &&
+    linkListEqual(a!.dependents, b!.dependents))
 
 const criteriaEqual = (
   a: CardSummary['exitCriteria'],

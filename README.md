@@ -125,8 +125,10 @@ your browser. No account, nothing collected.
     or an initiative's health. Mentions in comments or descriptions, assignments and removals also
     reach the named person's inbox without a watch. **Mark all read** moves the cursor; a deleted
     item drops out rather than leaving a dead link.
-  - The palette also acts on the open card: assign to me, move to Done, block with a reason, watch,
-    set the due date or open the panel, through the same rules the board enforces.
+  - The palette also navigates Workspace Home, Today, Files, categories, labels and, while a board
+    is open, every available view and the Discovery and Delivery flows. It acts on the open card:
+    assign to me, move to Done, block with a reason, watch, set the due date or open the panel,
+    through the same rules the board enforces.
   - Filters for text, type, assignee or unassigned, priority, tags, blocked, overdue, due soon, late
     start, unowned, age and initiative; with Dim or Hide modes, quick filters, saved views,
     per-board sort, grouping, detail and density, and shareable view links.

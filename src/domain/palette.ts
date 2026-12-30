@@ -8,7 +8,7 @@
  * guessed at, so nothing surprising comes back.
  */
 
-export type PaletteKind = 'board' | 'item' | 'recent' | 'action'
+export type PaletteKind = 'board' | 'item' | 'recent' | 'action' | 'place' | 'view' | 'category' | 'label'
 
 export interface PaletteEntry {
   id: string
@@ -85,4 +85,8 @@ export const KIND_LABEL: Record<PaletteKind, string> = {
   item: 'Card',
   recent: 'Recent',
   action: 'Action',
+  place: 'Place',
+  view: 'View',
+  category: 'Category',
+  label: 'Label',
 }

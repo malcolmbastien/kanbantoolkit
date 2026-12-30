@@ -2,14 +2,18 @@
 
 ## Purpose
 
-Defines the Today view: the interactive personal pulse, My work with planned starts, the watched-cards
+Defines the Today view: the interactive personal pulse, My work ordered by planned start, the watched-cards
 table, watched activity updates and recent boards for the current person's assigned or watched work.
 
 ## Requirements
 
 ### Requirement: Today opens from the workspace dashboard
 
-The app SHALL offer a Today view named by `view=today` in the URL and restored on reload and back/forward. It SHALL be reachable from the **Today** entry in the shared workspace rail on Workspace Home, Today, Files and Workspace settings, apart from the board actions, and SHALL NOT be offered from the top bar, the command palette or the phone's **More** sheet.
+The app SHALL offer a Today view named by `view=today` in the URL and restored on reload and
+back/forward. It SHALL be reachable from the **Today** entry in the shared workspace rail on
+Workspace Home, Today, Files and Workspace settings, apart from the board actions, and from the
+**Today** command in the command palette. It SHALL NOT be offered from the top bar or the phone's
+**More** sheet.
 
 #### Scenario: Opening Today
 
@@ -23,9 +27,14 @@ The app SHALL offer a Today view named by `view=today` in the URL and restored o
 - **THEN** the Today view opens
 - **AND** a board's open side panels do not remain over it
 
+#### Scenario: Today from the command palette
+
+- **WHEN** a person chooses Today in the command palette
+- **THEN** the Today view opens
+
 #### Scenario: Not in the chrome
 
-- **WHEN** a person looks at the top bar, the command palette or the phone's More sheet
+- **WHEN** a person looks at the top bar or the phone's More sheet
 - **THEN** no Today entry is offered there
 - **AND** a board Dashboard offers no Today entry
 
@@ -77,14 +86,14 @@ quick access, including starred boards. Empty sections SHALL say how to add one 
 ### Requirement: Today lists watched cards in a manageable table
 
 Today SHALL render a **Watched cards** table listing every watched item with its card, board,
-column, planned start and due date where known. Choosing a card SHALL open it on its board. Each
-row SHALL offer **Stop watching**, which removes it from the watch list. A missing card SHALL still
-be removable, and an empty list SHALL say how to watch a card.
+column and due date where known. Choosing a card SHALL open it on its board. Each row SHALL offer
+**Stop watching**, which removes it from the watch list. A missing card SHALL still be removable,
+and an empty list SHALL say how to watch a card.
 
 #### Scenario: A watched card appears in the table
 
 - **WHEN** a person watches a card and opens Today
-- **THEN** the Watched cards table lists the card with its board, column, start and due context
+- **THEN** the Watched cards table lists the card with its board, column and due context
 - **AND** its **Stop watching** button removes it from the table
 
 #### Scenario: No watched cards
@@ -112,25 +121,25 @@ across the available width.
 - **THEN** Recent boards lists only the six newest
 - **AND** no count pill beside Recent boards and no “more recent” row are drawn
 
-### Requirement: My work review table shows planned start dates
-
-The **My work** review table SHALL show each row's planned start date (`targetStartDate`), or say **No start date**, and SHALL order its open-work rows by planned start date with undated work after dated work.
-
-#### Scenario: Review rows show starts
-
-- **WHEN** the current person has open assigned work in Today's My work table
-- **THEN** each row names when the work is planned to start
-- **AND** rows with earlier start dates come before later or undated work
-
 ### Requirement: Today shows an assigned-work pulse
 
-Today SHALL show counts for open cards, work due this week, overdue work and blocked work among the current person's assigned My work entries. Every count SHALL come from those same assigned entries, count an item once across boards, and exclude archived and done work. Today SHALL NOT show a Deadlines panel or a Boards needing attention panel, and SHALL NOT store any new field or status.
+Today SHALL show counts for open high-priority work (urgent and high priority), work due this
+week, overdue work and blocked work among the current person's assigned My work entries. Every
+count SHALL come from those same assigned entries, count an item once across boards, and exclude
+archived and done work. Today SHALL NOT show a Deadlines panel or a Boards needing attention
+panel, and SHALL NOT store any new field or status.
 
 #### Scenario: Assigned work is counted
 
-- **WHEN** the current person is assigned a blocked card and another card due this week
+- **WHEN** the current person is assigned a high-priority blocked card and another card due this week
 - **THEN** Today's pulse includes both cards
 - **AND** a watched card that is not assigned is absent from the pulse
+
+#### Scenario: High Priority counts both urgent and high
+
+- **WHEN** an open assigned issue is urgent or high priority
+- **THEN** the High Priority pulse tile counts it once
+- **AND** medium, low and unprioritised work, and done or archived work, are not counted
 
 #### Scenario: Overdue agrees with the My work tab
 
@@ -143,14 +152,37 @@ Today SHALL show counts for open cards, work due this week, overdue work and blo
 - **THEN** Today counts it once
 - **AND** a done or archived card is absent from the counts
 
-### Requirement: Today's pulse filters My work
+### Requirement: Today omits the Start column
 
-My work SHALL lead its tiles with an **All issues** button counting every open assigned issue and pressed when no signal filter is active, then four signal cards (**Open cards**, **Due this week**, **Overdue**, **Blocked**) with a pressed state. Choosing a signal SHALL filter the **My work** table and show **Clear filter**. Choosing the signal again, **Clear filter**, or **All issues** SHALL restore the full list; a signal count SHALL equal its filtered list length.
+The **My work** and **Watched cards** tables SHALL NOT show a **Start** column or any row's planned
+start date. **My work** SHALL show Item, Priority, Status, Due, Signals and Open; **Watched cards**
+SHALL show Card, Board, Column, Due and Following. Open My work rows SHALL remain ordered by
+planned start date with undated work last.
+
+#### Scenario: My work columns
+
+- **WHEN** the current person opens Today and has assigned work
+- **THEN** My work shows Item, Priority, Status, Due, Signals and Open
+- **AND** no Start column or planned-start value is drawn
+
+#### Scenario: Watched cards columns
+
+- **WHEN** a watched card appears in the Watched cards table
+- **THEN** the table shows Card, Board, Column, Due and Following
+- **AND** no Start column or planned-start value is drawn
+
+### Requirement: Today's pulse filters My work with Open issues
+
+My work SHALL lead its tiles with an **Open issues** button counting every open assigned issue and
+pressed when no signal filter is active, then four signal cards (**High Priority**, **Due this
+week**, **Overdue**, **Blocked**) with a pressed state. Choosing a signal SHALL filter the table
+and show **Clear filter**; choosing the signal again, **Clear filter**, or **Open issues** SHALL
+restore the full list, and a signal count SHALL equal its filtered list length.
 
 #### Scenario: Filtering from a pulse card narrows the table
 
-- **WHEN** a person chooses **Overdue** above My work
-- **THEN** the card is marked pressed and My work lists the overdue assigned work
+- **WHEN** a person chooses **High Priority** above My work
+- **THEN** the card is marked pressed and My work lists only urgent and high priority open work
 - **AND** no Upcoming, Overdue or Completed tab row is drawn
 
 #### Scenario: Clearing the filter restores open work
@@ -159,20 +191,23 @@ My work SHALL lead its tiles with an **All issues** button counting every open a
 - **THEN** the full open-work table returns, ordered by planned start
 - **AND** no filter is marked pressed
 
-#### Scenario: All issues returns to the full list
+#### Scenario: Open issues returns to the full list
 
-- **WHEN** a signal filter is active and the person presses **All issues**
-- **THEN** the full open-work table returns and **All issues** is marked pressed
+- **WHEN** a signal filter is active and the person presses **Open issues**
+- **THEN** the full open-work table returns and **Open issues** is marked pressed
 - **AND** the signal card is no longer pressed
 
 ### Requirement: My work shows four signal tiles above a review table
 
-Today's **My work** section SHALL present **All issues** followed by **Open cards**, **Due this week**, **Overdue** and **Blocked** as a row of count tiles, followed by an **Items to review** summary strip and a table of assigned work. It SHALL NOT draw an Upcoming, Overdue or Completed tab row. Choosing a tile SHALL narrow the table.
+Today's **My work** section SHALL present **Open issues** followed by **High Priority**, **Due this
+week**, **Overdue** and **Blocked** as a row of count tiles, followed by an **Items to review**
+summary strip and a table of assigned work. It SHALL NOT draw an Upcoming, Overdue or Completed
+tab row. Choosing a tile SHALL narrow the table.
 
 #### Scenario: The four-signal review table
 
 - **WHEN** the current person has assigned work and opens Today
-- **THEN** My work shows All issues followed by exactly the four signal tiles above an Items to review table
+- **THEN** My work shows Open issues followed by exactly the four signal tiles above an Items to review table
 - **AND** no signals beyond those four are offered
 - **AND** no Upcoming, Overdue or Completed tab row is drawn
 
@@ -185,13 +220,13 @@ Today's **My work** section SHALL present **All issues** followed by **Open card
 ### Requirement: The My work review table names each item's facts
 
 Each row in the My work table SHALL show the item's type, title and board, priority, column with its
-stage colour, planned start, due date, signal badges and an **Open** control. Signal badges SHALL be
-limited to **Blocked**, **Overdue** and **Due this week**.
+stage colour, due date, signal badges and an **Open** control. Signal badges SHALL be limited to
+**Blocked**, **Overdue** and **Due this week**.
 
 #### Scenario: Table facts
 
 - **WHEN** the current person has assigned work and opens Today
-- **THEN** each row names its priority, column, planned start, due date and any of the three signal badges
+- **THEN** each row names its priority, column, due date and any of the three signal badges
 
 #### Scenario: Open from the table
 
@@ -201,7 +236,7 @@ limited to **Blocked**, **Overdue** and **Due this week**.
 ### Requirement: Today's chrome stays concise
 
 Today's header SHALL show the date alone, without a tagline. The **My work** heading SHALL say
-only **Your assigned work across boards**, and the default review summary SHALL say **All issues ·
+only **Your assigned work across boards**, and the default review summary SHALL say **Open issues ·
 N items** without naming the planned-start order. Empty **Watched cards** and **Watched updates**
 sections SHALL say only **Watch a card from its Overview panel** and **Watch a card or
 initiative**, with no trailing explanation.
@@ -232,7 +267,10 @@ remains behind it, the drawer SHALL use the item's own board for its controls.
 
 ### Requirement: Today wears the shared workspace shell
 
-Today SHALL sit inside the shared workspace rail with Today current. Recent boards SHALL use the shared board-kind badges in a compact three-column grid. The My work pulse SHALL render as five tinted reading cells above the review table, and Watched cards and Watched updates SHALL stay in the two-column layout.
+Today SHALL sit inside the shared workspace rail with Today current. Recent boards SHALL use the
+shared board-kind badges in a compact three-column grid. The My work pulse SHALL render as five
+tinted reading cells above the review table, and Watched cards and Watched updates SHALL stay in
+the two-column layout.
 
 #### Scenario: Reading Today beside the rail
 
@@ -243,7 +281,7 @@ Today SHALL sit inside the shared workspace rail with Today current. Recent boar
 #### Scenario: The pulse reads as cells
 
 - **WHEN** the current person has assigned work
-- **THEN** All issues, Open cards, Due this week, Overdue and Blocked are shown as five compact reading cells
+- **THEN** Open issues, High Priority, Due this week, Overdue and Blocked are shown as five compact reading cells
 - **AND** choosing a cell still narrows the Items to review table
 
 ### Requirement: Today's rail entry counts assigned work
@@ -255,5 +293,5 @@ assigned work Today's My work table shows, and the red count SHALL be omitted wh
 #### Scenario: Today's rail counts agree with My work
 
 - **WHEN** a person with assigned open work opens the workspace
-- **THEN** the Today rail entry shows the same all-issues count as the All issues cell
+- **THEN** the Today rail entry shows the same open-issues count as the Open issues cell
 - **AND** a red number shows how many of those issues are overdue or blocked

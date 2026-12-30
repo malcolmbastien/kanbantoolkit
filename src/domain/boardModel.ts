@@ -14,6 +14,22 @@ import type { Item, Lane, Placement, Stage } from './types'
  * without a render. It is keyed on the data, never on selection or drag: those change a card's
  * props, not the board's facts.
  */
+/** One linked item, as a Full card face lists it. */
+export interface CardLink {
+  id: string
+  title: string
+  /** The linked item's current stage: its column, or an initiative's rollup section. */
+  stage: Stage
+  /** True when the linked item lives on a board other than the link's card. */
+  away: boolean
+}
+
+/** The dependency links touching one card, in both directions. */
+export interface CardLinks {
+  dependencies: CardLink[]
+  dependents: CardLink[]
+}
+
 export interface BoardModel {
   itemsById: ReadonlyMap<string, Item>
   placementByItem: ReadonlyMap<string, Placement>
@@ -33,6 +49,8 @@ export interface BoardModel {
   dependentsOf: ReadonlyMap<string, readonly string[]>
   /** The still-open dependencies of this item, excluding work that has been filed away. */
   openDependencies: ReadonlyMap<string, ReadonlySet<string>>
+  /** Non-archived dependency links in both directions, resolved for the Full card face. */
+  cardLinks: ReadonlyMap<string, CardLinks>
   /** Every descendant id at any depth, whatever its state or archive flag. */
   descendantIds: ReadonlyMap<string, readonly string[]>
   /** The open descendants — not resolved, not archived — in the order the edges name them. */
@@ -225,6 +243,39 @@ export function buildBoardModel(graph: Graph): BoardModel {
     openBelow(item.id)
   }
 
+  // The Full card face names its dependency links in both directions. Resolve the names,
+  // stages and boards once here; archived targets stay in the drawer only.
+  const cardLinks = new Map<string, CardLinks>()
+  const linkStage = (id: string): Stage => {
+    const hasChildren = (childrenOf.get(id)?.length ?? 0) > 0
+    return (hasChildren ? rollup.get(id)?.bucket : stage.get(id)) ?? 'committed'
+  }
+  for (const item of graph.items) {
+    if (item.archived) continue
+    const dependencyIds = dependenciesOf.get(item.id)
+    const dependentIds = dependentsOf.get(item.id)
+    if (!dependencyIds?.length && !dependentIds?.length) continue
+    const ownBoard = placementByItem.get(item.id)?.boardId
+    const readLink = (id: string): CardLink | undefined => {
+      const target = itemsById.get(id)
+      if (!target || target.archived) return undefined
+      const targetBoard = placementByItem.get(id)?.boardId
+      return {
+        id: target.id,
+        title: target.title,
+        stage: linkStage(id),
+        away: Boolean(ownBoard && targetBoard && ownBoard !== targetBoard),
+      }
+    }
+    const dependencies = (dependencyIds ?? [])
+      .map(readLink)
+      .filter((link): link is CardLink => link !== undefined)
+    const dependents = (dependentIds ?? [])
+      .map(readLink)
+      .filter((link): link is CardLink => link !== undefined)
+    if (dependencies.length || dependents.length) cardLinks.set(item.id, { dependencies, dependents })
+  }
+
   // The descendant lists health reads, built once rather than walked per flag. A descendant is
   // open when it is neither resolved nor archived, exactly as `openDescendants` in derive.ts reads
   // it, and discarded by the same rule the rollup uses.
@@ -276,6 +327,7 @@ export function buildBoardModel(graph: Graph): BoardModel {
     dependenciesOf,
     dependentsOf,
     openDependencies,
+    cardLinks,
     descendantIds,
     openDescendantIds,
     discardedDescendantIds,

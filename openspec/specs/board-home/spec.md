@@ -270,6 +270,55 @@ external fonts or tracking.
 - **WHEN** the same Board cards and template cards are drawn in Light and Dark
 - **THEN** the same kind accents, reading tints, favourites panel and labels remain readable and semantically distinct
 
+### Requirement: The command palette reaches workspace destinations
+
+The command palette SHALL offer **Workspace Home**, **Today** and **Files** from anywhere, and
+every workspace **Category** (including **Uncategorized**) and **Label**. Choosing a destination
+SHALL open it and close the palette; choosing a category or label SHALL open Workspace Home with
+that single selection, clearing the other selection and board-type filtering. Leaving an open board
+design draft SHALL still ask for confirmation first.
+
+#### Scenario: Workspace places from anywhere
+
+- **WHEN** a person opens the command palette from a board and chooses Today or Files
+- **THEN** that workspace view opens and the palette closes
+- **AND** Workspace Home opens the unfiltered board library
+
+#### Scenario: A category or label from the palette
+
+- **WHEN** a person chooses Engineering or Customer-facing in the command palette
+- **THEN** Workspace Home opens with that category or label as its title and single selection
+- **AND** the other selection is cleared
+
+#### Scenario: Leaving a board design draft
+
+- **WHEN** a person chooses a workspace destination while an edit-layout draft is open
+- **THEN** the leave-design confirmation appears before the view changes
+
+### Requirement: The command palette reaches the open board's views
+
+While a board surface is on screen, the command palette SHALL offer every view that board offers
+from `boardViews`, including the **Discovery** and **Delivery** flows on Team and Program boards
+and the **Search** view on a Portfolio. The board views SHALL be omitted while a workspace view is
+on screen.
+
+#### Scenario: Every board view and flow
+
+- **WHEN** a person opens the command palette on a Team board
+- **THEN** Discovery, Delivery, Dashboard, Timeline, Planning, Flow, Work map, Archive and Search are offered
+- **AND** choosing Discovery or Delivery switches the board to that flow
+
+#### Scenario: Program and portfolio boards
+
+- **WHEN** a person opens the command palette on a Program board
+- **THEN** Discovery, Delivery and the board's shared views are offered without Work map
+- **AND** a Portfolio offers only Search
+
+#### Scenario: No board views on a workspace view
+
+- **WHEN** a person opens the command palette on Today, Files or Workspace Home
+- **THEN** no board view or flow command is offered
+
 ### Requirement: Workspace views share the Workspace Home rail
 
 Today, Files and Workspace settings SHALL render inside the same workspace shell and left rail as Workspace Home. The active place SHALL be marked, the foot entry SHALL read **Workspace settings**, and choosing a category or label from another workspace view SHALL open Workspace Home showing that selection.
@@ -289,6 +338,26 @@ Today, Files and Workspace settings SHALL render inside the same workspace shell
 
 - **WHEN** a person chooses a category in the rail while reading Today
 - **THEN** Workspace Home opens showing that category as its title and selection
+
+### Requirement: Workspace screens preload behind a shell placeholder
+
+Today and Files SHALL warm their code after the shared workspace shell has settled and when their
+rail entries are hovered, focused or pressed. While any workspace screen's code is still arriving,
+the main region SHALL show a shell-shaped placeholder with the workspace rail and page shape
+instead of a blank area. A screen whose code has finished warming SHALL render on its first pass
+without another loading gap.
+
+#### Scenario: Opening Today after the shell settles
+
+- **WHEN** a person opens Workspace Home and, after the shell has settled, chooses Today in the rail
+- **THEN** the Today view opens with its rail and panels visible
+- **AND** the previous screen's rail does not disappear for a blank loading region
+
+#### Scenario: A cold workspace view still keeps its shape
+
+- **WHEN** a person opens Files or Workspace settings directly before its code has loaded
+- **THEN** the placeholder shows the workspace rail and the page's content shape
+- **AND** the real view replaces it in place once its code arrives
 
 ### Requirement: Workspace settings presents a workspace overview
 

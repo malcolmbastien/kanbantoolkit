@@ -62,6 +62,29 @@ describe('card memo', () => {
     expect(cardPropsEqual(props(), props({ boundary: true }))).toBe(false)
     expect(cardPropsEqual(props(), props({ openDependencies: 2 }))).toBe(false)
     expect(cardPropsEqual(props(), props({ hasDependencies: true }))).toBe(false)
+    const links = {
+      dependencies: [{ id: 'dep', title: 'Depends item', stage: 'done' as const, away: true }],
+      dependents: [{ id: 'succ', title: 'Waiting item', stage: 'inProgress' as const, away: false }],
+    }
+    expect(cardPropsEqual(props(), props({ dependencyLinks: links }))).toBe(false)
+    expect(
+      cardPropsEqual(
+        props({ dependencyLinks: links }),
+        props({ dependencyLinks: { dependencies: [...links.dependencies], dependents: [...links.dependents] } }),
+      ),
+    ).toBe(true)
+    expect(
+      cardPropsEqual(
+        props({ dependencyLinks: links }),
+        props({ dependencyLinks: { ...links, dependents: [{ ...links.dependents[0], stage: 'done' }] } }),
+      ),
+    ).toBe(false)
+    expect(
+      cardPropsEqual(
+        props({ dependencyLinks: links }),
+        props({ dependencyLinks: { ...links, dependencies: [{ ...links.dependencies[0], away: false }] } }),
+      ),
+    ).toBe(false)
     expect(cardPropsEqual(props(), props({ connectionsOpen: true }))).toBe(false)
     expect(cardPropsEqual(props(), props({ lateStart: '12 Mar' }))).toBe(false)
     expect(cardPropsEqual(props(), props({ locked: true }))).toBe(false)
@@ -677,6 +700,82 @@ describe('card face — exit criteria indicator', () => {
     expect(mini).not.toContain('data-card-marker="exit-criteria"')
     expect(mini).not.toContain('data-card-exit-criteria-list')
     expect(mini).toContain('Exit criteria 1 of 2 ticked')
+  })
+})
+
+describe('card face — dependency links', () => {
+  const links = {
+    dependencies: [
+      { id: 'dep-done', title: 'Design project intake', stage: 'done' as const, away: true },
+      { id: 'dep-working', title: 'Identity contract', stage: 'inProgress' as const, away: false },
+    ],
+    dependents: [{ id: 'succ', title: 'Develop user story', stage: 'committed' as const, away: false }],
+  }
+  const draw = (patch: Partial<CardProps> = {}) =>
+    renderToStaticMarkup(createElement(Card, props({ item: item({ dueDate: '2031-03-12' }), detail: 'full', ...patch })))
+
+  it('lists both directions on a Full card with counts, stage pills and link rows', () => {
+    const html = draw({ dependencyLinks: links, onOpenLink: () => {} })
+    expect(html).toContain('data-card-links')
+    expect(html).toContain('data-card-link-count="3"')
+    expect(html).toContain('Links (3)')
+    expect(html).toContain('data-card-link-group="dependencies"')
+    expect(html).toContain('data-card-link-group="dependents"')
+    expect(html).toContain('Depends on')
+    expect(html).toContain('must finish first')
+    expect(html).toContain('Waiting on this')
+    expect(html).toContain('waiting on this card')
+    expect(html).toContain('data-card-link-id="dep-done"')
+    expect(html).toContain('data-card-link-id="dep-working"')
+    expect(html).toContain('data-card-link-id="succ"')
+    expect(html).toContain('data-card-link-stage="done"')
+    expect(html).toContain('data-card-link-stage="inProgress"')
+    expect(html).toContain('data-card-link-stage="committed"')
+    expect(html).toContain('Design project intake')
+    expect(html).toContain('Done')
+    expect(html).toContain('In Progress')
+    expect(html).toContain('Committed')
+    expect(html).toContain('Open Design project intake — Done on another board')
+    expect(html).toContain('Open Identity contract — In Progress')
+    expect(html).toContain('Open Develop user story — Committed')
+    // A row with a handler is a button that opens the linked item.
+    expect(html.match(/data-card-link=""/g)).toHaveLength(3)
+    expect(html.match(/disabled=""/g)).toBeNull()
+  })
+
+  it('keeps a link row as a disabled reference when the card cannot act or is locked', () => {
+    const readOnly = draw({ dependencyLinks: links })
+    expect(readOnly.match(/disabled=""/g)).toHaveLength(3)
+    expect(draw({ dependencyLinks: links, onOpenLink: () => {}, locked: true }).match(/disabled=""/g)).toHaveLength(3)
+    expect(draw({ dependencyLinks: links, onOpenLink: () => {}, filterDimmed: true }).match(/disabled=""/g)).toHaveLength(3)
+  })
+
+  it('sits below the footer and exit criteria, with 6px side padding', () => {
+    const html = draw({
+      dependencyLinks: links,
+      summary: { ...summary, exitCriteria: criteria([['Reviewed', false]]) },
+    })
+    expect(html).toContain('data-card-footer')
+    expect(html.indexOf('data-card-footer')).toBeLessThan(html.indexOf('data-card-exit-criteria-list'))
+    expect(html.indexOf('data-card-exit-criteria-list')).toBeLessThan(html.indexOf('data-card-links'))
+    expect(html).toMatch(/data-card-links[^>]*px-1\.5/)
+  })
+
+  it('is drawn only at Full and takes the blocked rose surface with the rest of the card', () => {
+    for (const detail of ['summary', 'compact', 'mini'] as const) {
+      expect(draw({ detail, dependencyLinks: links })).not.toContain('data-card-links')
+    }
+    expect(draw({ detail: 'full', dependencyLinks: links })).toContain('data-card-links')
+    const blocked = draw({ dependencyLinks: links, item: item({ blocked: true, blockedReason: 'Waiting' }) })
+    const section = blocked.slice(blocked.indexOf('data-card-links'))
+    expect(section.slice(0, section.indexOf('>'))).toContain('bg-rose-50')
+    expect(section.slice(0, section.indexOf('>'))).toContain('border-rose-200')
+    expect(section).toContain('bg-rose-100')
+  })
+
+  it('draws nothing when the card has no links', () => {
+    expect(draw({ dependencyLinks: { dependencies: [], dependents: [] } })).not.toContain('data-card-links')
+    expect(draw()).not.toContain('data-card-links')
   })
 })
 
