@@ -1,4 +1,5 @@
 import { NONE_TYPE } from './board'
+import { GENERAL_CATEGORY_ID, GENERAL_CATEGORY_NAME } from './boardOrganization'
 import { withInitiatives } from './template'
 import type { Board, BoardCategory, BoardFlow, BoardLabel, BoardTemplate, IssueType, Lane, TemplateFlow, TemplateLane, User } from './types'
 
@@ -36,8 +37,9 @@ const users: User[] = [
   { id: 'u-jt', name: 'Jonah Tran' },
 ]
 
-/** Workspace categories are org-structure groups; Unfiled is virtual and never stored. */
+/** Workspace categories are org-structure groups; General is built in and always first. */
 const boardCategories: BoardCategory[] = [
+  { id: GENERAL_CATEGORY_ID, name: GENERAL_CATEGORY_NAME },
   { id: 'cat-engineering', name: 'Engineering' },
   { id: 'cat-product', name: 'Product' },
   { id: 'cat-design', name: 'Design' },
@@ -90,6 +92,7 @@ const boards: Board[] = [
     id: 'b-portfolio',
     name: 'Growth value stream',
     band: 'program',
+    boardCategoryId: GENERAL_CATEGORY_ID,
     labelIds: ['label-internal'],
     description: 'A coordination board over Team Atlas and Team Nova — it shows work, it does not hold it.',
     linkedWorkflows: [
@@ -573,8 +576,8 @@ export const workspaceVocabulary = (): {
 } => ({
   issueTypes: structuredClone(issueTypes),
   boardTemplates: structuredClone(BUILT_IN_TEMPLATES),
-  // A fresh workspace has no categories or labels yet: every board it makes is Unfiled.
-  boardCategories: [],
+  // Every workspace starts with the built-in General category, and no labels.
+  boardCategories: [{ id: GENERAL_CATEGORY_ID, name: GENERAL_CATEGORY_NAME }],
   boardLabels: [],
 })
 

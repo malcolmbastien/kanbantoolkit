@@ -89,7 +89,8 @@ export function StrategyMap({
   const updateKeyResult = useStore((s) => s.updateKeyResult)
   const removeKeyResult = useStore((s) => s.removeKeyResult)
   const may = useMay()
-  const canMap = may('objective.write')
+  const boardArchived = Boolean(boards.find((b) => b.id === boardId)?.archived)
+  const canMap = may('objective.write') && !boardArchived
   const [krDraft, setKrDraft] = useState<Record<string, string>>({})
   const [selectedObjectiveId, setSelectedObjectiveId] = useState<string | undefined>(() => useStore.getState().objectiveFocusId)
   const [expandedInitiativeIds, setExpandedInitiativeIds] = useState<ReadonlySet<string>>(new Set())

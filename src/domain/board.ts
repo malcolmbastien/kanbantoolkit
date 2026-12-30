@@ -392,7 +392,7 @@ export function canTemplateBoard(band: BoardBand | undefined): boolean {
  * palette and a `?edit` link from disagreeing.
  */
 export function canDesignBoard(board: Board | undefined): boolean {
-  return !isPortfolio(board)
+  return !board?.archived && !isPortfolio(board)
 }
 
 /**
@@ -405,7 +405,7 @@ export function canDesignBoard(board: Board | undefined): boolean {
  * refuses — the one seam both of them go through.
  */
 export function canAddInitiative(board: Board | undefined): boolean {
-  return !isPortfolio(board)
+  return !board?.archived && !isPortfolio(board)
 }
 
 /** Every distinct board this one links a workflow from, in link order. */

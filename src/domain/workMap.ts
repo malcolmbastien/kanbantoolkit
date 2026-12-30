@@ -1,8 +1,8 @@
 import { boardInitiatives } from './board'
 import { effectiveStage, isDeliveryWorkStage, isDiscoveryStage } from './lanes'
-import { lineageOf, rollupOf, type Graph } from './derive'
+import { lineageOf, openDependenciesOf, rollupOf, type Graph } from './derive'
 import { initialsOf, peopleOf } from './users'
-import type { DiscoveryStage, Edge, IssueType, Item, Lane, Placement, Stage, User } from './types'
+import type { Board, BoardBand, DiscoveryStage, Edge, IssueType, Item, ItemLink, Lane, Placement, Stage, User } from './types'
 
 /**
  * The Work map's derived graph: live initiatives on one team board, one aggregated Discovery
@@ -26,6 +26,10 @@ export interface WorkMapInput {
   lanes: Lane[]
   issueTypes: IssueType[]
   users: User[]
+  /** Dependency links across the workspace. Omitted means none. */
+  links?: ItemLink[]
+  /** Board names and kinds used to tag external dependency work. */
+  boards?: Board[]
 }
 
 interface WorkMapWorkBase {
@@ -77,23 +81,62 @@ export interface WorkMapEdge {
   personNodeId: string
 }
 
+export interface WorkMapDependencyAssignee {
+  personId: string
+  name: string
+  initials: string
+  avatarUrl?: string
+  gone: boolean
+}
+
+/** An external blocker reached by following a dependency chain from this team's work. */
+export interface WorkMapDependencyNode {
+  /** Stable graph id: `dependency:<itemId>`. */
+  id: string
+  kind: 'dependency'
+  itemId: string
+  title: string
+  /** The blocker's derived delivery stage. */
+  stage: Stage
+  teamId?: string
+  teamName: string
+  teamBand?: BoardBand
+  assignees: WorkMapDependencyAssignee[]
+  unassigned: boolean
+}
+
+export interface WorkMapDependencyEdge {
+  id: string
+  kind: 'dependency'
+  /** A work node or an external dependency node. */
+  from: string
+  /** An external dependency node. */
+  to: string
+  /** The items that wait on `to`; several local cards can share their initiative's edge. */
+  dependentItemIds: string[]
+}
+
 export interface WorkMap {
   boardId: string
   /** Initiative nodes in placement order, followed by the Discovery group when it has people. */
   initiatives: WorkMapWorkNode[]
   people: WorkMapPersonNode[]
   edges: WorkMapEdge[]
+  /** External blockers reached by following live dependency chains, in first-seen order. */
+  dependencies: WorkMapDependencyNode[]
+  dependencyEdges: WorkMapDependencyEdge[]
 }
 
 export const workNodeId = (itemId: string) => `work:${itemId}`
 export const discoveryWorkNodeId = (boardId: string) => `discovery:${boardId}`
 export const personNodeId = (userId: string) => `person:${userId}`
+export const dependencyNodeId = (itemId: string) => `dependency:${itemId}`
 
 const assigneeIds = (item: Item): string[] => [...new Set(item.assignees ?? [])].filter(Boolean)
 
 export function buildWorkMap(input: WorkMapInput): WorkMap {
-  const { boardId, items, edges, placements, lanes, issueTypes, users } = input
-  const graph: Graph = { items, edges, links: [], placements, lanes }
+  const { boardId, items, edges, placements, lanes, issueTypes, users, links = [], boards = [] } = input
+  const graph: Graph = { items, edges, links, placements, lanes }
   const initiatives = boardInitiatives(graph, boardId, issueTypes)
   const initiativeIds = new Set(initiatives.map((item) => item.id))
   const subtaskTypeId = issueTypes.find((type) => type.name === 'Sub-task')?.id
@@ -231,17 +274,105 @@ export function buildWorkMap(input: WorkMapInput): WorkMap {
     connect(workId, discoveryPersonIds)
   }
 
+  // Cross-team dependency chains. Starting from each local initiative and the live cards
+  // beneath it, follow open waits to blockers placed on other boards, then keep following their
+  // open waits. A blocker is one node per external item, tagged with its board/team; an unassigned
+  // blocker keeps its node and says so rather than disappearing. Nodes are abstracted as blocker
+  // work, never as ordinary cards.
+  const onBoard = new Set(
+    placements.filter((placement) => placement.boardId === boardId).map((placement) => placement.itemId),
+  )
+  const boardById = new Map(boards.map((board) => [board.id, board]))
+  const dependencyNodes = new Map<string, WorkMapDependencyNode>()
+  const dependencyEdgeByKey = new Map<string, WorkMapDependencyEdge>()
+  const dependencyEdges: WorkMapDependencyEdge[] = []
+  const expandedDependencies = new Set<string>()
+
+  const dependencyNodeFor = (item: Item): WorkMapDependencyNode => {
+    const id = dependencyNodeId(item.id)
+    const existing = dependencyNodes.get(id)
+    if (existing) return existing
+    const placement = placements.find((entry) => entry.itemId === item.id)
+    const board = placement ? boardById.get(placement.boardId) : undefined
+    const ids = assigneeIds(item)
+    const assignees = ids.map((personId) => {
+      const [resolved] = peopleOf(users, [personId])
+      return {
+        personId,
+        name: resolved.name,
+        initials: initialsOf(resolved.name),
+        ...(resolved.avatarUrl ? { avatarUrl: resolved.avatarUrl } : {}),
+        gone: resolved.gone,
+      }
+    })
+    const node: WorkMapDependencyNode = {
+      id,
+      kind: 'dependency',
+      itemId: item.id,
+      title: item.title,
+      stage: rollupOf(item.id, graph).bucket,
+      ...(board ? { teamId: board.id, teamBand: board.band } : {}),
+      teamName: board?.name ?? 'No board',
+      assignees,
+      unassigned: assignees.length === 0,
+    }
+    dependencyNodes.set(id, node)
+    return node
+  }
+
+  const connectDependency = (fromNodeId: string, toNodeId: string, dependentItemId: string) => {
+    const key = `${fromNodeId}|${toNodeId}`
+    let edge = dependencyEdgeByKey.get(key)
+    if (!edge) {
+      edge = {
+        id: `depends:${fromNodeId}->${toNodeId}`,
+        kind: 'dependency',
+        from: fromNodeId,
+        to: toNodeId,
+        dependentItemIds: [],
+      }
+      dependencyEdgeByKey.set(key, edge)
+      dependencyEdges.push(edge)
+    }
+    if (!edge.dependentItemIds.includes(dependentItemId)) edge.dependentItemIds.push(dependentItemId)
+  }
+
+  const followDependencies = (fromNodeId: string, item: Item) => {
+    for (const dependency of openDependenciesOf(item.id, graph)) {
+      const target = dependency.dependency
+      // Local work is already on the map; an external chain that points back to this board ends
+      // at the edge rather than turning a local card into an external blocker.
+      if (onBoard.has(target.id)) continue
+      const node = dependencyNodeFor(target)
+      connectDependency(fromNodeId, node.id, item.id)
+      if (expandedDependencies.has(target.id)) continue
+      expandedDependencies.add(target.id)
+      followDependencies(node.id, target)
+    }
+  }
+
+  for (const initiative of initiatives) {
+    const workId = workNodeId(initiative.id)
+    followDependencies(workId, initiative)
+    for (const card of cards) {
+      if (cardInitiativeIds.get(card.id)?.includes(initiative.id)) followDependencies(workId, card)
+    }
+  }
+
   return {
     boardId,
     initiatives: workNodes,
     people: [...peopleById.values()],
     edges: outputEdges,
+    dependencies: [...dependencyNodes.values()],
+    dependencyEdges,
   }
 }
 
 export const isWorkNodeId = (id: string | null | undefined): boolean =>
   Boolean(id?.startsWith('work:') || id?.startsWith('discovery:'))
 export const isPersonNodeId = (id: string | null | undefined): boolean => Boolean(id?.startsWith('person:'))
+export const isDependencyNodeId = (id: string | null | undefined): boolean => Boolean(id?.startsWith('dependency:'))
 export const isDiscoveryWorkNode = (node: WorkMapWorkNode): node is WorkMapDiscoveryNode =>
   node.kind === 'discovery'
 
@@ -279,11 +410,65 @@ export function workOfPerson(map: WorkMap, personNodeIdValue: string): WorkMapWo
  * The nodes matching a search query. Matching a person also lights the initiatives they work
  * on; matching an initiative also lights the people on it. Other nodes stay as context.
  */
-export function matchWorkMap(map: WorkMap, query: string): { workNodeIds: Set<string>; personNodeIds: Set<string> } | null {
+export function dependencyNodeOf(
+  map: WorkMap,
+  id: string | null | undefined,
+): WorkMapDependencyNode | undefined {
+  return id && isDependencyNodeId(id) ? map.dependencies.find((node) => node.id === id) : undefined
+}
+
+/** External blockers a work node or dependency node waits on, in edge order. */
+export function dependencyNodesWaitedOn(map: WorkMap, fromNodeId: string): WorkMapDependencyNode[] {
+  const byId = new Map(map.dependencies.map((node) => [node.id, node]))
+  return map.dependencyEdges
+    .filter((edge) => edge.from === fromNodeId)
+    .map((edge) => byId.get(edge.to))
+    .filter((node): node is WorkMapDependencyNode => Boolean(node))
+}
+
+/** Every external blocker reachable from a local work node through dependency edges. */
+export function dependenciesOfWork(map: WorkMap, workNodeIdValue: string): WorkMapDependencyNode[] {
+  const byId = new Map(map.dependencies.map((node) => [node.id, node]))
+  const out: WorkMapDependencyNode[] = []
+  const seen = new Set<string>()
+  const queue = [workNodeIdValue]
+  while (queue.length > 0) {
+    const from = queue.shift()!
+    for (const edge of map.dependencyEdges) {
+      if (edge.from !== from) continue
+      const node = byId.get(edge.to)
+      if (!node || seen.has(node.id)) continue
+      seen.add(node.id)
+      out.push(node)
+      queue.push(node.id)
+    }
+  }
+  return out
+}
+
+/** The nodes that wait on an external blocker: local initiative nodes or other blockers. */
+export function dependencySourcesOf(map: WorkMap, dependencyNodeIdValue: string): string[] {
+  return [
+    ...new Set(
+      map.dependencyEdges
+        .filter((edge) => edge.to === dependencyNodeIdValue)
+        .map((edge) => edge.from),
+    ),
+  ]
+}
+
+export interface WorkMapMatch {
+  workNodeIds: Set<string>
+  personNodeIds: Set<string>
+  dependencyNodeIds: Set<string>
+}
+
+export function matchWorkMap(map: WorkMap, query: string): WorkMapMatch | null {
   const needle = query.trim().toLowerCase()
   if (!needle) return null
   const workNodeIds = new Set<string>()
   const personNodeIds = new Set<string>()
+  const dependencyNodeIds = new Set<string>()
   for (const work of map.initiatives) {
     if (work.title.toLowerCase().includes(needle)) {
       workNodeIds.add(work.id)
@@ -296,5 +481,23 @@ export function matchWorkMap(map: WorkMap, query: string): { workNodeIds: Set<st
       for (const workId of person.workNodeIds) workNodeIds.add(workId)
     }
   }
-  return { workNodeIds, personNodeIds }
+  const byDependency = new Map(map.dependencies.map((node) => [node.id, node]))
+  for (const dependency of map.dependencies) {
+    const names = dependency.assignees.map((assignee) => `${assignee.name} ${assignee.initials}`).join(' ')
+    const haystack = `${dependency.title} ${dependency.teamName} ${names}${dependency.unassigned ? ' unassigned' : ''}`.toLowerCase()
+    if (!haystack.includes(needle)) continue
+    dependencyNodeIds.add(dependency.id)
+    // Searching a blocker also lights the work that waits on it (and any parent blockers).
+    for (const edge of map.dependencyEdges) {
+      if (edge.to !== dependency.id) continue
+      if (isWorkNodeId(edge.from)) {
+        workNodeIds.add(edge.from)
+        const work = map.initiatives.find((node) => node.id === edge.from)
+        for (const personId of work?.personNodeIds ?? []) personNodeIds.add(personId)
+      } else if (byDependency.has(edge.from)) {
+        dependencyNodeIds.add(edge.from)
+      }
+    }
+  }
+  return { workNodeIds, personNodeIds, dependencyNodeIds }
 }

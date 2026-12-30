@@ -204,6 +204,8 @@ describe('buildWorkMap', () => {
     expect(discoveryWorkNode(built)).toBeUndefined()
     expect(built.initiatives).toEqual([])
     expect(built.people).toEqual([])
+    expect(built.dependencies).toEqual([])
+    expect(built.dependencyEdges).toEqual([])
   })
 
   it('is deterministic and empty honestly', () => {
@@ -213,6 +215,8 @@ describe('buildWorkMap', () => {
       initiatives: [],
       people: [],
       edges: [],
+      dependencies: [],
+      dependencyEdges: [],
     })
   })
 
@@ -224,5 +228,150 @@ describe('buildWorkMap', () => {
     expect([...byBilling.workNodeIds]).toEqual(['work:init-billing'])
     expect([...byBilling.personNodeIds]).toEqual(['person:u-diego', 'person:u-riley'])
     expect(matchWorkMap(map, '   ')).toBeNull()
+  })
+})
+
+
+describe('cross-team dependency chains', () => {
+  const boards = [
+    { id: 'b-atlas', name: 'Team Atlas', band: 'team' as const, description: '' },
+    { id: 'b-nova', name: 'Team Nova', band: 'team' as const, description: '' },
+    { id: 'b-platform', name: 'Team Platform', band: 'team' as const, description: '' },
+  ]
+  const lane = (boardId: string, id: string, stage: Lane['stage']) => ({ id, boardId, parentId: null, order: 0, name: id, flowId: 'f-cards', stage })
+  const allLanes: Lane[] = [
+    lane('b-atlas', 'l-atlas', 'inProgress'),
+    lane('b-nova', 'l-nova', 'inProgress'),
+    lane('b-platform', 'l-platform', 'committed'),
+    lane('b-nova', 'l-done', 'done'),
+  ]
+  const placeOn = (itemId: string, boardId: string, laneId = boardId === 'b-atlas' ? 'l-atlas' : boardId === 'b-nova' ? 'l-nova' : 'l-platform'): Placement => ({
+    id: `p-${boardId}-${itemId}`,
+    boardId,
+    itemId,
+    laneId,
+  })
+
+  it('follows open dependency chains across teams and keeps unassigned blockers', () => {
+    const initiative = item('init-local', 'Local initiative', 't-initiative', { assignees: ['u-maya'] })
+    const localCard = item('card-local', 'Local card', 't-story', { assignees: ['u-riley'] })
+    const contract = item('ext-contract', 'Identity contract', 't-story', { assignees: ['u-jonah'] })
+    const sso = item('ext-sso', 'SSO endpoint', 't-story')
+    const done = item('ext-done', 'Already done', 't-story', { assignees: ['u-diego'] })
+    const archived = item('ext-archived', 'Archived blocker', 't-story', { archived: true })
+    const localWaiter = item('card-local-waiter', 'Another local card', 't-story', { assignees: ['u-maya'] })
+    const items = [initiative, localCard, contract, sso, done, archived, localWaiter]
+    const edges = [edge('init-local', 'card-local'), edge('init-local', 'card-local-waiter')]
+    const placements = [
+      placeOn('init-local', 'b-atlas'),
+      placeOn('card-local', 'b-atlas'),
+      placeOn('card-local-waiter', 'b-atlas'),
+      placeOn('ext-contract', 'b-nova'),
+      placeOn('ext-sso', 'b-platform'),
+      placeOn('ext-done', 'b-nova', 'l-done'),
+      placeOn('ext-archived', 'b-nova'),
+    ]
+    const links = [
+      { id: 'l1', from: 'ext-contract', to: 'card-local', reason: 'needs identity' },
+      { id: 'l2', from: 'ext-sso', to: 'ext-contract' },
+      { id: 'l3', from: 'ext-contract', to: 'card-local-waiter' },
+      { id: 'l4', from: 'ext-done', to: 'card-local' },
+      { id: 'l5', from: 'ext-archived', to: 'card-local' },
+      // A same-board dependency is not an external blocker.
+      { id: 'l6', from: 'init-local', to: 'card-local-waiter' },
+    ]
+    const built = buildWorkMap({
+      boardId: 'b-atlas',
+      items,
+      edges,
+      links,
+      placements,
+      lanes: allLanes,
+      issueTypes,
+      users: [...users, { id: 'u-jonah', name: 'Jonah Tran' }],
+      boards,
+    })
+    expect(built.dependencies.map((node) => node.itemId)).toEqual(['ext-contract', 'ext-sso'])
+    const contractNode = built.dependencies[0]
+    expect(contractNode).toMatchObject({
+      id: 'dependency:ext-contract',
+      kind: 'dependency',
+      title: 'Identity contract',
+      teamId: 'b-nova',
+      teamName: 'Team Nova',
+      teamBand: 'team',
+      unassigned: false,
+      assignees: [{ personId: 'u-jonah', name: 'Jonah Tran', initials: 'JT', gone: false }],
+    })
+    expect(built.dependencies[1]).toMatchObject({
+      id: 'dependency:ext-sso',
+      teamName: 'Team Platform',
+      unassigned: true,
+      assignees: [],
+    })
+    // Both local cards fold into one edge from their initiative; the chain continues from the blocker.
+    expect(built.dependencyEdges).toEqual([
+      {
+        id: 'depends:work:init-local->dependency:ext-contract',
+        kind: 'dependency',
+        from: 'work:init-local',
+        to: 'dependency:ext-contract',
+        dependentItemIds: ['card-local', 'card-local-waiter'],
+      },
+      {
+        id: 'depends:dependency:ext-contract->dependency:ext-sso',
+        kind: 'dependency',
+        from: 'dependency:ext-contract',
+        to: 'dependency:ext-sso',
+        dependentItemIds: ['ext-contract'],
+      },
+    ])
+    // Local people stay local; external assignees live on the blocker node.
+    expect(built.people.map((person) => person.personId)).toEqual(['u-maya', 'u-riley'])
+    expect(matchWorkMap(built, 'Nova')?.dependencyNodeIds).toEqual(new Set(['dependency:ext-contract']))
+    expect(matchWorkMap(built, 'unassigned')?.dependencyNodeIds).toEqual(
+      new Set(['dependency:ext-sso', 'dependency:ext-contract']),
+    )
+    expect(matchWorkMap(built, 'Jonah')?.dependencyNodeIds).toEqual(new Set(['dependency:ext-contract']))
+  })
+
+  it('labels a blocker with no board and keeps the chain deterministic', () => {
+    const initiative = item('init-local', 'Local initiative', 't-initiative', { assignees: ['u-maya'] })
+    const unplaced = item('ext-unplaced', 'Unplaced blocker', 't-story')
+    const links = [{ id: 'l1', from: 'ext-unplaced', to: 'init-local' }]
+    const built = buildWorkMap({
+      boardId: 'b-atlas',
+      items: [initiative, unplaced],
+      edges: [],
+      links,
+      placements: [placeOn('init-local', 'b-atlas')],
+      lanes: allLanes,
+      issueTypes,
+      users,
+      boards,
+    })
+    expect(built.dependencies).toEqual([
+      expect.objectContaining({
+        itemId: 'ext-unplaced',
+        teamName: 'No board',
+        unassigned: true,
+      }),
+    ])
+    expect(built.dependencyEdges.map((edge) => edge.id)).toEqual([
+      'depends:work:init-local->dependency:ext-unplaced',
+    ])
+    expect(
+      buildWorkMap({
+        boardId: 'b-atlas',
+        items: [initiative, unplaced],
+        edges: [],
+        links,
+        placements: [placeOn('init-local', 'b-atlas')],
+        lanes: allLanes,
+        issueTypes,
+        users,
+        boards,
+      }),
+    ).toEqual(built)
   })
 })

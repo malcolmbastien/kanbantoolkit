@@ -2953,21 +2953,28 @@ describe('store actions', () => {
     expect(viewOf(s())).toBe('board')
   })
 
-  it('Work map reads a team board and is refused on programme and portfolio boards', () => {
+  it('Work map reads a team or programme board and is refused on a portfolio', () => {
     s().selectBoard('b-atlas')
     s().setWorkMap(true)
     expect(s().showWorkMap).toBe(true)
     expect(viewOf(s())).toBe('workmap')
     expect(isBoardSurface(s())).toBe(false)
 
-    for (const boardId of ['b-lob', 'b-strategy']) {
-      s().selectBoard(boardId)
-      expect(s().showWorkMap, boardId).toBe(false)
-      s().setWorkMap(true)
-      expect(s().showWorkMap, boardId).toBe(false)
-      s().setView('workmap')
-      expect(viewOf(s()), boardId).toBe('board')
-    }
+    // A programme owns initiatives, so its Work map reads how teams connect to them.
+    s().selectBoard('b-lob')
+    s().setWorkMap(true)
+    expect(s().showWorkMap).toBe(true)
+    expect(viewOf(s())).toBe('workmap')
+    s().setView('workmap')
+    expect(viewOf(s())).toBe('workmap')
+
+    // A portfolio reads outcomes through its strategy map: no Work map, even from a link.
+    s().selectBoard('b-strategy')
+    expect(s().showWorkMap).toBe(false)
+    s().setWorkMap(true)
+    expect(s().showWorkMap).toBe(false)
+    s().setView('workmap')
+    expect(viewOf(s())).toBe('board')
   })
 
   it('Planning reads a team or programme board’s initiatives, and is refused on a portfolio', () => {

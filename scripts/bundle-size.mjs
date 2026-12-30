@@ -43,10 +43,12 @@ const DIST = 'dist'
  * ceiling is 243 KB. Workspace Home's categories, labels, board organization migration and its
  * URL view state (layout, band, category and labels) sit in the eager store and codec, taking the
  * entry to 244.5 KB, so the ceiling is 245 KB. Workspace view preloading and the Full card's
- * explicit dependency-link readings took it to 245.9 KB, so the ceiling is 247 KB. A raise belongs
- * in this comment with the reason, so the budget is a decision rather than drift.
+ * explicit dependency-link readings took it to 245.9 KB, so the ceiling is 247 KB. The built-in
+ * General category and the archived-board read-only guards across the eager store and domain took
+ * it to 247.2 KB, so the ceiling is 248 KB. A raise belongs in this comment with the reason, so the
+ * budget is a decision rather than drift.
  */
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 247)
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 248)
 
 const manifestFile = join(DIST, '.vite/manifest.json')
 if (!existsSync(manifestFile)) {

@@ -14,12 +14,27 @@ const rail = (page: Page) => page.locator('[data-home-rail]')
 test('Workspace Home has the dense organized shell and no removed clutter', async ({ page }) => {
   await page.goto(HOME)
   await expect(page.getByRole('heading', { name: 'Workspace Home', exact: true })).toBeVisible()
+  const title = page.locator('[data-home-title]')
+  const titleSize = parseFloat(await title.evaluate((element) => getComputedStyle(element).fontSize))
+  expect(titleSize).toBeGreaterThanOrEqual(24)
+  const largestOtherSize = await page.evaluate(() => {
+    const root = document.querySelector('[data-home-title]')
+    if (!root) return 0
+    return Math.max(
+      ...Array.from(document.querySelectorAll('main *'))
+        .filter((element) => element !== root && !root.contains(element))
+        .map((element) => parseFloat(getComputedStyle(element).fontSize))
+        .filter(Number.isFinite),
+      0,
+    )
+  })
+  expect(titleSize).toBeGreaterThan(largestOtherSize)
   await expect(page.locator('[data-home-rail]')).toBeVisible()
   await expect(rail(page).getByRole('button', { name: /^All boards/ })).toHaveAttribute('aria-current', 'page')
   await expect(rail(page).getByRole('button', { name: /^Templates/ })).toBeVisible()
   await expect(rail(page).getByRole('heading', { name: 'Categories' })).toBeVisible()
   await expect(rail(page).getByRole('heading', { name: 'Labels' })).toBeVisible()
-  await expect(rail(page).getByText('Uncategorized', { exact: true })).toBeVisible()
+  await expect(rail(page).getByText('General', { exact: true })).toBeVisible()
 
   // The page-level stats strip, local search, sort, organize, departments and move controls are gone.
   await expect(page.getByLabel('Search boards')).toHaveCount(0)
@@ -229,8 +244,10 @@ test('rail counts are factual and aligned', async ({ page }) => {
   await expect(rowCount(/^Q4 planning/)).toHaveText('2')
 })
 
-test('categories and labels can be created, assigned and deleted from the home', async ({ page }) => {
+test('categories and labels can be created, assigned, renamed and deleted from the home', async ({ page }) => {
   await page.goto(HOME)
+  // The rail creates vocabulary; editing controls live in the category and label views.
+  await expect(rail(page).getByRole('button', { name: /^(Rename|Edit|Delete)/ })).toHaveCount(0)
 
   await rail(page).getByRole('button', { name: 'New category' }).click()
   await rail(page).getByLabel('New category name').fill('Operations')
@@ -243,16 +260,55 @@ test('categories and labels can be created, assigned and deleted from the home',
   await expect(allBoards(page).locator('[data-board-card="b-atlas"] [data-board-category]')).toContainText('Operations')
   await page.keyboard.press('Escape')
 
+  // Open the Operations category view and rename it there.
+  await rail(page).getByRole('button', { name: /^Operations/ }).click()
+  await expect(page.locator('[data-home-title]')).toHaveText('Operations')
+  await expect(rail(page).getByRole('button', { name: 'Rename Operations' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^(Rename|Delete) Operations$/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Category options for Operations' }).click()
+  const categoryMenu = page.getByRole('menu', { name: 'Operations category actions' })
+  await expect(categoryMenu).toBeVisible()
+  await categoryMenu.getByRole('button', { name: 'Rename', exact: true }).click()
+  const categoryForm = page.locator('[data-category-edit-form]')
+  await categoryForm.getByRole('textbox', { name: 'Rename Operations' }).fill('Operations Hub')
+  await categoryForm.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('[data-home-title]')).toHaveText('Operations Hub')
+  await expect(rail(page).getByRole('button', { name: /^Operations Hub/ })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Category options for Operations Hub' }).click()
+  await page.getByRole('menu', { name: 'Operations Hub category actions' }).getByRole('button', { name: 'Delete', exact: true }).click()
+  let confirm = page.getByRole('dialog')
+  await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.locator('[data-home-title]')).toHaveText('Workspace Home')
+  await expect(rail(page).getByRole('button', { name: /^Operations/ })).toHaveCount(0)
+  await expect(allBoards(page).locator('[data-board-card="b-atlas"] [data-board-category]')).toContainText('General')
+
+  // A label's edit and delete controls live in its selected view too.
   await rail(page).getByRole('button', { name: 'New label' }).click()
   await rail(page).getByLabel('New label name').fill('Launch')
   await rail(page).getByRole('button', { name: 'Add', exact: true }).click()
   await expect(rail(page).getByRole('button', { name: /^Launch/ })).toBeVisible()
+  await rail(page).getByRole('button', { name: /^Launch/ }).click()
+  await expect(page.locator('[data-home-title]')).toHaveText('Launch')
+  await expect(rail(page).getByRole('button', { name: 'Edit Launch' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^(Edit|Delete) Launch$/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Label options for Launch' }).click()
+  const labelMenu = page.getByRole('menu', { name: 'Launch label actions' })
+  await expect(labelMenu).toBeVisible()
+  await labelMenu.getByRole('button', { name: 'Edit', exact: true }).click()
+  const labelForm = page.locator('[data-label-edit-form]')
+  await labelForm.getByRole('textbox', { name: 'Rename Launch' }).fill('Launch Plan')
+  await expect(labelForm.getByLabel('Colour of Launch')).toBeVisible()
+  await labelForm.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('[data-home-title]')).toHaveText('Launch Plan')
+  await expect(rail(page).getByRole('button', { name: /^Launch Plan/ })).toBeVisible()
 
-  await rail(page).getByRole('button', { name: 'Delete Operations' }).click()
-  const confirm = page.getByRole('dialog')
-  await confirm.getByRole('button', { name: 'Delete' }).click()
-  await expect(rail(page).getByRole('button', { name: /^Operations/ })).toHaveCount(0)
-  await expect(allBoards(page).locator('[data-board-card="b-atlas"] [data-board-category]')).toContainText('Uncategorized')
+  await page.getByRole('button', { name: 'Label options for Launch Plan' }).click()
+  await page.getByRole('menu', { name: 'Launch Plan label actions' }).getByRole('button', { name: 'Delete', exact: true }).click()
+  confirm = page.getByRole('dialog')
+  await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.locator('[data-home-title]')).toHaveText('Workspace Home')
+  await expect(rail(page).getByRole('button', { name: /^Launch/ })).toHaveCount(0)
 })
 
 test('boards are always cards; there is no list view', async ({ page }) => {
@@ -270,8 +326,8 @@ test('boards are always cards; there is no list view', async ({ page }) => {
 
 test('templates are managed from the rail, renamed and duplicated', async ({ page }) => {
   await page.goto(HOME)
-  await rail(page).getByRole('button', { name: /^Uncategorized/ }).click()
-  await expect(page.locator('[data-home-title]')).toHaveText('Uncategorized')
+  await rail(page).getByRole('button', { name: /^General/ }).click()
+  await expect(page.locator('[data-home-title]')).toHaveText('General')
   await rail(page).getByRole('button', { name: /^Templates/ }).click()
   await expect(page).toHaveURL(/tab=templates/)
   const templates = rail(page).getByRole('button', { name: /^Templates/ })
@@ -359,4 +415,111 @@ test('the home reading is accessible and pages fit without overflow', async ({ p
       .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
       .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`),
   ).toEqual([])
+})
+
+test('the home rail leaves category and label names readable', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1200 })
+  await page.goto(HOME)
+  for (const name of [
+    'Engineering',
+    'Customer Success',
+    'Sales & Marketing',
+    'Finance & Operations',
+    'Customer-facing',
+    'Q4 planning',
+  ]) {
+    const label = rail(page).getByText(name, { exact: true })
+    await expect(label, name).toBeVisible()
+    expect(
+      await label.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+      `${name} is fully readable`,
+    ).toBe(true)
+  }
+})
+
+test('General is built in, and archived boards are read-only from the Archived button', async ({ page }) => {
+  await page.goto(HOME)
+  // General is protected, and the rail carries no per-category archived icons.
+  await expect(rail(page).locator('[data-category-archived]')).toHaveCount(0)
+  await expect(rail(page).getByRole('button', { name: /Archived boards/ })).toHaveCount(0)
+  await expect(rail(page).getByRole('button', { name: 'Rename General' })).toHaveCount(0)
+  await expect(rail(page).getByRole('button', { name: 'Delete General' })).toHaveCount(0)
+  await rail(page).getByRole('button', { name: /^General/ }).click()
+  await expect(page.locator('[data-home-title]')).toHaveText('General')
+  await expect(page.getByRole('button', { name: 'Rename General' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Delete General' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Category options for General' })).toHaveCount(0)
+  await rail(page).getByRole('button', { name: /^General/ }).click()
+
+  // The filter-row controls use the readable body scale.
+  const row = page.locator('[data-home-filter-row]')
+  const archivedToggle = row.locator('[data-home-archived-toggle]')
+  await expect(archivedToggle).toBeVisible()
+  await expect(archivedToggle.locator('[data-home-archived-count]')).toHaveText('0')
+  await expect(archivedToggle).toContainText('Archived')
+  for (const control of [row.getByRole('button', { name: /^All/ }), row.getByRole('button', { name: /^Team/ }), archivedToggle]) {
+    expect(parseFloat(await control.evaluate((element) => getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(13)
+  }
+
+  const card = allBoards(page).locator('[data-board-card="b-atlas"]')
+  await card.getByRole('button', { name: 'More for Team Atlas' }).click()
+  await page.getByText('Archive', { exact: true }).click()
+  await expect(allBoards(page).locator('[data-board-card="b-atlas"]')).toHaveCount(0)
+
+  // The Archived button sits at the right of the type-filter row and counts the selection's archived boards.
+  await expect(archivedToggle).toContainText('Archived')
+  await expect(archivedToggle.locator('[data-home-archived-count]')).toHaveText('1')
+  const lastBand = row.getByRole('button', { name: /^Portfolio/ })
+  const lastBandBox = (await lastBand.boundingBox())!
+  const archivedBox = (await archivedToggle.boundingBox())!
+  expect(archivedBox.x).toBeGreaterThan(lastBandBox.x + lastBandBox.width)
+
+  // From the unfiltered workspace the button lists every archived board and turns into Back to boards.
+  await archivedToggle.click()
+  await expect(page.locator('[data-home-title]')).toContainText('Archived boards')
+  await expect(page).not.toHaveURL(/category=/)
+  await expect(archivedToggle).toHaveText(/Back to boards/)
+  await expect(archivedToggle).toContainText('Back to boards')
+  await expect(archivedToggle).not.toContainText('Archived')
+  await expect(page.locator('[data-back-to-category]')).toHaveCount(1)
+  const archivedCard = page.locator('[data-archived-boards] [data-board-card="b-atlas"]')
+  await expect(archivedCard).toBeVisible()
+  await expect(archivedCard.locator('[data-board-archived-badge]')).toContainText('Archived')
+  await archivedToggle.click()
+  await expect(archivedToggle).toHaveText(/Archived/)
+  await expect(archivedToggle.locator('[data-home-archived-count]')).toHaveText('1')
+
+  // With Engineering selected, Archived scopes to that category and becomes Back to Engineering.
+  await rail(page).getByRole('button', { name: /^Engineering/ }).click()
+  await expect(page).toHaveURL(/category=cat-engineering/)
+  await expect(archivedToggle).toContainText('Archived')
+  await archivedToggle.click()
+  await expect(page.locator('[data-home-title]')).toContainText('Engineering — Archived boards')
+  await expect(page).toHaveURL(/category=cat-engineering/)
+  await expect(archivedToggle).toHaveText(/Back to Engineering/)
+  await expect(archivedToggle).toContainText('Back to Engineering')
+  await expect(archivedToggle).toHaveAttribute('aria-pressed', 'true')
+
+  await archivedCard.getByRole('button', { name: 'Team Atlas', exact: true }).click()
+  await opened(page)
+  await expect(page.locator('[data-archived-board-chip]')).toContainText('read-only')
+  await expect(page.locator('[data-create-plus]')).toHaveCount(0)
+  await expect(page.locator('[data-board-menu-trigger]')).toHaveCount(0)
+
+  // A card inside the archived board opens read-only.
+  await page.locator('[data-board-scroll] [data-card-id]').first().click()
+  await expect(page.locator('[data-panel-archived-board]')).toContainText('read-only')
+  expect(
+    await page.locator('[data-item-panel] fieldset').first().evaluate((element) => element.hasAttribute('disabled')),
+  ).toBe(true)
+  await page.keyboard.press('Escape')
+
+  // Return to the archived view and unarchive from there.
+  await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
+  await expect(page.locator('[data-archived-boards] [data-board-card="b-atlas"]')).toBeVisible()
+  await page.locator('[data-archived-boards] [data-board-unarchive="b-atlas"]').click()
+  await expect(page.locator('[data-archived-boards] [data-board-card="b-atlas"]')).toHaveCount(0)
+  await expect(page.locator('[data-archived-empty]')).toContainText('No archived boards in Engineering')
+  await archivedToggle.click()
+  await expect(allBoards(page).locator('[data-board-card="b-atlas"]')).toBeVisible()
 })

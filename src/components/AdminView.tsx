@@ -81,7 +81,7 @@ export function AdminView() {
   return (
     <WorkspaceShell active="settings">
       <div className="mx-auto w-full max-w-[1160px] p-4">
-        <WorkspaceTitle kind="settings" icon={<Settings size={15} />}>
+        <WorkspaceTitle kind="settings" icon={<Settings size={16} />}>
           Workspace settings
         </WorkspaceTitle>
         <p className="ml-9 mt-0.5 text-meta text-slate-600">Manage this workspace, its people and its data.</p>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Archive,
   ArchiveRestore,
+  ArrowLeft,
   Building2,
   CopyPlus,
   FileText,
@@ -17,19 +18,20 @@ import {
 } from 'lucide-react'
 import { BAND_STYLES, BOARD_BANDS } from './BandBadge'
 import { BoardKindBadge, HomeBoardCard } from './HomeBoardViews'
+import { VOCABULARY_SWATCHES } from '@/lib/colors'
 import { WorkspaceShell, WorkspaceTitle, type WorkspaceTitleKind } from './WorkspaceShell'
 import { NewBoardDialog } from './NewBoardDialog'
 import { TemplateEditor } from './TemplateEditor'
 import { ImportBoardButton } from './ImportBoardButton'
 import { DemoResetButton } from './DemoResetButton'
-import { boardCategoryIdOf, boardCategoryName, boardLabelIdsOf, filterHomeBoards, UNFILED_CATEGORY, UNFILED_CATEGORY_NAME } from '@/domain/boardOrganization'
+import { boardCategoryIdOf, boardCategoryName, boardLabelIdsOf, ensureGeneralCategory, filterHomeBoards, GENERAL_CATEGORY_ID } from '@/domain/boardOrganization'
 import { homeBoardReadings } from '@/domain/homeReadings'
 import { favouriteBoardList } from '@/domain/boardShortcuts'
 import { useMay } from '@/lib/permissions'
 import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
-import type { Board, BoardBand, BoardLabel, BoardTemplate } from '@/domain/types'
+import type { Board, BoardBand, BoardCategory, BoardLabel, BoardTemplate } from '@/domain/types'
 
 type TemplateBandFilter = BoardBand | 'all'
 
@@ -49,13 +51,14 @@ export function BoardWorkspace() {
   const objectives = useStore((s) => s.objectives)
   const periods = useStore((s) => s.periods)
   const keyResults = useStore((s) => s.keyResults)
-  const boardCategories = useStore((s) => s.boardCategories)
+  const boardCategories = ensureGeneralCategory(useStore((s) => s.boardCategories))
   const boardLabels = useStore((s) => s.boardLabels)
   const boardTemplates = useStore((s) => s.boardTemplates)
   const favouriteBoardIds = useStore((s) => s.favouriteBoardIds)
   const homeTab = useStore((s) => s.homeTab)
   const homeBand = useStore((s) => s.homeBand)
   const homeCategoryId = useStore((s) => s.homeCategoryId)
+  const homeArchived = useStore((s) => s.homeArchived)
   const homeLabelIds = useStore((s) => s.homeLabelIds)
 
   const selectBoard = useStore((s) => s.selectBoard)
@@ -71,6 +74,13 @@ export function BoardWorkspace() {
   const setHomeTab = useStore((s) => s.setHomeTab)
   const setHomeBand = useStore((s) => s.setHomeBand)
   const clearHomeFilters = useStore((s) => s.clearHomeFilters)
+  const setHomeArchived = useStore((s) => s.setHomeArchived)
+  const setHomeCategory = useStore((s) => s.setHomeCategory)
+  const setHomeLabelIds = useStore((s) => s.setHomeLabelIds)
+  const renameBoardCategory = useStore((s) => s.renameBoardCategory)
+  const removeBoardCategory = useStore((s) => s.removeBoardCategory)
+  const updateBoardLabel = useStore((s) => s.updateBoardLabel)
+  const removeBoardLabel = useStore((s) => s.removeBoardLabel)
   const setBoardCategory = useStore((s) => s.setBoardCategory)
   const setBoardLabels = useStore((s) => s.setBoardLabels)
   const duplicateBoardTemplate = useStore((s) => s.duplicateBoardTemplate)
@@ -88,17 +98,18 @@ export function BoardWorkspace() {
   const activeTab = homeTab === 'templates' && canTemplates ? 'templates' : 'boards'
   const [showNewBoard, setShowNewBoard] = useState(false)
   const [startingTemplate, setStartingTemplate] = useState<BoardTemplate | null>(null)
-  const [showArchived, setShowArchived] = useState(false)
   const [menuFor, setMenuFor] = useState<{ id: string; scope: 'favorites' | 'all' } | null>(null)
   const [templateMenuFor, setTemplateMenuFor] = useState<string | null>(null)
   const [editingTemplate, setEditingTemplate] = useState<{ id: string; name: string } | null>(null)
   const [newTemplateId, setNewTemplateId] = useState<string | null>(null)
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [templateBand, setTemplateBand] = useState<TemplateBandFilter>('all')
+  const [editingCategory, setEditingCategory] = useState<{ id: string; name: string } | null>(null)
+  const [editingLabel, setEditingLabel] = useState<{ id: string; name: string; color: string } | null>(null)
+  const [selectionMenuOpen, setSelectionMenuOpen] = useState(false)
 
   const favourites = favouriteBoardList(boards, favouriteBoardIds)
   const favouriteSet = new Set(favouriteBoardIds)
-  const archivedCount = boards.filter((board) => board.archived).length
   const lastBoard = boards.length <= 1
   const readings = useMemo(
     () =>
@@ -114,67 +125,107 @@ export function BoardWorkspace() {
     [boards, items, edges, links, placements, lanes, issueTypes, flows, objectives, periods, keyResults],
   )
 
+  const onTemplates = activeTab === 'templates'
+  const archivedView = !onTemplates && homeArchived
   const filterOptions = {
     categoryId: homeCategoryId ?? 'all',
     labelIds: homeLabelIds,
-    showArchived,
   }
   const visibleBoards = useMemo(
     () => filterHomeBoards(boards, boardCategories, boardLabels, { ...filterOptions, band: homeBand }),
-    [boards, boardCategories, boardLabels, homeBand, homeCategoryId, homeLabelIds, showArchived],
+    [boards, boardCategories, boardLabels, homeBand, homeCategoryId, homeLabelIds],
   )
   const visibleFavourites = useMemo(
     () => filterHomeBoards(favourites, boardCategories, boardLabels, { ...filterOptions, band: homeBand }),
-    [favourites, boardCategories, boardLabels, homeBand, homeCategoryId, homeLabelIds, showArchived],
+    [favourites, boardCategories, boardLabels, homeBand, homeCategoryId, homeLabelIds],
   )
   const poolForBand = useMemo(
     () => filterHomeBoards(boards, boardCategories, boardLabels, filterOptions),
-    [boards, boardCategories, boardLabels, homeCategoryId, homeLabelIds, showArchived],
+    [boards, boardCategories, boardLabels, homeCategoryId, homeLabelIds],
   )
-  const bandCount = (band: BoardBand) => poolForBand.filter((board) => board.band === band).length
-  const allCount = poolForBand.length
+  const archivedScopePool = useMemo(
+    () =>
+      filterHomeBoards(boards, boardCategories, boardLabels, {
+        categoryId: homeCategoryId ?? 'all',
+        labelIds: homeLabelIds,
+        archivedOnly: true,
+      }),
+    [boards, boardCategories, boardLabels, homeCategoryId, homeLabelIds],
+  )
+  const visibleArchived = useMemo(
+    () => archivedScopePool.filter((board) => homeBand === 'all' || board.band === homeBand),
+    [archivedScopePool, homeBand],
+  )
+  const archivedCount = archivedScopePool.length
+  const bandCount = (band: BoardBand) =>
+    (archivedView ? archivedScopePool : poolForBand).filter((board) => board.band === band).length
+  const allCount = archivedView ? archivedScopePool.length : poolForBand.length
 
   const selectedLabel = homeLabelIds.length > 0 ? boardLabels.find((label) => label.id === homeLabelIds[0]) : undefined
+  const selectedCategory = homeCategoryId ? boardCategories.find((category) => category.id === homeCategoryId) : undefined
   const selectedCategoryName = homeCategoryId ? boardCategoryName(homeCategoryId, boardCategories) : null
-  const onTemplates = activeTab === 'templates'
   const selectionName = onTemplates ? null : selectedLabel?.name ?? selectedCategoryName
-  const homeTitle = onTemplates ? 'Templates' : selectionName ?? 'Workspace Home'
+  const editingSelectedCategory = Boolean(editingCategory && selectedCategory && editingCategory.id === selectedCategory.id)
+  const editingSelectedLabel = Boolean(editingLabel && selectedLabel && editingLabel.id === selectedLabel.id)
+  useEffect(() => {
+    setEditingCategory(null)
+    setEditingLabel(null)
+    setSelectionMenuOpen(false)
+  }, [homeCategoryId, homeLabelIds.join(','), homeArchived, activeTab])
+  const homeTitle = onTemplates
+    ? 'Templates'
+    : archivedView
+      ? selectionName
+        ? `${selectionName} — Archived boards`
+        : 'Archived boards'
+      : selectionName ?? 'Workspace Home'
   const titleKind: WorkspaceTitleKind = onTemplates
     ? 'templates'
-    : selectedLabel
-      ? 'label'
-      : homeCategoryId
-        ? homeCategoryId === UNFILED_CATEGORY
-          ? 'unfiled'
-          : 'category'
-        : 'boards'
+    : archivedView
+      ? 'archived'
+      : selectedLabel
+        ? 'label'
+        : homeCategoryId
+          ? 'category'
+          : 'boards'
   const titleIcon = onTemplates ? (
-    <LayoutTemplate size={14} />
+    <LayoutTemplate size={16} />
+  ) : archivedView ? (
+    <Archive size={16} />
   ) : selectedLabel ? (
     <>
-      <Tag size={13} />
+      <Tag size={15} />
       <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: selectedLabel.color }} aria-hidden />
     </>
-  ) : homeCategoryId === UNFILED_CATEGORY ? (
-    <FileText size={14} />
   ) : homeCategoryId ? (
-    <Building2 size={14} />
+    <Building2 size={16} />
   ) : (
-    <LayoutGrid size={14} />
+    <LayoutGrid size={16} />
   )
 
-  // Close board/template menus on Escape before the app's own dismissal sees the key.
+  // Close board, template and vocabulary menus on Escape before the app's own dismissal sees the key.
   useEffect(() => {
-    if (!menuFor && !templateMenuFor) return
+    if (!menuFor && !templateMenuFor && !selectionMenuOpen) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.stopPropagation()
       setMenuFor(null)
       setTemplateMenuFor(null)
+      setSelectionMenuOpen(false)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [menuFor, templateMenuFor])
+  }, [menuFor, templateMenuFor, selectionMenuOpen])
+
+  useEffect(() => {
+    if (!selectionMenuOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if ((event.target as Element | null)?.closest('[data-vocabulary-menu]')) return
+      setSelectionMenuOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointerDown)
+    return () => window.removeEventListener('pointerdown', onPointerDown)
+  }, [selectionMenuOpen])
 
   const createBoard = (name: string, band: BoardBand) => {
     const boardId = addBoard(name, band, false, startingTemplate?.id)
@@ -222,6 +273,35 @@ export function BoardWorkspace() {
       onConfirm: () => removeBoard(board.id),
     })
 
+  const confirmRemoveCategory = (category: BoardCategory) =>
+    askConfirm({
+      title: `Delete “${category.name}”?`,
+      body: 'Its boards move to General. The boards themselves are untouched.',
+      confirmLabel: 'Delete',
+      danger: true,
+      onConfirm: () => {
+        removeBoardCategory(category.id)
+        setEditingCategory(null)
+        if (homeCategoryId === category.id) {
+          setHomeArchived(false)
+          setHomeCategory(null)
+        }
+      },
+    })
+
+  const confirmRemoveLabel = (label: BoardLabel) =>
+    askConfirm({
+      title: `Delete “${label.name}”?`,
+      body: 'It is removed from every board that carries it.',
+      confirmLabel: 'Delete',
+      danger: true,
+      onConfirm: () => {
+        removeBoardLabel(label.id)
+        setEditingLabel(null)
+        if (homeLabelIds.includes(label.id)) setHomeLabelIds([])
+      },
+    })
+
   const renderBoardMenu = (board: Board, scope: 'favorites' | 'all') => {
     if (menuFor?.id !== board.id || menuFor.scope !== scope) return null
     const boardLabelIds = new Set(boardLabelIdsOf(board, boardLabels))
@@ -233,13 +313,9 @@ export function BoardWorkspace() {
               Category
               <select
                 value={boardCategoryIdOf(board, boardCategories)}
-                onChange={(event) => {
-                  const value = event.target.value
-                  setBoardCategory(board.id, value === UNFILED_CATEGORY ? undefined : value)
-                }}
+                onChange={(event) => setBoardCategory(board.id, event.target.value)}
                 className="mt-1 h-7 w-full rounded-md border border-slate-300 bg-surface px-1.5 text-meta text-slate-700"
               >
-                <option value={UNFILED_CATEGORY}>{UNFILED_CATEGORY_NAME}</option>
                 {boardCategories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
@@ -319,17 +395,100 @@ export function BoardWorkspace() {
 
   return (
     <>
-      <WorkspaceShell
-        active={activeTab === 'templates' ? 'templates' : 'boards'}
-        archivedCount={archivedCount}
-        showArchived={showArchived}
-        onToggleArchived={() => setShowArchived((value) => !value)}
-      >
+      <WorkspaceShell active={activeTab === 'templates' ? 'templates' : 'boards'}>
         <div className="mx-auto w-full max-w-[1500px] p-4">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-            <WorkspaceTitle kind={titleKind} icon={titleIcon} home>
-              {homeTitle}
-            </WorkspaceTitle>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <WorkspaceTitle kind={titleKind} icon={titleIcon} home>
+                {homeTitle}
+              </WorkspaceTitle>
+              {!onTemplates && !archivedView && canDesign && selectedCategory && selectedCategory.id !== GENERAL_CATEGORY_ID && !editingSelectedCategory && (
+                <div data-category-controls data-vocabulary-menu className="relative">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={selectionMenuOpen}
+                    aria-label={`Category options for ${selectedCategory.name}`}
+                    title="Category options"
+                    onClick={() => setSelectionMenuOpen((open) => !open)}
+                    className="tap grid h-8 w-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                  >
+                    <MoreVertical size={16} aria-hidden />
+                  </button>
+                  {selectionMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label={`${selectedCategory.name} category actions`}
+                      data-vocabulary-actions="category"
+                      className="absolute left-0 top-9 z-40 w-48 overflow-hidden rounded-lg border border-slate-200 bg-surface py-1 text-left shadow-xl"
+                    >
+                      <MenuRow
+                        icon={<Pencil size={13} />}
+                        label="Rename"
+                        hint="Rename this category"
+                        onClick={() => {
+                          setSelectionMenuOpen(false)
+                          setEditingCategory({ id: selectedCategory.id, name: selectedCategory.name })
+                        }}
+                      />
+                      <MenuRow
+                        icon={<Trash2 size={13} />}
+                        label="Delete"
+                        hint="Delete this category"
+                        danger
+                        onClick={() => {
+                          setSelectionMenuOpen(false)
+                          confirmRemoveCategory(selectedCategory)
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+              {!onTemplates && !archivedView && canDesign && selectedLabel && !editingSelectedLabel && (
+                <div data-label-controls data-vocabulary-menu className="relative">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={selectionMenuOpen}
+                    aria-label={`Label options for ${selectedLabel.name}`}
+                    title="Label options"
+                    onClick={() => setSelectionMenuOpen((open) => !open)}
+                    className="tap grid h-8 w-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                  >
+                    <MoreVertical size={16} aria-hidden />
+                  </button>
+                  {selectionMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label={`${selectedLabel.name} label actions`}
+                      data-vocabulary-actions="label"
+                      className="absolute left-0 top-9 z-40 w-48 overflow-hidden rounded-lg border border-slate-200 bg-surface py-1 text-left shadow-xl"
+                    >
+                      <MenuRow
+                        icon={<Pencil size={13} />}
+                        label="Edit"
+                        hint="Edit this label's name and colour"
+                        onClick={() => {
+                          setSelectionMenuOpen(false)
+                          setEditingLabel({ id: selectedLabel.id, name: selectedLabel.name, color: selectedLabel.color })
+                        }}
+                      />
+                      <MenuRow
+                        icon={<Trash2 size={13} />}
+                        label="Delete"
+                        hint="Delete this label"
+                        danger
+                        onClick={() => {
+                          setSelectionMenuOpen(false)
+                          confirmRemoveLabel(selectedLabel)
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
             <div data-home-actions className="flex flex-wrap items-center gap-2">
               {!signedIn && <DemoResetButton />}
               {activeTab === 'boards' && canCreate && (
@@ -357,9 +516,88 @@ export function BoardWorkspace() {
             </div>
           </div>
 
+          {editingSelectedCategory && editingCategory && selectedCategory && (
+            <form
+              data-category-edit-form
+              className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-surface p-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (renameBoardCategory(editingCategory.id, editingCategory.name)) setEditingCategory(null)
+              }}
+            >
+              <label className="text-meta font-semibold text-slate-700" htmlFor="home-category-name">
+                Category name
+              </label>
+              <input
+                id="home-category-name"
+                autoFocus
+                value={editingCategory.name}
+                onChange={(event) => setEditingCategory({ ...editingCategory, name: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setEditingCategory(null)
+                }}
+                aria-label={`Rename ${selectedCategory.name}`}
+                className="tap h-8 min-w-[12rem] flex-1 rounded-md border border-slate-300 bg-surface px-2 text-body text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200"
+              />
+              <button type="submit" className="tap rounded-md bg-solid-indigo-600 px-3 py-1.5 text-meta font-semibold text-white">
+                Save
+              </button>
+              <button type="button" onClick={() => setEditingCategory(null)} className="tap rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-meta font-medium text-slate-700">
+                Cancel
+              </button>
+            </form>
+          )}
+          {editingSelectedLabel && editingLabel && selectedLabel && (
+            <form
+              data-label-edit-form
+              className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-surface p-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (updateBoardLabel(editingLabel.id, { name: editingLabel.name, color: editingLabel.color })) setEditingLabel(null)
+              }}
+            >
+              <label className="text-meta font-semibold text-slate-700" htmlFor="home-label-name">
+                Label name
+              </label>
+              <input
+                id="home-label-name"
+                autoFocus
+                value={editingLabel.name}
+                onChange={(event) => setEditingLabel({ ...editingLabel, name: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setEditingLabel(null)
+                }}
+                aria-label={`Rename ${selectedLabel.name}`}
+                className="tap h-8 min-w-[12rem] flex-1 rounded-md border border-slate-300 bg-surface px-2 text-body text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200"
+              />
+              <label className="text-meta font-semibold text-slate-700" htmlFor="home-label-colour">
+                Colour
+              </label>
+              <select
+                id="home-label-colour"
+                value={editingLabel.color}
+                onChange={(event) => setEditingLabel({ ...editingLabel, color: event.target.value })}
+                aria-label={`Colour of ${selectedLabel.name}`}
+                className="tap h-8 rounded-md border border-slate-300 bg-surface px-2 text-meta text-slate-700"
+              >
+                {VOCABULARY_SWATCHES.map((swatch) => (
+                  <option key={swatch.value} value={swatch.value}>
+                    {swatch.name}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="tap rounded-md bg-solid-indigo-600 px-3 py-1.5 text-meta font-semibold text-white">
+                Save
+              </button>
+              <button type="button" onClick={() => setEditingLabel(null)} className="tap rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-meta font-medium text-slate-700">
+                Cancel
+              </button>
+            </form>
+          )}
+
           {activeTab === 'boards' ? (
             <>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div data-home-filter-row className="mb-3 flex flex-wrap items-center gap-2">
                 <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter boards by type">
                   {(['all', ...BOARD_BANDS] as (BoardBand | 'all')[]).map((band) => {
                     const active = homeBand === band
@@ -372,22 +610,84 @@ export function BoardWorkspace() {
                         aria-pressed={active}
                         onClick={() => setHomeBand(band)}
                         className={cn(
-                          'tap flex h-7 items-center gap-1 rounded-lg border px-2 text-micro font-semibold transition',
+                          'tap flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-body font-semibold transition',
                           active
                             ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
                             : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
                         )}
                       >
-                        {Icon && <Icon size={12} aria-hidden data-band-filter-icon={band} className={style?.iconClass} />}
+                        {Icon && <Icon size={14} aria-hidden data-band-filter-icon={band} className={style?.iconClass} />}
                         {band === 'all' ? 'All' : style?.label}
                         <span className="tabular-nums opacity-70">{band === 'all' ? allCount : bandCount(band)}</span>
                       </button>
                     )
                   })}
                 </div>
+                <button
+                  type="button"
+                  data-home-archived-toggle
+                  data-back-to-category={archivedView ? '' : undefined}
+                  aria-pressed={archivedView}
+                  title={archivedView ? `Back to ${selectionName ?? 'boards'}` : `Archived boards (${archivedCount})`}
+                  onClick={() => setHomeArchived(!homeArchived)}
+                  className={cn(
+                    'tap ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-body font-semibold transition',
+                    archivedView
+                      ? 'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+                      : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
+                  )}
+                >
+                  {archivedView ? <ArrowLeft size={14} aria-hidden /> : <Archive size={14} aria-hidden />}
+                  {archivedView ? `Back to ${selectionName ?? 'boards'}` : 'Archived'}
+                  {!archivedView && (
+                    <span data-home-archived-count className="tabular-nums opacity-70">
+                      {archivedCount}
+                    </span>
+                  )}
+                </button>
               </div>
 
-              {visibleBoards.length === 0 && visibleFavourites.length === 0 ? (
+              {archivedView ? (
+                <section data-archived-boards={homeCategoryId ?? 'all'} aria-labelledby="home-archived-boards">
+                  <div className="mb-2">
+                    <h2 id="home-archived-boards" className="text-micro font-bold uppercase tracking-wide text-slate-600">
+                      Archived boards
+                    </h2>
+                  </div>
+                  {visibleArchived.length === 0 ? (
+                    <div
+                      data-archived-empty
+                      className="rounded-xl border border-dashed border-slate-300 bg-surface p-8 text-center text-meta text-slate-600"
+                    >
+                      <p>{selectionName ? `No archived boards in ${selectionName}.` : 'No archived boards.'}</p>
+                    </div>
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      {visibleArchived.map((board) => {
+                        const reading = readings.get(board.id)
+                        if (!reading) return null
+                        const boardCategory = boardCategoryIdOf(board, boardCategories)
+                        const boardLabelList = boardLabelIdsOf(board, boardLabels)
+                          .map((id) => boardLabels.find((label) => label.id === id))
+                          .filter((label): label is BoardLabel => Boolean(label))
+                        return (
+                          <HomeBoardCard
+                            key={board.id}
+                            board={board}
+                            reading={reading}
+                            categoryId={boardCategory}
+                            categoryName={boardCategoryName(boardCategory, boardCategories)}
+                            labels={boardLabelList}
+                            archived
+                            onUnarchive={canManage ? () => unarchiveBoard(board.id) : undefined}
+                            onOpen={() => selectBoard(board.id)}
+                          />
+                        )
+                      })}
+                    </div>
+                  )}
+                </section>
+              ) : visibleBoards.length === 0 && visibleFavourites.length === 0 ? (
                 boards.length === 0 ? (
                   <div className="rounded-xl border border-slate-300 bg-surface px-6 py-10 text-center">
                     <p className="text-title font-semibold text-slate-900">This workspace is empty</p>
@@ -452,6 +752,7 @@ export function BoardWorkspace() {
                         {visibleFavourites.map((board) => {
                           const reading = readings.get(board.id)
                           if (!reading) return null
+                          const boardCategory = boardCategoryIdOf(board, boardCategories)
                           const boardLabelList = boardLabelIdsOf(board, boardLabels)
                             .map((id) => boardLabels.find((label) => label.id === id))
                             .filter((label): label is BoardLabel => Boolean(label))
@@ -460,7 +761,8 @@ export function BoardWorkspace() {
                               key={board.id}
                               board={board}
                               reading={reading}
-                              categoryName={boardCategoryName(boardCategoryIdOf(board, boardCategories), boardCategories)}
+                              categoryId={boardCategory}
+                              categoryName={boardCategoryName(boardCategory, boardCategories)}
                               labels={boardLabelList}
                               favorite={favouriteSet.has(board.id)}
                               menuOpen={menuFor?.id === board.id && menuFor.scope === 'favorites'}
@@ -489,6 +791,7 @@ export function BoardWorkspace() {
                     {visibleBoards.map((board) => {
                       const reading = readings.get(board.id)
                       if (!reading) return null
+                      const boardCategory = boardCategoryIdOf(board, boardCategories)
                       const boardLabelList = boardLabelIdsOf(board, boardLabels)
                         .map((id) => boardLabels.find((label) => label.id === id))
                         .filter((label): label is BoardLabel => Boolean(label))
@@ -497,7 +800,8 @@ export function BoardWorkspace() {
                           key={board.id}
                           board={board}
                           reading={reading}
-                          categoryName={boardCategoryName(boardCategoryIdOf(board, boardCategories), boardCategories)}
+                          categoryId={boardCategory}
+                          categoryName={boardCategoryName(boardCategory, boardCategories)}
                           labels={boardLabelList}
                           favorite={favouriteSet.has(board.id)}
                           menuOpen={menuFor?.id === board.id && menuFor.scope === 'all'}

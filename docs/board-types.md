@@ -10,7 +10,7 @@ made; it is fixed from then on, and the board settings name it without offering 
 | **Cards** | Yes — a card belongs to a team board | No cards flow of its own; a linked team cards flow is editable there | No cards flow |
 | **Flow metrics** | Yes — cards delivery | Yes — linked workflow overview | Not offered |
 | **Initiative planning** | Yes | Yes | Not offered |
-| **Work map** | Yes | Not offered | Not offered |
+| **Work map** | Yes — initiatives, people and cross-team blockers | Yes — team-level connections to the program's own initiatives | Not offered |
 | **Discovery flow** | One board-owned flow (Ideas / Explore / Ready to commit) | One board-owned flow (Ideas / Explore / Ready to commit) | None |
 | **Used for** | Doing the work | Coordinating teams and rolling work up | Deciding and communicating what the work is for |
 
@@ -32,11 +32,15 @@ the drawer's **Commit…** action.
 An initiative on the same board is the outcome the work belongs to, and its progress is computed from
 the cards below it. **Workspace Home** reads every board with a fixed kind badge — Team emerald
 Users, Program sky Network, Portfolio violet Layers — and organizes boards with org **Categories**
-(Uncategorized first) and cross-team **Labels**, plus a Templates destination. The **Work map** reads
-those live initiatives and the people on their cards, abstracting cards into the
-initiative–person connections, and groups people assigned to live discovery options into one
-**Discovery** group whose selected inspector breaks those options down by person; a programme or
-portfolio coordinates the work instead and has no Work map of its own.
+(General first) and cross-team **Labels**, plus a Templates destination. The **Archived** button
+at the right of the board-type filter row always names the archived-board count for the current
+selection, opens those boards read-only until unarchived, and becomes **Back to …** while they are
+shown; the category rows carry no archived icons and the rail keeps category and label names readable. The **Work map** reads those live initiatives, the people on their cards and the live
+cross-team dependency chains their work waits on — showing external blockers with their team and
+assignees, or **Unassigned** — and groups people assigned to live discovery options into one
+**Discovery** group whose selected inspector breaks those options down by person. A program board's
+Work map reads the same way at team level: its own initiatives, the teams delivering them and
+team-to-team dependencies, with no people. A portfolio has no Work map of its own.
 
 ## Program boards
 

@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Lightbulb, List, Lock, Map as MapIcon, Maximize2, Minus, PanelRight, Plus, Search, UserRound, X } from 'lucide-react'
+import { Lightbulb, Link2, List, Lock, Map as MapIcon, Maximize2, Minus, PanelRight, Plus, Search, TriangleAlert, UserRound, Users, X } from 'lucide-react'
 import { BUCKET_DOT, STAGE_DOT, STAGE_PILL, stageChip } from '@/lib/colors'
 import { effectiveStage, isDeliveryWorkStage, STAGE_LABELS } from '@/domain/lanes'
 import {
   buildWorkMap,
+  dependenciesOfWork,
+  dependencyNodeOf,
+  dependencyNodesWaitedOn,
+  dependencySourcesOf,
   discoveryWorkNode,
   initiativeWorkNodes,
   matchWorkMap,
@@ -11,6 +15,7 @@ import {
   personNodeOf,
   workNodeOf,
   workOfPerson,
+  type WorkMapDependencyNode,
   type WorkMapDiscoveryNode,
   type WorkMapDiscoveryOption,
   type WorkMapInitiativeNode,
@@ -24,6 +29,7 @@ import { cn } from '@/lib/utils'
 import { useCoarsePointer, usePhone } from '@/lib/viewport'
 import { useStore } from '@/store'
 import { PersonAvatar } from './PersonAvatar'
+import { ProgramWorkMapView } from './ProgramWorkMapView'
 import { InitiativeInvolvement } from './item-panel/InitiativeInvolvement'
 
 const MIN_SCALE = 0.35
@@ -37,12 +43,18 @@ interface Transform {
 }
 
 /**
- * The Work map: a read-only view of a team board's live initiatives, its Discovery group and the
- * people assigned to them, directly or through their cards. It is derived in the domain from
- * existing work — cards and options stay abstracted and never become nodes, and a delivery card
- * with no initiative parent contributes nothing.
+ * The Work map: a read-only view of a team board's live initiatives, its Discovery group, the
+ * people assigned to them directly or through their cards, and live cross-team dependency
+ * blockers. Program boards use the team-level Program Work map instead. Everything is derived in
+ * the domain from existing work — cards and options stay abstracted and never become nodes, and a
+ * delivery card with no initiative parent contributes nothing.
  */
 export function WorkMapView({ boardId }: { boardId: string }) {
+  const band = useStore((s) => s.boards.find((board) => board.id === boardId)?.band)
+  return band === 'program' ? <ProgramWorkMapView boardId={boardId} /> : <TeamWorkMapView boardId={boardId} />
+}
+
+function TeamWorkMapView({ boardId }: { boardId: string }) {
   const phone = usePhone()
   const boards = useStore((s) => s.boards)
   const items = useStore((s) => s.items)
@@ -56,8 +68,8 @@ export function WorkMapView({ boardId }: { boardId: string }) {
 
   const board = boards.find((candidate) => candidate.id === boardId)
   const map = useMemo(
-    () => buildWorkMap({ boardId, items, edges, placements, lanes, issueTypes, users }),
-    [boardId, items, edges, placements, lanes, issueTypes, users],
+    () => buildWorkMap({ boardId, items, edges, links, placements, lanes, issueTypes, users, boards }),
+    [boardId, items, edges, links, placements, lanes, issueTypes, users, boards],
   )
   const layout = useMemo(() => layoutWorkMap(map), [map])
   const initiatives = useMemo(() => initiativeWorkNodes(map), [map])
@@ -76,7 +88,9 @@ export function WorkMapView({ boardId }: { boardId: string }) {
   }, [boardId])
   useEffect(() => {
     if (!selectedId) return
-    if (!workNodeOf(map, selectedId) && !personNodeOf(map, selectedId)) setSelectedId(null)
+    if (!workNodeOf(map, selectedId) && !personNodeOf(map, selectedId) && !dependencyNodeOf(map, selectedId)) {
+      setSelectedId(null)
+    }
   }, [map, selectedId])
 
   const matches = useMemo(() => matchWorkMap(map, query), [map, query])
@@ -85,15 +99,38 @@ export function WorkMapView({ boardId }: { boardId: string }) {
     const ids = new Set<string>()
     if (!selectedId) return ids
     ids.add(selectedId)
+    const addDependencyChain = (startId: string) => {
+      const queue = [startId]
+      const seen = new Set<string>()
+      while (queue.length > 0) {
+        const id = queue.shift()!
+        if (seen.has(id)) continue
+        seen.add(id)
+        ids.add(id)
+        const linkedWork = workNodeOf(map, id)
+        if (linkedWork) for (const personId of linkedWork.personNodeIds) ids.add(personId)
+        for (const edge of map.dependencyEdges) {
+          if (edge.from === id) queue.push(edge.to)
+          else if (edge.to === id) queue.push(edge.from)
+        }
+      }
+    }
     const work = workNodeOf(map, selectedId)
     if (work) {
       for (const id of work.personNodeIds) ids.add(id)
+      addDependencyChain(work.id)
+    } else if (dependencyNodeOf(map, selectedId)) {
+      addDependencyChain(selectedId)
     } else {
       const person = personNodeOf(map, selectedId)
       if (person) for (const id of person.workNodeIds) ids.add(id)
     }
     return ids
   }, [map, selectedId])
+  const empty = map.initiatives.length === 0
+  const selectedWork = workNodeOf(map, selectedId)
+  const selectedPerson = personNodeOf(map, selectedId)
+  const selectedDependency = dependencyNodeOf(map, selectedId)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -119,10 +156,6 @@ export function WorkMapView({ boardId }: { boardId: string }) {
 
   const select = (id: string) => setSelectedId((current) => (current === id ? null : id))
 
-  const empty = map.initiatives.length === 0
-  const selectedWork = workNodeOf(map, selectedId)
-  const selectedPerson = personNodeOf(map, selectedId)
-
   return (
     <div data-workmap className="flex h-full min-h-0 flex-col bg-ground text-meta text-slate-700">
       <header className="shrink-0 border-b border-slate-200 bg-surface px-4 py-3">
@@ -133,8 +166,8 @@ export function WorkMapView({ boardId }: { boardId: string }) {
             </p>
             <h2 className="mt-0.5 text-heading font-semibold tracking-tight text-slate-900">Who’s working on what?</h2>
             <p className="mt-1 max-w-2xl text-meta leading-snug text-slate-600">
-              The team’s live initiatives and the people working on them — directly assigned, through the cards that
-              roll up beneath them, or together in one Discovery group.
+              The team’s live initiatives, the people working on them, and cross-team dependency chains — showing
+              assigned people, teams and blockers that still need an owner.
             </p>
           </div>
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
@@ -152,11 +185,14 @@ export function WorkMapView({ boardId }: { boardId: string }) {
                     else setSelectedId(null)
                   }
                   if (event.key === 'Enter') {
-                    const first = map.initiatives.find((work) => matches?.workNodeIds.has(work.id))?.id ?? map.people.find((person) => matches?.personNodeIds.has(person.id))?.id
+                    const first =
+                      map.initiatives.find((work) => matches?.workNodeIds.has(work.id))?.id ??
+                      map.dependencies.find((node) => matches?.dependencyNodeIds.has(node.id))?.id ??
+                      map.people.find((person) => matches?.personNodeIds.has(person.id))?.id
                     if (first) setSelectedId(first)
                   }
                 }}
-                placeholder="Find a person or group…"
+                placeholder="Find a person, team or group…"
                 aria-label="Find a person or group"
                 className="h-8 w-full rounded-md border border-slate-300 bg-surface pl-8 pr-8 text-meta text-slate-700 outline-none transition placeholder:text-slate-500 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200 pointer-coarse:min-h-11"
               />
@@ -224,6 +260,15 @@ export function WorkMapView({ boardId }: { boardId: string }) {
           <strong className="font-semibold tabular-nums text-slate-800">{map.edges.length}</strong>{' '}
           {map.edges.length === 1 ? 'connection' : 'connections'}
         </span>
+        {map.dependencies.length > 0 && (
+          <>
+            <span aria-hidden>·</span>
+            <span data-workmap-count="dependencies" className="inline-flex items-baseline gap-1">
+              <strong className="font-semibold tabular-nums text-slate-800">{map.dependencies.length}</strong>{' '}
+              {map.dependencies.length === 1 ? 'external blocker' : 'external blockers'}
+            </span>
+          </>
+        )}
         <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-slate-200 bg-surface px-2 py-0.5 text-slate-600">
           <Lock size={11} aria-hidden /> Read-only
         </span>
@@ -287,6 +332,14 @@ export function WorkMapView({ boardId }: { boardId: string }) {
               onSelect={select}
               onOpenInitiative={(itemId) => openItem(itemId, boardId)}
             />
+          ) : selectedDependency ? (
+            <DependencyInspector
+              dependency={selectedDependency}
+              map={map}
+              graph={graph}
+              onSelect={select}
+              selectedId={selectedId}
+            />
           ) : selectedPerson ? (
             <PersonInspector person={selectedPerson} map={map} graph={graph} onSelect={select} selectedId={selectedId} />
           ) : (
@@ -314,6 +367,31 @@ export function WorkMapView({ boardId }: { boardId: string }) {
                       {discovery.personNodeIds.length} {discovery.personNodeIds.length === 1 ? 'person' : 'people'}
                     </span>
                   </button>
+                </>
+              )}
+              {map.dependencies.length > 0 && (
+                <>
+                  <h3 className="mt-4 text-micro font-semibold uppercase tracking-wide text-slate-600">
+                    Cross-team dependencies
+                  </h3>
+                  <ul className="mt-2 space-y-1">
+                    {map.dependencies.map((node) => (
+                      <li key={node.id}>
+                        <button
+                          type="button"
+                          data-workmap-overview-dependency={node.itemId}
+                          onClick={() => select(node.id)}
+                          className="tap flex w-full items-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50/50 px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-amber-400 hover:bg-amber-50"
+                        >
+                          <Link2 size={12} aria-hidden className="shrink-0 text-amber-700" />
+                          <span className="min-w-0 flex-1 truncate font-medium">{node.title}</span>
+                          <span className="shrink-0 text-micro text-slate-600">
+                            {node.unassigned ? `Unassigned · ${node.teamName}` : node.teamName}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </>
               )}
               <h3 className="mt-4 text-micro font-semibold uppercase tracking-wide text-slate-600">
@@ -354,6 +432,200 @@ function personUser(person: WorkMapPersonNode) {
 
 function stageWord(stage: WorkMapInitiativeNode['stage']) {
   return STAGE_LABELS[stage]
+}
+
+function teamLabel(node: Pick<WorkMapDependencyNode, 'teamName' | 'teamBand'>): string {
+  if (node.teamBand === 'program') return `Program · ${node.teamName}`
+  if (node.teamBand === 'portfolio') return `Portfolio · ${node.teamName}`
+  return `Team · ${node.teamName}`
+}
+
+function DependencyTeamTag({ node }: { node: WorkMapDependencyNode }) {
+  return (
+    <span
+      data-dependency-team={node.teamId ?? 'none'}
+      className="inline-flex max-w-full shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-1.5 py-px text-micro font-semibold text-slate-600"
+    >
+      <Users size={10} aria-hidden />
+      <span className="truncate">{node.teamName}</span>
+    </span>
+  )
+}
+
+function DependencyAssignment({ node, compact = false }: { node: WorkMapDependencyNode; compact?: boolean }) {
+  if (node.unassigned) {
+    return (
+      <span
+        data-dependency-unassigned
+        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-px text-micro font-semibold text-amber-800"
+      >
+        <TriangleAlert size={10} aria-hidden /> Unassigned
+      </span>
+    )
+  }
+  const shown = compact ? node.assignees.slice(0, 2) : node.assignees
+  return (
+    <span data-dependency-assigned className="inline-flex min-w-0 shrink-0 items-center gap-1.5">
+      {shown.map((assignee) => (
+        <span key={assignee.personId} data-dependency-assignee={assignee.personId} className="inline-flex min-w-0 items-center gap-1">
+          <PersonAvatar
+            user={{ name: assignee.name, avatarUrl: assignee.avatarUrl }}
+            gone={assignee.gone}
+            small
+          />
+          <span className="max-w-24 truncate text-micro font-medium text-slate-700">{assignee.name}</span>
+        </span>
+      ))}
+      {compact && node.assignees.length > shown.length && (
+        <span className="text-micro font-semibold text-slate-500">+{node.assignees.length - shown.length}</span>
+      )}
+    </span>
+  )
+}
+
+function DependencyRow({
+  node,
+  selectedId,
+  onSelect,
+}: {
+  node: WorkMapDependencyNode
+  selectedId: string | null
+  onSelect: (id: string) => void
+}) {
+  const selected = selectedId === node.id
+  return (
+    <button
+      type="button"
+      data-workmap-dependency-row={node.itemId}
+      onClick={() => onSelect(node.id)}
+      aria-pressed={selected}
+      className={cn(
+        'tap flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-meta transition',
+        selected
+          ? 'border-amber-400 bg-amber-50 text-amber-950 ring-2 ring-amber-200'
+          : 'border-amber-200 bg-amber-50/40 text-slate-700 hover:border-amber-300 hover:bg-amber-50',
+      )}
+    >
+      <Link2 size={12} aria-hidden className="shrink-0 text-amber-700" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-semibold">{node.title}</span>
+        <span className="mt-0.5 flex flex-wrap items-center gap-1">
+          <DependencyTeamTag node={node} />
+          <DependencyAssignment node={node} compact />
+        </span>
+      </span>
+    </button>
+  )
+}
+
+function DependencyInspector({
+  dependency,
+  map,
+  graph,
+  onSelect,
+  selectedId,
+}: {
+  dependency: WorkMapDependencyNode
+  map: ReturnType<typeof buildWorkMap>
+  graph: Parameters<typeof buildBoardModel>[0]
+  onSelect: (id: string) => void
+  selectedId: string | null
+}) {
+  const next = dependencyNodesWaitedOn(map, dependency.id)
+  const sources = dependencySourcesOf(map, dependency.id)
+  const itemsById = new Map(graph.items.map((item) => [item.id, item]))
+  const sourceRows = sources
+    .map((sourceId) => {
+      const work = workNodeOf(map, sourceId)
+      if (work && work.kind === 'initiative') {
+        const edge = map.dependencyEdges.find((entry) => entry.from === sourceId && entry.to === dependency.id)
+        return {
+          id: work.id,
+          title: work.title,
+          kind: 'Initiative',
+          via: (edge?.dependentItemIds ?? [])
+            .map((id) => itemsById.get(id)?.title)
+            .filter((title): title is string => Boolean(title) && title !== work.title),
+        }
+      }
+      const blocker = dependencyNodeOf(map, sourceId)
+      return blocker
+        ? { id: blocker.id, title: blocker.title, kind: teamLabel(blocker), via: [] as string[] }
+        : null
+    })
+    .filter((row): row is NonNullable<typeof row> => Boolean(row))
+  return (
+    <div data-workmap-dependency-inspector={dependency.itemId}>
+      <p className="text-micro font-semibold uppercase tracking-wide text-amber-800">External dependency</p>
+      <h3 className="mt-1 break-words text-title font-semibold leading-snug text-slate-900">{dependency.title}</h3>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <DependencyTeamTag node={dependency} />
+        <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-semibold', stageChip(dependency.stage))}>
+          <span className={cn('h-1.5 w-1.5 rounded-full', STAGE_DOT[dependency.stage])} aria-hidden />
+          {STAGE_LABELS[dependency.stage]}
+        </span>
+      </div>
+      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+        <p className="text-micro font-semibold uppercase tracking-wide text-slate-600">Owner</p>
+        {dependency.unassigned ? (
+          <div data-dependency-owner-unassigned className="mt-1.5 flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-meta font-semibold text-amber-900">
+            <TriangleAlert size={12} aria-hidden /> Unassigned — this dependency needs an owner
+          </div>
+        ) : (
+          <ul data-dependency-owner-list className="mt-1.5 space-y-1">
+            {dependency.assignees.map((assignee) => (
+              <li key={assignee.personId} data-dependency-owner={assignee.personId} className="flex items-center gap-2 text-meta text-slate-700">
+                <PersonAvatar
+                  user={{ name: assignee.name, avatarUrl: assignee.avatarUrl }}
+                  gone={assignee.gone}
+                  small
+                />
+                <span className="truncate">{assignee.name}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {next.length > 0 && (
+        <section data-workmap-dependency-waits-on className="mt-4">
+          <h4 className="text-micro font-semibold uppercase tracking-wide text-slate-600">Waits on</h4>
+          <div className="mt-1.5 space-y-1.5">
+            {next.map((node) => (
+              <DependencyRow key={node.id} node={node} selectedId={selectedId} onSelect={onSelect} />
+            ))}
+          </div>
+        </section>
+      )}
+      {sourceRows.length > 0 && (
+        <section data-workmap-dependency-required-by className="mt-4">
+          <h4 className="text-micro font-semibold uppercase tracking-wide text-slate-600">Required by</h4>
+          <ul className="mt-1.5 space-y-1.5">
+            {sourceRows.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  data-workmap-dependency-source={row.id}
+                  onClick={() => onSelect(row.id)}
+                  className="tap flex w-full items-start gap-2 rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{row.title}</span>
+                    <span className="mt-0.5 block text-micro text-slate-600">{row.kind}</span>
+                    {row.via.length > 0 && (
+                      <span className="mt-0.5 block text-micro text-slate-500">via {row.via.join(', ')}</span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className="mt-4 text-micro leading-snug text-slate-600">
+        Cross-team blockers are read-only on this map. Select another blocker to continue the chain.
+      </p>
+    </div>
+  )
 }
 
 function DiscoveryInspector({
@@ -544,6 +816,16 @@ function WorkInspector({
           selectablePersonIds={selectable}
         />
       </div>
+      {dependencyNodesWaitedOn(map, work.id).length > 0 && (
+        <section data-workmap-work-dependencies={work.itemId} className="mt-4">
+          <h4 className="text-micro font-semibold uppercase tracking-wide text-slate-600">Waits on</h4>
+          <div className="mt-1.5 space-y-1.5">
+            {dependencyNodesWaitedOn(map, work.id).map((node) => (
+              <DependencyRow key={node.id} node={node} selectedId={null} onSelect={onSelect} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }
@@ -728,12 +1010,29 @@ function WorkMapList({
   const visible = map.initiatives
     .map((work) => {
       const peopleOn = peopleOnWork(map, work.id)
+      const dependencies = work.kind === 'discovery' ? [] : dependenciesOfWork(map, work.id)
       const workMatch = !matches || matches.workNodeIds.has(work.id)
       const matchingPeople = matches ? peopleOn.filter((person) => matches.personNodeIds.has(person.id)) : peopleOn
-      if (matches && !workMatch && matchingPeople.length === 0) return null
-      return { work, people: workMatch && query ? peopleOn : matchingPeople }
+      const matchingDependencies = matches
+        ? dependencies.filter((node) => matches.dependencyNodeIds.has(node.id))
+        : dependencies
+      const dependencyMatch = Boolean(matches && matchingDependencies.length > 0)
+      if (matches && !workMatch && matchingPeople.length === 0 && !dependencyMatch) return null
+      return {
+        work,
+        people: workMatch && query ? peopleOn : matchingPeople,
+        dependencies: workMatch || !matches ? dependencies : matchingDependencies,
+        dependencyMatch,
+      }
     })
-    .filter((entry): entry is { work: WorkMapWorkNode; people: WorkMapPersonNode[] } => Boolean(entry))
+    .filter(
+      (entry): entry is {
+        work: WorkMapWorkNode
+        people: WorkMapPersonNode[]
+        dependencies: WorkMapDependencyNode[]
+        dependencyMatch: boolean
+      } => Boolean(entry),
+    )
     .sort((a, b) => Number(b.work.kind === 'discovery') - Number(a.work.kind === 'discovery'))
 
   if (visible.length === 0) {
@@ -747,7 +1046,7 @@ function WorkMapList({
   return (
     <div data-workmap-list className="m-3 min-h-0 flex-1 overflow-y-auto rounded-xl border border-slate-300 bg-surface p-4">
       <div className="grid gap-3 md:grid-cols-2">
-        {visible.map(({ work, people: workPeople }) => {
+        {visible.map(({ work, people: workPeople, dependencies, dependencyMatch }) => {
           const workMatch = matches?.workNodeIds.has(work.id)
           const workSelected = selectedId === work.id
           const personList = (
@@ -784,6 +1083,17 @@ function WorkMapList({
                 })
               )}
             </ul>
+          )
+          const workKey = work.kind === 'discovery' ? map.boardId : work.itemId
+          const dependencyList = dependencies.length > 0 && (
+            <div data-workmap-list-dependencies={workKey} className="mt-3 border-t border-amber-200/70 pt-2">
+              <p className="text-micro font-semibold uppercase tracking-wide text-amber-800">Depends on</p>
+              <div className="mt-1.5 space-y-1.5">
+                {dependencies.map((node) => (
+                  <DependencyRow key={node.id} node={node} selectedId={selectedId} onSelect={onSelect} />
+                ))}
+              </div>
+            </div>
           )
           if (work.kind === 'discovery') {
             const options = work.options.length
@@ -861,7 +1171,7 @@ function WorkMapList({
               className={cn(
                 'rounded-xl border p-3 transition',
                 workSelected ? 'border-indigo-400 bg-indigo-50/40 ring-2 ring-indigo-200' : 'border-slate-200 bg-surface',
-                matches && !workMatch && workPeople.length === 0 && 'opacity-40',
+                matches && !workMatch && workPeople.length === 0 && !dependencyMatch && 'opacity-40',
               )}
             >
               <div className="flex items-start gap-2">
@@ -884,6 +1194,7 @@ function WorkMapList({
                 </button>
               </div>
               {personList}
+              {dependencyList}
             </article>
           )
         })}
@@ -918,8 +1229,11 @@ function WorkMapCanvas({
   const transformRef = useRef<Transform>({ x: 0, y: 0, scale: 1 })
   const fitRef = useRef(true)
   const edgePaths = useMemo(
-    () => new Map(map.edges.map((edge) => [edge.id, workMapEdgePath(layout, edge)] as const)),
-    [layout, map.edges],
+    () =>
+      new Map(
+        [...map.edges, ...map.dependencyEdges].map((edge) => [edge.id, workMapEdgePath(layout, edge)] as const),
+      ),
+    [layout, map.edges, map.dependencyEdges],
   )
   const [transform, setTransformState] = useState<Transform>({ x: 0, y: 0, scale: 1 })
   const [animateTransform, setAnimateTransform] = useState(false)
@@ -1098,22 +1412,41 @@ function WorkMapCanvas({
     }
   }
 
-  const edgeActive = (personId: string, workId: string) => {
-    if (selectedId) return related.has(personId) && related.has(workId) && (selectedId === personId || selectedId === workId)
-    if (matches) return matches.personNodeIds.has(personId) && matches.workNodeIds.has(workId)
+  const edgeActive = (from: string, to: string) => {
+    if (selectedId) {
+      if (!related.has(from) || !related.has(to)) return false
+      if (isDependencySelected) return true
+      return selectedId === from || selectedId === to
+    }
+    if (matches) {
+      const matchNode = (id: string) =>
+        matches.workNodeIds.has(id) || matches.personNodeIds.has(id) || matches.dependencyNodeIds.has(id)
+      return matchNode(from) && matchNode(to)
+    }
     return false
   }
-  const edgeDim = (personId: string, workId: string) => {
-    if (selectedId) return !edgeActive(personId, workId)
-    if (query && matches) return !edgeActive(personId, workId)
+  const edgeDim = (from: string, to: string) => {
+    if (selectedId) return !edgeActive(from, to)
+    if (query && matches) return !edgeActive(from, to)
     return false
   }
+  const isDependencySelected = Boolean(selectedId && dependencyNodeOf(map, selectedId))
   const nodeDim = (id: string) => {
     if (selectedId) return !related.has(id)
-    if (query && matches) return !(matches.workNodeIds.has(id) || matches.personNodeIds.has(id))
+    if (query && matches) {
+      return !(
+        matches.workNodeIds.has(id) ||
+        matches.personNodeIds.has(id) ||
+        matches.dependencyNodeIds.has(id)
+      )
+    }
     return false
   }
-  const nodeMatch = (id: string) => Boolean(matches && (matches.workNodeIds.has(id) || matches.personNodeIds.has(id)))
+  const nodeMatch = (id: string) =>
+    Boolean(
+      matches &&
+        (matches.workNodeIds.has(id) || matches.personNodeIds.has(id) || matches.dependencyNodeIds.has(id)),
+    )
 
   return (
     <div
@@ -1150,8 +1483,8 @@ function WorkMapCanvas({
           viewBox={`0 0 ${layout.width} ${layout.height}`}
         >
           {map.edges.map((edge) => {
-            const active = edgeActive(edge.personNodeId, edge.workNodeId)
-            const dim = edgeDim(edge.personNodeId, edge.workNodeId)
+            const active = edgeActive(edge.workNodeId, edge.personNodeId)
+            const dim = edgeDim(edge.workNodeId, edge.personNodeId)
             return (
               <path
                 key={edge.id}
@@ -1165,6 +1498,28 @@ function WorkMapCanvas({
                 className={cn(
                   'transition-opacity duration-150 motion-reduce:transition-none',
                   active ? 'stroke-indigo-600 opacity-100' : 'stroke-indigo-300 opacity-60',
+                  dim && 'opacity-15',
+                )}
+              />
+            )
+          })}
+          {map.dependencyEdges.map((edge) => {
+            const active = edgeActive(edge.from, edge.to)
+            const dim = edgeDim(edge.from, edge.to)
+            return (
+              <path
+                key={edge.id}
+                data-workmap-dependency-edge={edge.id}
+                data-workmap-edge-active={active ? 'true' : undefined}
+                data-workmap-edge-dim={dim ? 'true' : undefined}
+                d={edgePaths.get(edge.id) ?? ''}
+                fill="none"
+                strokeWidth={active ? 2.2 : 1.5}
+                strokeDasharray="6 4"
+                strokeLinecap="round"
+                className={cn(
+                  'transition-opacity duration-150 motion-reduce:transition-none',
+                  active ? 'stroke-amber-600 opacity-100' : 'stroke-amber-500 opacity-70',
                   dim && 'opacity-15',
                 )}
               />
@@ -1272,6 +1627,53 @@ function WorkMapCanvas({
           )
         })}
 
+        {map.dependencies.map((dependency) => {
+          const node = layout.nodes[dependency.id]
+          if (!node) return null
+          const selected = selectedId === dependency.id
+          const dim = nodeDim(dependency.id)
+          const isMatch = nodeMatch(dependency.id)
+          return (
+            <button
+              key={dependency.id}
+              type="button"
+              data-workmap-node="dependency"
+              data-workmap-dependency={dependency.itemId}
+              data-workmap-dependency-unassigned={dependency.unassigned ? 'true' : undefined}
+              data-workmap-team={dependency.teamId ?? 'none'}
+              data-workmap-selected={selected ? 'true' : undefined}
+              data-workmap-match={isMatch ? 'true' : undefined}
+              data-workmap-dim={dim ? 'true' : undefined}
+              aria-pressed={selected}
+              title={`External dependency: ${dependency.title}, ${teamLabel(dependency)}, ${
+                dependency.unassigned
+                  ? 'Unassigned'
+                  : dependency.assignees.map((assignee) => assignee.name).join(', ')
+              }`}
+              onClick={() => onSelect(dependency.id)}
+              style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
+              className={cn(
+                'workmap-node absolute z-[2] flex flex-col justify-center gap-1 rounded-xl border-2 border-dashed px-2.5 text-left shadow-sm transition duration-150 motion-reduce:transition-none',
+                selected
+                  ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-300'
+                  : isMatch
+                    ? 'border-amber-400 bg-amber-50/80 ring-2 ring-amber-200'
+                    : 'border-amber-300 bg-amber-50/50 hover:border-amber-500 hover:bg-amber-50',
+                dim && 'opacity-35',
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Link2 size={12} aria-hidden className="shrink-0 text-amber-700" />
+                <span className="min-w-0 flex-1 truncate text-meta font-semibold text-amber-950">{dependency.title}</span>
+              </span>
+              <span className="flex min-w-0 flex-wrap items-center gap-1">
+                <DependencyTeamTag node={dependency} />
+                <DependencyAssignment node={dependency} compact />
+              </span>
+            </button>
+          )
+        })}
+
         {map.people.map((person) => {
           const node = layout.nodes[person.id]
           if (!node) return null
@@ -1345,9 +1747,19 @@ function WorkMapCanvas({
           <span className="h-3.5 w-3.5 rounded-full bg-solid-slate-600" aria-hidden />
           Person
         </span>
+        <span data-workmap-legend="dependency" className="inline-flex items-center gap-1.5">
+          <span className="grid h-4 w-4 place-items-center rounded border border-dashed border-amber-400 bg-amber-50 text-amber-800" aria-hidden>
+            <Link2 size={10} />
+          </span>
+          External blocker
+        </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-0 w-5 border-t-2 border-indigo-400" aria-hidden />
           Works on (direct, via cards or in Discovery)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0 w-5 border-t-2 border-dashed border-amber-500" aria-hidden />
+          Depends on (cross-team)
         </span>
       </div>
 
@@ -1403,7 +1815,8 @@ function viewTitle(map: ReturnType<typeof buildWorkMap>) {
   return (
     <span className="sr-only">
       {initiatives.length} {initiatives.length === 1 ? 'initiative' : 'initiatives'}
-      {discovery ? `, ${discovery.personNodeIds.length} in Discovery` : ''} and {map.people.length}{' '}
+      {discovery ? `, ${discovery.personNodeIds.length} in Discovery` : ''}
+      {map.dependencies.length > 0 ? `, ${map.dependencies.length} external blockers` : ''} and {map.people.length}{' '}
       {map.people.length === 1 ? 'person' : 'people'} on this work map.
     </span>
   )

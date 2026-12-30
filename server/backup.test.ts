@@ -24,7 +24,7 @@ const MIGRATIONS = new URL('../migrations/', import.meta.url)
 const workspace: Workspace = {
   users: [{ id: 'u-ada', name: 'Ada' }],
   issueTypes: [{ id: 't-card', name: 'Card', color: '#3b82f6' }],
-  boards: [{ id: 'b-atlas', name: 'Team Atlas', band: 'team', description: 'Kept in every copy.' }],
+  boards: [{ id: 'b-atlas', name: 'Team Atlas', band: 'team', boardCategoryId: 'general', description: 'Kept in every copy.' }],
   flows: [{ id: 'f-cards', boardId: 'b-atlas', kind: 'cards', name: 'Cards', order: 0 }],
   lanes: [
     { id: 'l-backlog', boardId: 'b-atlas', parentId: null, order: 0, name: 'Backlog', flowId: 'f-cards', stage: 'backlog' },
@@ -45,7 +45,7 @@ const workspace: Workspace = {
   periods: [],
   keyResults: [],
   boardTemplates: [],
-  boardCategories: [],
+  boardCategories: [{ id: 'general', name: 'General' }],
   boardLabels: [],
   savedFilters: [],
   collapsedLanes: {},

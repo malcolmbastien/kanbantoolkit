@@ -37,6 +37,7 @@ import { effectiveStage, isDiscoveryStage } from '../../src/domain/lanes'
 import { safeExternalUrl } from '../../src/domain/externalLink'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import { isFlowColor } from '../../src/domain/flows'
+import { ensureGeneralCategory, GENERAL_CATEGORY_ID, GENERAL_CATEGORY_NAME } from '../../src/domain/boardOrganization'
 import type { Vocabulary, Workspace } from './types'
 
 const LIMITS = { id: 100, title: 300, description: 20_000, text: 2_000, list: 200, log: 2_000 } as const
@@ -306,6 +307,27 @@ export function parseWorkspace(input: unknown): Workspace | null {
       .filter((placement) => isDiscoveryStage(effectiveStage(lanes, placement.laneId)))
       .map((placement) => placement.itemId),
   )
+  const rawCategories = rows<BoardCategory>(raw.boardCategories, 100)
+    .filter(
+      (category) =>
+        typeof category.id === 'string' &&
+        typeof category.name === 'string' &&
+        category.name.trim().length > 0 &&
+        category.name.trim().toLowerCase() !== 'unfiled' &&
+        category.id !== 'unfiled' &&
+        category.id !== 'general' &&
+        category.name.trim().toLowerCase() !== 'general',
+    )
+    .map((category) => ({ id: category.id, name: category.name.trim().slice(0, LIMITS.title) }))
+  const boardCategories = ensureGeneralCategory(rawCategories)
+  const liveCategoryIds = new Set(boardCategories.map((category) => category.id))
+  const boardsWithCategory = boards.map((board) => ({
+    ...board,
+    boardCategoryId:
+      board.boardCategoryId && liveCategoryIds.has(board.boardCategoryId)
+        ? board.boardCategoryId
+        : GENERAL_CATEGORY_ID,
+  }))
   return {
     users: rows<User>(raw.users, 2_000),
     issueTypes: rows<IssueType>(raw.issueTypes, 500),
@@ -316,16 +338,7 @@ export function parseWorkspace(input: unknown): Workspace | null {
     objectives: rows<Objective>(raw.objectives, 2_000),
     keyResults: rows<KeyResult>(raw.keyResults, 5_000),
     boardTemplates: rows<BoardTemplate>(raw.boardTemplates, 200),
-    boardCategories: rows<BoardCategory>(raw.boardCategories, 100)
-      .filter(
-        (category) =>
-          typeof category.id === 'string' &&
-          typeof category.name === 'string' &&
-          category.name.trim().length > 0 &&
-          category.name.trim().toLowerCase() !== 'unfiled' &&
-          category.id !== 'unfiled',
-      )
-      .map((category) => ({ id: category.id, name: category.name.trim().slice(0, LIMITS.title) })),
+    boardCategories: boardCategories,
     boardLabels: rows<BoardLabel>(raw.boardLabels, 200)
       .filter((label) => typeof label.id === 'string' && typeof label.name === 'string' && label.name.trim().length > 0)
       .map((label) => ({
@@ -339,7 +352,7 @@ export function parseWorkspace(input: unknown): Workspace | null {
         ? (raw.collapsedLanes as Record<string, boolean>)
         : {},
     boardId: typeof raw.boardId === 'string' ? raw.boardId : boards[0].id,
-    boards,
+    boards: boardsWithCategory,
     flows,
     lanes,
     placements,
@@ -649,8 +662,15 @@ export function parseVocabulary(input: unknown): Vocabulary | null {
     const id = requiredText(row.id, LIMITS.id)
     const name = requiredText(row.name, LIMITS.title)
     if (!id || !name || id === 'unfiled' || name.toLowerCase() === 'unfiled') return null
+    if (id === GENERAL_CATEGORY_ID) {
+      if (name.toLowerCase() !== GENERAL_CATEGORY_NAME.toLowerCase()) return null
+      boardCategories.push({ id, name: GENERAL_CATEGORY_NAME })
+      continue
+    }
+    if (name.toLowerCase() === GENERAL_CATEGORY_NAME.toLowerCase()) return null
     boardCategories.push({ id, name })
   }
+  if (!boardCategories.some((category) => category.id === GENERAL_CATEGORY_ID)) return null
   const boardLabels: BoardLabel[] = []
   for (const row of labelsRaw) {
     const id = requiredText(row.id, LIMITS.id)
@@ -662,7 +682,7 @@ export function parseVocabulary(input: unknown): Vocabulary | null {
   return {
     issueTypes: (issueTypes as IssueType[]).map(canonicalIssueType),
     boardTemplates: (boardTemplates as BoardTemplate[]).map(canonicalTemplate),
-    boardCategories: boardCategories.map(canonicalBoardCategory),
+    boardCategories: ensureGeneralCategory(boardCategories).map(canonicalBoardCategory),
     boardLabels: boardLabels.map(canonicalBoardLabel),
     periods: (periods as Period[]).map(canonicalPeriod),
     objectives: (objectives as Objective[]).map(canonicalObjective),

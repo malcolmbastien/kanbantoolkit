@@ -2,41 +2,42 @@
 
 ## Purpose
 
-The Work map is a team board's read-only view of its live initiatives, its aggregated Discovery
-group and the people working on them, abstracting cards and discovery options into assignment
-connections.
+The Work map is a read-only view for team and program boards. A team board's map connects its live
+initiatives, its aggregated Discovery group, the people working on them and live cross-team
+dependency blockers, abstracting cards and discovery options into assignment connections. A
+program board's map connects its own initiatives to the teams delivering them and team-to-team
+dependencies, without people.
 
 ## Requirements
 
 ### Requirement: A team board offers a read-only Work map view
 
-A team board SHALL offer a **Work map** view between **Flow** and **Archive** in its board
-navigation, at canonical `?view=workmap` with title `<Board> · Work map`. Program and portfolio
-boards SHALL NOT offer it, and a `?view=workmap` link there SHALL stay on the board. The view SHALL
-be lazy-loaded and read-only.
+A **team** board and a **program** board SHALL offer a **Work map** view between **Flow** and
+**Archive** in its board navigation, at canonical `?view=workmap` with title `<Board> · Work map`.
+A **portfolio** board SHALL NOT offer it, and a `?view=workmap` link there SHALL stay on its
+strategy map. The view SHALL be lazy-loaded and read-only.
 
 #### Scenario: Wide navigation and history
 
-- **WHEN** a person opens Work map on a team board
+- **WHEN** a person opens Work map on a team or program board
 - **THEN** the tab sits between Flow and Archive and reads pressed
 - **AND** the URL is `?board=…&view=workmap` and reloading or going back keeps the view
 
 #### Scenario: Boards without team work
 
-- **WHEN** a person opens a program or portfolio board, or a `?view=workmap` link there
-- **THEN** no Work map tab is shown and the board stays on its own view
+- **WHEN** a person opens a portfolio board, or a `?view=workmap` link there
+- **THEN** no Work map tab is shown and the board stays on its strategy map
 
 #### Scenario: Phone access
 
-- **WHEN** a person opens a phone's More sheet on a team board
+- **WHEN** a person opens a phone's More sheet on a team or program board
 - **THEN** Work map is offered and opens the view from there
 
 ### Requirement: The Work map abstracts cards into initiative-person connections
 
-The Work map SHALL derive one node per live non-archived initiative on the board and one per person
-assigned to an initiative or a live delivery card beneath it. Delivery cards SHALL NOT become
-nodes; a card with no initiative ancestor contributes no people. Live discovery options SHALL NOT
-become nodes: their assignees connect to one Discovery group. Archived work SHALL be excluded.
+On a **team** board, the Work map SHALL derive one node per live non-archived initiative and one per
+person assigned to it or a live card beneath it; cards and discovery options never become nodes.
+Archived work is excluded, and a program board reads teams instead.
 
 #### Scenario: Direct and rolled-up people
 
@@ -275,3 +276,100 @@ initiative** or list archived, other-board or delivery work.
 - **WHEN** one person is assigned to two live discovery options
 - **THEN** both option titles appear beneath that person in placement order
 - **AND** a shared option also appears beneath each other person assigned to it
+
+### Requirement: Team Work maps follow live cross-team dependency chains
+
+On a team board, the Work map SHALL follow open upstream dependencies from its live initiatives
+and their live delivery cards across boards, with cycle protection. Each external target becomes
+one read-only **external blocker** node with title, stage, board/team name and kind, and its
+assignees or **Unassigned**. Same-board, completed, archived or closed targets SHALL NOT appear.
+
+#### Scenario: A cross-team chain with an unassigned blocker
+
+- **WHEN** local work waits on external work, which waits on another unassigned external item
+- **THEN** both external items become blocker nodes connected in order from the local initiative
+- **AND** the assigned blocker names its people and team and the unassigned blocker says **Unassigned**
+- **AND** a local card with no local initiative ancestor contributes no people or dependency chain
+
+#### Scenario: Finished and local targets
+
+- **WHEN** a link points at completed or archived work, or at work placed on the current board
+- **THEN** no external blocker node or dependency edge is drawn for it
+
+#### Scenario: A blocker with no board
+
+- **WHEN** a followed blocker has no placement on any board
+- **THEN** it appears as one blocker node tagged **No board**
+- **AND** repeated graph builds yield the same nodes and edges
+
+### Requirement: External blocker nodes are readable in Map, List, search and inspector
+
+The Work map SHALL show external blockers and dependency edges in Map, List, search, the summary
+and legend, and a read-only blocker inspector with team, stage, owners (or unassigned notice),
+**Waits on** and **Required by** naming local waiter cards via their initiative.
+
+#### Scenario: Blocker search and list parity
+
+- **WHEN** a person searches for an external person, team or **Unassigned**
+- **THEN** matching blocker nodes light with the waiting local work and related blockers
+- **AND** List shows the same blockers beneath each initiative with team tag and assignment
+
+#### Scenario: Reading the blocker chain
+
+- **WHEN** a person selects an external blocker
+- **THEN** the inspector shows its team, stage and owners or unassigned notice
+- **AND** it lists the upstream blockers it waits on and the local or external work that requires it
+
+#### Scenario: Map remains read-only
+
+- **WHEN** a person selects, searches or lists external blockers
+- **THEN** the workspace is unchanged and no card menu or edit action is offered
+
+### Requirement: A Program Work map connects teams to the program's own initiatives
+
+A program board's Work map SHALL show its own live initiatives and the live team boards with live
+delivery work beneath them. Contribution edges link teams to those initiatives; cross-team
+dependency edges from live upstream chains link teams (or the initiative) per program initiative.
+Linked boards' own initiatives, archived work, sub-tasks, discovery options and people SHALL NOT
+become nodes.
+
+#### Scenario: Teams deliver program initiatives
+
+- **WHEN** a program initiative has live work beneath it on two team boards
+- **THEN** the program initiative appears once with a contribution edge from each delivering team
+- **AND** linked boards' own initiatives outside the program board do not become nodes
+- **AND** archived work and sub-tasks contribute no team
+
+#### Scenario: Cross-team dependency chain
+
+- **WHEN** work under a program initiative waits on live work on another team, which waits on a
+  third team
+- **THEN** team dependency edges connect the teams in chain order under that program initiative
+- **AND** a dependency inside one team draws no team-to-team edge
+- **AND** a team with only dependency edges still appears once
+
+#### Scenario: Empty program board
+
+- **WHEN** the program board has no live initiative of its own
+- **THEN** the map states that there are no own initiatives and linked-board work does not fill it
+
+### Requirement: A Program Work map is a team-level reading with no people
+
+The Program Work map SHALL be team-level: no people, assignees, avatars or person nodes in Map,
+List, summary or inspectors. It SHALL offer Map and List readings with deterministic layout,
+search, selection, a read-only inspector, legend, and an **Open initiative** action on a program
+initiative's inspector.
+
+#### Scenario: Reading a program initiative and a team
+
+- **WHEN** a person selects a program initiative or a team on the Program Work map
+- **THEN** the inspector names the connected teams or program initiatives and dependency directions
+- **AND** no individual's name, avatar or assignment appears in the Map, List or inspector
+- **AND** choosing **Open initiative** opens that program initiative's standard drawer
+
+#### Scenario: Search, list and phone
+
+- **WHEN** a person searches for a team or initiative, or switches to List on a phone
+- **THEN** matching teams and initiatives light with their connected edges
+- **AND** List groups the same program initiatives, teams and team dependencies without people
+- **AND** the phone view meets the shared target, field and overflow rules

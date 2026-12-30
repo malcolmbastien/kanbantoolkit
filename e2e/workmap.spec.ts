@@ -7,7 +7,7 @@ import { chooseBoardView, openBoard, openBoardViews } from './support'
  * through a card under it, and discovery contributors share one Discovery group.
  */
 
-test('Work map sits between Flow and Archive on team boards only', async ({ page }) => {
+test('Work map sits between Flow and Archive on team and programme boards, never on a portfolio', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await openBoard(page)
   const menu = await openBoardViews(page)
@@ -37,19 +37,29 @@ test('Work map sits between Flow and Archive on team boards only', async ({ page
   await expect(page).toHaveURL(/view=workmap/)
   await expect(page.getByRole('heading', { name: 'Who’s working on what?' })).toBeVisible()
 
-  // Programmes and portfolios have no Work map, and a link asking for one stays on their board.
-  for (const board of ['b-lob', 'b-strategy']) {
+  // A programme offers its team-level Work map in the same position.
+  for (const board of ['b-delivery', 'b-lob']) {
     await page.goto(`/app?board=${board}`)
-    await expect(page.locator('[data-board-nav]')).toBeVisible()
-    if ((await page.locator('[data-board-views-trigger]').count()) > 0) {
-      const choices = await openBoardViews(page)
-      await expect(choices.getByRole('menuitemradio', { name: /^Work map/ })).toHaveCount(0)
-      await page.keyboard.press('Escape')
-    }
-    await page.goto(`/app?board=${board}&view=workmap`)
-    await expect(page.locator('[data-workmap]')).toHaveCount(0)
-    await expect(page).not.toHaveURL(/view=workmap/)
+    const programmeMenu = await openBoardViews(page)
+    const programmeOrder = await programmeMenu
+      .getByRole('menuitemradio')
+      .evaluateAll((items) => items.map((item) => item.querySelector('span span')?.textContent?.trim() ?? ''))
+    expect(programmeOrder.indexOf('Work map')).toBe(programmeOrder.indexOf('Flow') + 1)
+    expect(programmeOrder.indexOf('Archive')).toBe(programmeOrder.indexOf('Work map') + 1)
+    await page.keyboard.press('Escape')
   }
+
+  // A portfolio has no Work map, and a link asking for one stays on its strategy map.
+  await page.goto('/app?board=b-strategy')
+  await expect(page.locator('[data-board-nav]')).toBeVisible()
+  if ((await page.locator('[data-board-views-trigger]').count()) > 0) {
+    const choices = await openBoardViews(page)
+    await expect(choices.getByRole('menuitemradio', { name: /^Work map/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+  }
+  await page.goto('/app?board=b-strategy&view=workmap')
+  await expect(page.locator('[data-workmap]')).toHaveCount(0)
+  await expect(page).not.toHaveURL(/view=workmap/)
 })
 
 test('the map shows live initiatives and their people, never cards or unrelated people', async ({ page }) => {
@@ -472,4 +482,235 @@ test('a board with no live initiatives explains the empty map', async ({ page })
   await expect(page.locator('[data-workmap]')).toBeVisible()
   await expect(page.locator('[data-workmap-empty]')).toContainText('No live initiatives or Discovery work yet')
   await expect(page.locator('[data-workmap-count="initiatives"]')).toContainText('0')
+})
+
+
+test('team Work map follows live cross-team dependency chains and keeps unassigned blockers', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=workmap')
+  await page.waitForFunction(() => {
+    try {
+      const raw = localStorage.getItem('kanbantoolkit-state-v3')
+      if (!raw) return false
+      return Boolean(JSON.parse(raw).state?.items?.some((item: { id: string }) => item.id === 'st-signup-rebuild'))
+    } catch {
+      return false
+    }
+  })
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: {
+        lanes: Array<{ id: string; boardId: string; name: string }>
+        items: Array<Record<string, unknown>>
+        placements: Array<Record<string, unknown>>
+        links: Array<Record<string, unknown>>
+      }
+    }
+    const state = parsed.state
+    if (!state) return false
+    const dev = state.lanes.find((lane) => lane.boardId === 'b-nova' && lane.name === 'Dev')
+    if (!dev) return false
+    state.items.push({
+      id: 'ext-nova-security',
+      title: 'Security review',
+      typeId: 't-story',
+      createdAt: Date.UTC(2026, 9, 1),
+    })
+    state.placements.push({
+      id: 'pl-ext-nova-security',
+      boardId: 'b-nova',
+      itemId: 'ext-nova-security',
+      laneId: dev.id,
+    })
+    // Local work waits on Nova's identity platform, which waits on an unassigned Nova review.
+    state.links.push({ id: 'lnk-cross-1', from: 'init-identity', to: 'st-signup-rebuild' })
+    state.links.push({ id: 'lnk-cross-2', from: 'ext-nova-security', to: 'init-identity' })
+    // Satisfied and archived blockers are not live edges.
+    state.links.push({ id: 'lnk-cross-done', from: 'st-identity-contract-v1', to: 'st-signup-rebuild' })
+    state.links.push({ id: 'lnk-cross-archived', from: 'st-register-export', to: 'st-payment-retries' })
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+
+  const workmap = page.locator('[data-workmap]')
+  await expect(workmap.locator('[data-workmap-count="dependencies"]')).toContainText('2 external blockers')
+  const dependencyNodes = workmap.locator('[data-workmap-node="dependency"]')
+  await expect(dependencyNodes).toHaveCount(2)
+  await expect(workmap.locator('[data-workmap-dependency="st-identity-contract-v1"]')).toHaveCount(0)
+  await expect(workmap.locator('[data-workmap-dependency="st-register-export"]')).toHaveCount(0)
+  await expect(workmap.locator('[data-workmap-dependency-edge]')).toHaveCount(2)
+
+  const identity = workmap.locator('[data-workmap-node="dependency"][data-workmap-dependency="init-identity"]')
+  await expect(identity).toContainText('Identity platform')
+  await expect(identity).toContainText('Team Nova')
+  await expect(identity).toContainText('Jonah Tran')
+  await expect(identity).toContainText('Diego Santos')
+  await expect(identity).not.toHaveAttribute('data-workmap-dependency-unassigned', 'true')
+  // The unassigned blocker is still a node, marked rather than dropped.
+  const review = workmap.locator('[data-workmap-node="dependency"][data-workmap-dependency="ext-nova-security"]')
+  await expect(review).toContainText('Security review')
+  await expect(review).toContainText('Team Nova')
+  await expect(review).toContainText('Unassigned')
+  await expect(review).toHaveAttribute('data-workmap-dependency-unassigned', 'true')
+  await expect(
+    workmap.locator('[data-workmap-dependency-edge="depends:work:init-signup-redesign->dependency:init-identity"]'),
+  ).toHaveCount(1)
+  await expect(
+    workmap.locator('[data-workmap-dependency-edge="depends:dependency:init-identity->dependency:ext-nova-security"]'),
+  ).toHaveCount(1)
+
+  // Selecting the assigned blocker shows its owners, its dependent local initiative and its own chain.
+  await identity.click()
+  const inspector = workmap.locator('[data-workmap-inspector]')
+  const identityInspector = inspector.locator('[data-workmap-dependency-inspector="init-identity"]')
+  await expect(identityInspector).toContainText('External dependency')
+  await expect(identityInspector).toContainText('Team Nova')
+  await expect(identityInspector.locator('[data-dependency-owner="u-jt"]')).toContainText('Jonah Tran')
+  await expect(identityInspector.locator('[data-dependency-owner="u-ds"]')).toContainText('Diego Santos')
+  await expect(identityInspector.locator('[data-workmap-dependency-source="work:init-signup-redesign"]')).toContainText(
+    'Signup redesign',
+  )
+  await expect(identityInspector.locator('[data-workmap-dependency-source="work:init-signup-redesign"]')).toContainText(
+    'Rebuild the signup form',
+  )
+  await expect(identityInspector.locator('[data-workmap-dependency-row="ext-nova-security"]')).toContainText('Security review')
+
+  // Following the chain to the unassigned blocker says so clearly.
+  await identityInspector.locator('[data-workmap-dependency-row="ext-nova-security"]').click()
+  const reviewInspector = inspector.locator('[data-workmap-dependency-inspector="ext-nova-security"]')
+  await expect(reviewInspector.locator('[data-dependency-owner-unassigned]')).toContainText('Unassigned')
+  await expect(reviewInspector.locator('[data-workmap-dependency-source="dependency:init-identity"]')).toContainText(
+    'Identity platform',
+  )
+
+  // Searching by an external person lights the blocker and the local work waiting on it.
+  const search = page.getByRole('searchbox', { name: 'Find a person or group' })
+  await search.fill('Jonah')
+  await expect(identity).toHaveAttribute('data-workmap-match', 'true')
+  await expect(workmap.locator('[data-workmap-node="work"][data-workmap-work="init-signup-redesign"]')).toHaveAttribute(
+    'data-workmap-match',
+    'true',
+  )
+  await search.fill('Unassigned')
+  await expect(review).toHaveAttribute('data-workmap-match', 'true')
+  await search.fill('')
+
+  // List shows each initiative's dependency chain beneath it.
+  await workmap.getByRole('button', { name: 'List', exact: true }).click()
+  const listDeps = workmap.locator('[data-workmap-list-dependencies="init-signup-redesign"]')
+  await expect(listDeps).toContainText('Identity platform')
+  await expect(listDeps).toContainText('Security review')
+  await expect(listDeps).toContainText('Jonah Tran')
+  await expect(listDeps).toContainText('Unassigned')
+})
+
+test('a Program Work map connects teams to the program’s own initiatives, never people', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/app?board=b-delivery&view=workmap')
+  await expect(page.locator('[data-program-workmap]')).toBeVisible()
+  await page.waitForFunction(() => {
+    try {
+      const raw = localStorage.getItem('kanbantoolkit-state-v3')
+      if (!raw) return false
+      return Boolean(JSON.parse(raw).state?.items?.some((item: { id: string }) => item.id === 'st-payment-retries'))
+    } catch {
+      return false
+    }
+  })
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as { state?: { links: Array<Record<string, unknown>> } }
+    if (!parsed.state) return false
+    // Atlas delivery waits on Nova's identity platform: a team-to-team dependency under Checkout.
+    parsed.state.links.push({ id: 'lnk-program-cross', from: 'init-identity', to: 'st-payment-retries' })
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+
+  const workmap = page.locator('[data-program-workmap]')
+  await expect(page.getByRole('heading', { name: 'How teams connect to this program' })).toBeVisible()
+  await expect(workmap.locator('[data-workmap-count="initiatives"]')).toContainText('2')
+  await expect(workmap.locator('[data-workmap-count="teams"]')).toContainText('2')
+  await expect(workmap.locator('[data-workmap-count="connections"]')).toContainText('3')
+  await expect(workmap.locator('[data-workmap-node="initiative"]')).toHaveCount(2)
+  await expect(workmap.locator('[data-workmap-node="team"]')).toHaveCount(2)
+  await expect(workmap.locator('[data-workmap-node="person"]')).toHaveCount(0)
+  await expect(workmap).not.toContainText('Maya Blake')
+  await expect(workmap).not.toContainText('Jonah Tran')
+  // Linked boards' own initiatives are not program initiatives on this map.
+  await expect(workmap).not.toContainText('Signup redesign')
+  await expect(workmap).not.toContainText('Lakehouse cutover')
+
+  const atlas = workmap.locator('[data-workmap-node="team"][data-workmap-team="b-atlas"]')
+  const nova = workmap.locator('[data-workmap-node="team"][data-workmap-team="b-nova"]')
+  const checkout = workmap.locator('[data-workmap-node="initiative"][data-workmap-work="init-checkout"]')
+  await expect(atlas).toContainText('Team Atlas')
+  await expect(nova).toContainText('Team Nova')
+  await expect(checkout).toContainText('Checkout & billing')
+  await expect(workmap.locator('[data-program-workmap-edge="contribution:team:b-atlas->work:init-checkout"]')).toHaveCount(1)
+  await expect(workmap.locator('[data-program-workmap-edge="contribution:team:b-nova->work:init-data"]')).toHaveCount(1)
+  const dependencyEdge = workmap.locator(
+    '[data-program-workmap-edge="dependency:team:b-atlas->team:b-nova:init-checkout"]',
+  )
+  await expect(dependencyEdge).toHaveCount(1)
+  await expect(dependencyEdge).toHaveAttribute('data-program-workmap-edge-kind', 'dependency')
+
+  // Selecting the program initiative lights the whole chain and names the teams delivering it.
+  await checkout.click()
+  const inspector = workmap.locator('[data-workmap-inspector]')
+  const initiativeInspector = inspector.locator('[data-program-inspector="initiative"][data-program-inspector-initiative="init-checkout"]')
+  await expect(initiativeInspector).toContainText('Checkout & billing')
+  await expect(initiativeInspector.locator('[data-program-team-row="b-atlas"]')).toContainText('Team Atlas')
+  await expect(initiativeInspector.locator('[data-program-dependency-row]')).toContainText('Team Atlas')
+  await expect(initiativeInspector.locator('[data-program-dependency-row]')).toContainText('Team Nova')
+  await expect(atlas).not.toHaveAttribute('data-workmap-dim', 'true')
+  await expect(nova).not.toHaveAttribute('data-workmap-dim', 'true')
+
+  // A team inspector names the program initiative it serves and the team dependency chain.
+  await atlas.click()
+  const teamInspector = inspector.locator('[data-program-inspector="team"][data-program-inspector-team="b-atlas"]')
+  await expect(teamInspector).toContainText('Team Atlas')
+  await expect(teamInspector.locator('[data-program-team-initiative-row="init-checkout"]')).toContainText('Checkout & billing')
+  await expect(teamInspector.locator('[data-program-team-depends-on="b-nova"]')).toContainText('Team Nova')
+  await nova.click()
+  const novaInspector = inspector.locator('[data-program-inspector="team"][data-program-inspector-team="b-nova"]')
+  await expect(novaInspector.locator('[data-program-team-waited-on-by="b-atlas"]')).toContainText('Team Atlas')
+
+  // Search lights matching teams and their initiatives; List is the same team-level reading.
+  const search = page.getByRole('searchbox', { name: 'Find a team or initiative' })
+  await search.fill('Atlas')
+  await expect(atlas).toHaveAttribute('data-workmap-match', 'true')
+  await expect(checkout).toHaveAttribute('data-workmap-match', 'true')
+  await search.fill('nothing matches this')
+  await expect(workmap.locator('[data-workmap-no-match]')).toContainText('No program initiatives or teams match')
+  await search.fill('')
+
+  await workmap.getByRole('button', { name: 'List', exact: true }).click()
+  const list = workmap.locator('[data-workmap-list]')
+  await expect(list.locator('[data-program-workmap-list-initiative]')).toHaveCount(2)
+  await expect(list).toContainText('Checkout & billing')
+  await expect(list).toContainText('Data platform')
+  await expect(list.locator('[data-program-workmap-list-team="b-atlas"]').first()).toContainText('Team Atlas')
+  const listDependencies = list.locator('[data-program-workmap-list-dependencies="init-checkout"]')
+  await expect(listDependencies).toContainText('Team Atlas')
+  await expect(listDependencies).toContainText('Team Nova')
+  await expect(list).not.toContainText('Maya Blake')
+  await expect(list).not.toContainText('Signup redesign')
+
+  // Opening the selected program initiative keeps the normal item drawer on the board.
+  await list.locator('[data-program-workmap-list-open="init-checkout"]').click()
+  const openInitiative = inspector.locator('[data-program-open-initiative="init-checkout"]')
+  await expect(openInitiative).toBeVisible()
+  await openInitiative.click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel).toHaveAttribute('aria-label', 'Card details: Checkout & billing')
 })

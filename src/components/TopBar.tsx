@@ -160,10 +160,10 @@ const WIDE_VIEW: Record<
     description: 'Card flow through the board',
   },
   workmap: {
-    title: "Work map — who's working on what across this team",
+    title: "Work map — who's working on what and how teams connect",
     lit: 'border-cyan-300 bg-cyan-50 text-cyan-700',
     group: 'Explore',
-    description: "Who's working on what across this team",
+    description: "Who's working on what and how teams connect",
   },
   archive: {
     title: 'Archive — filed-away items',

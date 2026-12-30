@@ -71,7 +71,6 @@ export function ManagementBoard({
   const selectBoard = useStore((s) => s.selectBoard)
   const editMode = useStore((s) => s.editMode)
   const may = useMay()
-  const editable = may('item.write')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [linkOpen, setLinkOpen] = useState(false)
   const editingObjectives = useStore((s) => s.objectiveDraft !== null)
@@ -101,6 +100,7 @@ export function ManagementBoard({
 
   const board = boards.find((b) => b.id === boardId)
   if (!board) return null
+  const editable = may('item.write') && !board.archived
 
   const linked = (board.linkedWorkflows ?? [])
     .map((link) => {
@@ -175,7 +175,7 @@ export function ManagementBoard({
     )
   }
 
-  const handObjectiveActions = portfolio && may('objective.write') ? (
+  const handObjectiveActions = portfolio && may('objective.write') && !board.archived ? (
     <>
       <ObjectiveEditActions
         editing={editingObjectives}
@@ -188,7 +188,7 @@ export function ManagementBoard({
       {!editingObjectives && <PeriodsAction onOpen={() => setPeriodsOpen(true)} showLabels />}
     </>
   ) : null
-  const objectiveActions = portfolio && may('objective.write') ? (
+  const objectiveActions = portfolio && may('objective.write') && !board.archived ? (
     <>
       <ObjectiveEditActions
         editing={editingObjectives}
@@ -325,7 +325,7 @@ export function ManagementBoard({
           section(
             `${board.id}-initiatives`,
             'Initiatives workflow',
-            <BoardSummary boardId={board.id} variant="initiatives" interactive />,
+            <BoardSummary boardId={board.id} variant="initiatives" interactive={editable} />,
             undefined,
             true,
             'band',
@@ -466,7 +466,7 @@ export function ManagementBoard({
         {/* A link is part of the board's design, so it is made in Edit layout — at the foot of the
             board, where a team adds a cards flow, rather than in the section header where it
             competed with reading the bands. */}
-        {!portfolio && editMode && (
+        {!portfolio && editMode && !board.archived && (
           <button
             onClick={() => setLinkOpen(true)}
             title="Choose a workflow to roll up here"
@@ -485,7 +485,7 @@ export function ManagementBoard({
         </div>
       </div>
 
-      {editMode && linkOpen && (
+      {editMode && !board.archived && linkOpen && (
         <Suspense fallback={null}>
           <LinkBoardDialog
             candidates={candidates}

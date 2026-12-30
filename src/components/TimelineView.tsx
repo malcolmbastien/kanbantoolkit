@@ -719,6 +719,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
   const typeIndex = useMemo(() => indexIssueTypes(issueTypes), [issueTypes])
   const typeOf = (typeId: string): IssueType => typeIndex.get(typeId) ?? unknownIssueType(typeId)
   const board = boards.find((b) => b.id === boardId)
+  const boardArchived = Boolean(board?.archived)
   // A Program board reads the plan below its own top-level initiatives; a team or portfolio board
   // keeps the flat list of the initiatives it holds. The population is the same in every case.
   const program = board?.band === 'program'
@@ -1214,7 +1215,7 @@ export function TimelineView({ boardId }: { boardId: string }) {
   }
 
   const canEditItem = (id: string): boolean => {
-    if (!canWrite) return false
+    if (!canWrite || boardArchived) return false
     const entry = model.itemsById.get(id)
     if (!entry || entry.archived) return false
     return !heldByOther(locks, id)

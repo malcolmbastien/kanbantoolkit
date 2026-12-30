@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkMap } from './workMap'
-import { layoutWorkMap, workMapEdgePath, workMapLayoutMetrics } from './workMapLayout'
+import { layoutProgramWorkMap, layoutWorkMap, workMapEdgePath, workMapLayoutMetrics } from './workMapLayout'
 
 const map = (initiativeIds: string[], people: Array<[string, string[]]>): WorkMap => {
   const edges = people.flatMap(([personId, workIds]) =>
@@ -29,6 +29,8 @@ const map = (initiativeIds: string[], people: Array<[string, string[]]>): WorkMa
       workNodeIds: workIds.map((workId) => `work:${workId}`),
     })),
     edges,
+    dependencies: [],
+    dependencyEdges: [],
   }
 }
 
@@ -258,5 +260,92 @@ describe('layoutWorkMap', () => {
     })
     expect(path).toMatch(/^M -?[\d.]+ -?[\d.]+ Q /)
     expect(workMapEdgePath(laid, { id: 'missing', workNodeId: 'work:nope', personNodeId: 'person:maya' })).toBe('')
+  })
+})
+
+describe('dependency and Program Work map layout', () => {
+  it('lays out external blocker nodes and routes their dashed edges deterministically', () => {
+    const base = map(['one'], [['maya', ['one']]])
+    const graph: WorkMap = {
+      ...base,
+      dependencies: [
+        {
+          id: 'dependency:ext',
+          kind: 'dependency',
+          itemId: 'ext',
+          title: 'External contract',
+          stage: 'inProgress',
+          teamId: 'b-nova',
+          teamName: 'Team Nova',
+          teamBand: 'team',
+          assignees: [],
+          unassigned: true,
+        },
+      ],
+      dependencyEdges: [
+        {
+          id: 'depends:work:one->dependency:ext',
+          kind: 'dependency',
+          from: 'work:one',
+          to: 'dependency:ext',
+          dependentItemIds: ['card'],
+        },
+      ],
+    }
+    const first = layoutWorkMap(graph)
+    expect(layoutWorkMap(graph)).toEqual(first)
+    expect(Object.keys(first.nodes)).toContain('dependency:ext')
+    expect(first.nodes['dependency:ext'].kind).toBe('dependency')
+    const nodes = Object.values(first.nodes)
+    for (const node of nodes) {
+      expect(node.x).toBeGreaterThanOrEqual(0)
+      expect(node.y).toBeGreaterThanOrEqual(0)
+      expect(node.x + node.width).toBeLessThanOrEqual(first.width)
+      expect(node.y + node.height).toBeLessThanOrEqual(first.height)
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) expect(overlaps(nodes[i], nodes[j])).toBe(false)
+    }
+    expect(workMapEdgePath(first, graph.dependencyEdges[0])).toMatch(/^M -?[\d.]+ -?[\d.]+ /)
+  })
+
+  it('lays out Program initiative and team nodes without overlaps', () => {
+    const program = {
+      boardId: 'b-delivery',
+      initiatives: [
+        {
+          id: 'work:init-checkout',
+          kind: 'initiative' as const,
+          itemId: 'init-checkout',
+          title: 'Checkout & billing',
+          stage: 'inProgress' as const,
+          teamNodeIds: ['team:b-atlas'],
+        },
+      ],
+      teams: [
+        {
+          id: 'team:b-atlas',
+          kind: 'team' as const,
+          boardId: 'b-atlas',
+          name: 'Team Atlas',
+          initiativeNodeIds: ['work:init-checkout'],
+        },
+      ],
+      edges: [
+        {
+          id: 'contribution:team:b-atlas->work:init-checkout',
+          kind: 'contribution' as const,
+          from: 'team:b-atlas',
+          to: 'work:init-checkout',
+          initiativeNodeId: 'work:init-checkout',
+          itemIds: ['init-billing'],
+        },
+      ],
+    }
+    const laid = layoutProgramWorkMap(program)
+    expect(layoutProgramWorkMap(program)).toEqual(laid)
+    expect(Object.keys(laid.nodes).sort()).toEqual(['team:b-atlas', 'work:init-checkout'])
+    expect(overlaps(laid.nodes['team:b-atlas'], laid.nodes['work:init-checkout'])).toBe(false)
+    expect(workMapEdgePath(laid, program.edges[0])).toMatch(/^M -?[\d.]+ -?[\d.]+ /)
   })
 })

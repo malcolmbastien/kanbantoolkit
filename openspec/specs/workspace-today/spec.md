@@ -295,3 +295,16 @@ assigned work Today's My work table shows, and the red count SHALL be omitted wh
 - **WHEN** a person with assigned open work opens the workspace
 - **THEN** the Today rail entry shows the same open-issues count as the Open issues cell
 - **AND** a red number shows how many of those issues are overdue or blocked
+
+### Requirement: High Priority carries a soft priority accent
+
+Today's **High Priority** pulse tile SHALL carry a soft warm accent distinct from the neutral
+**Open issues** tile and from the red warning surface used for **Overdue** and **Blocked**. The
+accent SHALL not turn the tile into a red warning, and its pressed state SHALL keep a matching
+priority-toned ring.
+
+#### Scenario: Reading the High Priority tile
+
+- **WHEN** Today shows the Open issues, High Priority, Due this week, Overdue and Blocked tiles
+- **THEN** High Priority has a soft warm surface and icon accent
+- **AND** its background differs from Open issues and from the red Overdue and Blocked warning tiles

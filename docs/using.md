@@ -8,13 +8,27 @@ The **Kanban Toolkit** button at the top left — the column mark beside its nam
 browser tab and public site use — returns to **Workspace Home**: a dense, coloured board library
 with a left rail for **All boards**, **Today**, **Files**, **Templates**, **Categories** and
 **Labels**. Categories are org-structure groups (Engineering, Product, Design and so on), with
-**Uncategorized** first for boards without one; labels carry cross-team context. A board can have one
-category and many labels. Choosing a category or a label is a selection, not an additive filter:
-it replaces the **Workspace Home** title with its own name, shows the boards in that selection,
-and choosing another category or label replaces it; choosing the selected one again returns to
-Workspace Home. A title icon shows the kind of page — a grid for Workspace Home, a calendar for
-Today, a paperclip for Files, a building for a category, and a tag with the label's colour for a
-label. Categories and labels show their board counts beside them. **New board** makes one. **Import board…** brings a Trello export, a Jira CSV or a plain
+built-in **General** first and always present for boards without another category; General cannot
+be renamed or deleted, and deleting another category moves its boards to General. Labels carry
+cross-team context. A board can have one category and many labels. Choosing a category or a label
+is a selection, not an additive filter: it replaces the **Workspace Home** title with its own
+name, shows the live boards in that selection, and choosing another category or label replaces
+it; choosing the selected one again returns to Workspace Home. The **Archived** button sits at the
+right of the **All / Team / Program / Portfolio** filter row in the larger body text size and
+always shows the archived-board count for the current selection. Pressing it opens the archived
+boards for the selected category or label and band — or every archived board when nothing is
+selected — where a board can be opened read-only or unarchived back to the live list; while those
+boards are open the button becomes **Back to <selection or boards>** and returns to the live list.
+The sidebar categories carry no archived icons, and its wider rail keeps ordinary category and
+label names readable. Archived boards and everything inside them are read-only until unarchived. A title icon shows the
+kind of page — a grid for Workspace Home, a calendar for Today, a paperclip for Files, a building
+for a category, an archive box for the archived-board view, and a tag with the label's colour for
+a label. The page title is the largest text on the workspace screen, using the display type size.
+Categories and labels show their board counts beside them. The rail creates categories and labels
+with its plus controls; editing and deleting happen in the selected category or label view itself,
+behind the quiet vertical-ellipsis options button beside the title — **Rename** and **Delete** for a
+non-General category, **Edit** and **Delete** for a label — so the rail rows and title stay
+uncluttered and General stays protected. **New board** makes one. **Import board…** brings a Trello export, a Jira CSV or a plain
 CSV in as one new board, with a mapping and preview step for lists, people and types —
 [Importing a board](import.md) explains the files and what is created.
 
@@ -29,7 +43,8 @@ is the daily reading of the current person's assigned and watched work. **My wor
 **Needs attention** pattern with only the four signals Today needs: **High Priority**, **Due this
 week**, **Overdue** and **Blocked** as count tiles over an **Items to review** table (item,
 priority, column, due, signals and Open), led by an **Open issues** tile for every open assigned
-issue. **High Priority** counts both urgent and high priority open work. The table has no
+issue. **High Priority** counts both urgent and high priority open work and wears a soft warm
+accent, distinct from the neutral Open issues tile and the red Overdue and Blocked warnings. The table has no
 **Start** column and lists all open assigned work, ordered by planned start with undated work last.
 Choosing a row or its title opens the item's side drawer on Today; the row's **Open** control goes
 to its board. Choosing a signal tile narrows the table and shows **Clear filter**; choosing it
@@ -804,27 +819,33 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   Planning is separate from Flow: a team board's Flow is the cards reading, and a program
   board's Flow compares its linked workflows at a high level; both are explained in
   [Lean metrics](metrics.md).
-- **Work map** — on a **team** board only, the board's live delivery initiatives mapped to the people
+- **Work map** — on a **team** board, the board's live delivery initiatives mapped to the people
   assigned to them directly or through the cards that roll up beneath them, plus one **Discovery**
   group for people assigned to live discovery options on the board (never one node per option, and
   option titles stay off the map and list cards). Cards stay on the board; a delivery card with no initiative
   parent contributes nobody, and people only on such cards do not appear unless they also work in
-  Discovery. Choose **Map** to see people, initiatives and Discovery as connected nodes, or
+  Discovery. Live upstream dependency chains across teams appear as dashed amber **external
+  blocker** nodes carrying the work title, team and assignees, or **Unassigned** when nobody owns
+  it; selecting a blocker shows its team, stage, owners, **Waits on** and **Required by**. Choose
+  **Map** to see people, initiatives, blockers and Discovery as connected nodes, or
   **List** for the same reading grouped by initiative with Discovery as one full-width card at the
-  top (the default on a phone). Use the search field to light a person, initiative or the Discovery
-  group and their links, select a node to read its inspector, and clear the selection with Escape
-  or a click on empty map space. An initiative's inspector shows **Everyone involved** like the
-  Relationships tab — each person with the work they carry beneath them, and unassigned leaf work
-  at the end. A person's inspector groups the initiatives they are connected to, with Discovery as
-  one row carrying its live option count; a compact **Direct** badge in an initiative's header
-  marks their direct assignment, and the live work beneath it assigned to them is listed under the
-  header. Selecting the Discovery group lists its people, each selectable, with the live options
-  assigned to each person beneath their name — title and stage — and live options with nobody
-  assigned under **Unassigned**. With an initiative
-  selected, **Open initiative** opens its full item drawer beside the map. The map pans by left- or
-  right-button dragging, including a right-button drag started over a node, and zooms by wheel,
-  pinch or the zoom and Fit map controls. The view is read-only and derived live; nothing is saved
-  there. Program and portfolio boards do not offer it.
+  top (the default on a phone). Use the search field to light a person, initiative, blocker, team
+  or the Discovery group and their links, select a node to read its inspector, and clear the
+  selection with Escape or a click on empty map space. An initiative's inspector shows **Everyone
+  involved** like the Relationships tab — each person with the work they carry beneath them, and
+  unassigned leaf work at the end — plus any external blockers it waits on. A person's inspector
+  groups the initiatives they are connected to, with Discovery as one row carrying its live option
+  count; a compact **Direct** badge in an initiative's header marks their direct assignment, and the
+  live work beneath it assigned to them is listed under the header. Selecting the Discovery group
+  lists its people, each selectable, with the live options assigned to each person beneath their
+  name — title and stage — and live options with nobody assigned under **Unassigned**. With an
+  initiative selected, **Open initiative** opens its full item drawer beside the map. The map pans
+  by left- or right-button dragging, including a right-button drag started over a node, and zooms
+  by wheel, pinch or the zoom and Fit map controls. On a **program** board the Work map is
+  team-level: its own initiatives connect to the live team boards delivering them and to
+  team-to-team dependency chains, with no people or assignees shown; selecting a team or initiative
+  reads its connections, and **Open initiative** opens a program initiative in its drawer. The view
+  is read-only and derived live; nothing is saved there. A portfolio board does not offer it.
 - **Flow** — reads delivery flows only; discovery options and moves before commitment enter no
   chart or clock. On a team board, lead time (committed to done) and cycle time
   (how long it takes to finish once work has started), their distributions and weekly ranges,

@@ -1,5 +1,17 @@
 # AGENTS.md — Kanban Toolkit
 
+## Hard rule: no full test suite without permission
+
+Never run the full test suite until the user explicitly tells you to. This means do not run
+`npm test` (the whole Vitest unit/server suite), `npm run coverage`, `npm run test:e2e`,
+`CI=1 npm run test:e2e` or `npm run ci:local` unless the user asks for the full suite. During
+development and before finishing a task, run only targeted tests for the files or areas you
+changed (`npx vitest run <files>`, `npx playwright test <spec>`) plus the fast checks you need
+(`typecheck`, `lint`, `spec:validate`). If a push is requested, still do not run the full
+Playwright matrix or the full unit suite unless the user explicitly asks for it; wait for their
+go-ahead. This rule overrides every later instruction in this file that says to run the full
+suite before finishing or pushing.
+
 ## Hard rule: no Firebase, no Google tracking
 
 Firebase and Google's tracking and cloud-AI services stay out of this project — runtime, build or
@@ -398,6 +410,14 @@ task-master list            # terminal 2
   inspector shows Discovery as one row with the live option count. Discovery options keep only explicit, relational and user-entered-date warnings — **Blocked**, waiting,
   due dates, **Due before target**, late sub-tasks and **Late start** — and never draw delivery
   aging (`Nd in lane`/`Stale`) or **Unowned**.
+- **The Work map is a read-only derived reading on team and program boards, never on a portfolio.**
+  A team board's Work map shows its live initiatives, the people on their cards, one Discovery
+  group, and live upstream cross-team dependency chains as external blocker nodes carrying work
+  title, team, stage and assignees or **Unassigned**, with a read-only inspector for team, owner,
+  **Waits on** and **Required by**; same-board, finished or archived blockers are excluded and
+  cycles stop. A program board's Work map is team-level: its own initiatives, contributing team
+  boards and team-to-team dependencies, with no people, assignees or person nodes in map, list or
+  inspector. Nothing on either map writes work.
 - **At Mini on a wide window the top-level columns share the board width equally.** The cards
   flows, discovery flow, initiatives flow and dependency workflow use `minmax(max-content, 1fr)`
   tracks at Mini, so every delivery flow's Committed / In Progress / Done columns line up down the board and tiles
@@ -891,15 +911,17 @@ task-master list            # terminal 2
   labels/chips 11–12px bold; the period summary's time reading and health counts are bold, and
   the period picker name is body-size semibold. Workspace Home is a dense, coloured board library:
   a left rail with All boards, Today, Files, Templates when permitted, **Categories** (org
-  structure, Uncategorized first, one per board, no move up/down) and **Labels** (context, many per board)
-  selections whose category or single label restores from the URL (`band`, `category`, `label`).
+  structure, built-in General first and always present, one per board, no move up/down) and
+  **Labels** (context, many per board) selections whose category or single label restores from the
+  URL (`band`, `category`, `label`).
   A category or label is a selection bigger than a filter: choosing one replaces the Workspace
   Home title with its name, choosing another replaces it, and counts sit in one aligned rail
   column (categories and labels both). Labels select one at a time; they never accumulate.
   Every workspace page title carries a hidden-from-AT mark tile: LayoutGrid for Workspace Home,
   LayoutTemplate for Templates, CalendarCheck for Today, Paperclip for Files, Settings for
-  Workspace settings, Building2 for a category, FileText for Uncategorized and Tag plus the label's
-  colour dot for a label.
+  Workspace settings, Archive for a category's archived-board view, Building2 for a category and
+  Tag plus the label's colour dot for a label. The title text uses `text-display`, the largest
+  type step on the page (24px), above every heading, card and control.
   Cards are a 2-column Favorites grid and 3-column All boards grid — no List view, no layout
   toggle — with a clear kind badge (Team emerald Users, Program sky Network, Portfolio violet
   Layers) separate from the board title, a fixed reserved description area, a factual reading
@@ -912,16 +934,31 @@ task-master list            # terminal 2
   template / Open design / Rename / Duplicate / Delete; no repeated heavy Use template button, no
   template count) and the existing template editor. The Today rail entry carries the current person's all-issues count and a red
   overdue-or-blocked count. Categories and labels are workspace vocabulary (`boardCategories`,
-  `boardLabels`), board assignments ride on the Board design, unknown references read as Uncategorized
-  or are ignored, and PERSIST_VERSION 52 / schema 74 own the migration. The same workspace shell
+  `boardLabels`), board assignments ride on the Board design, unknown references read as General or
+  are ignored, and PERSIST_VERSION 53 / schema 75 own the migration. General is built in, cannot be
+  renamed or deleted, and holds any board without a live category; deleting another category moves
+  its boards there. Category and label rows in the rail stay plain — create controls only, no
+  edit/delete icons or inline forms — and the selected category/label view hides its **Rename**/
+  **Edit** and **Delete** controls behind one quiet vertical-ellipsis options menu beside the title
+  (General has none), with the inline form in the main view. The **Archived** button sits at the
+  right of the All / Team / Program /
+  Portfolio filter row (body-size buttons with 14px marks) and always shows the archived count for
+  the current selection (or every archived board when nothing is selected); it opens those
+  archived boards read-only until unarchived and becomes **Back to <selection or boards>** while
+  they are shown. Category rows carry no archived icons, the wider rail keeps ordinary category
+  and label names readable, and archived boards are fully read-only — properties, settings,
+  flows, lanes, placements, cards,
+  comments, attachments and relationships refuse writes in UI, store and server (`409
+  board_archived`), and unarchiving is the only write (and cannot bundle other changes). The same workspace shell
   and rail stay on Today, Files and Workspace settings (view=admin), with the current place lit;
   Today and Files warm their chunks after the shell settles and on rail hover/focus/press, and a cold
   workspace screen shows a shell-shaped placeholder (rail plus page shape) rather than a blank main region;
   the command palette reaches Workspace Home, Today, Files and every category and label from
   anywhere, and while a board is the surface it also lists that board's views from `boardViews`
   (Discovery and Delivery flows included), omitting them on workspace views;
-  Today and Files wear the same tinted canvas, kind badges and reading cells, and Workspace
-  settings opens with the Workspace tab's two-column overview (This workspace and Workspace data;
+  Today and Files wear the same tinted canvas, kind badges and reading cells; Today's High
+  Priority pulse tile wears a soft warm accent, never the red Overdue/Blocked warning surface, and
+  Workspace settings opens with the Workspace tab's two-column overview (This workspace and Workspace data;
   At a glance counts and Recent snapshots) while keeping its permitted tabs. Attribution rides
   `POST`/`DELETE /api/workspace/objectives/:objectiveId/initiatives/:itemId` (`item.attribute`)
   so an instance keeps it across reloads; a refusal or unreachable server puts the local edge back
@@ -1133,14 +1170,13 @@ task-master list            # terminal 2
   every screen a spec owns. What counts as a page of a flow is one rule in `src/domain/columnStrip.ts`.
 - While actively developing, run the targeted tests for the area you touched (`npx vitest run <files>`,
   plus typecheck/lint as you go) rather than the full suite — the full regression takes a minute and
-  most iterations don't need it. Before finishing any task (landing it), run the checks CI runs for
-  code: `npm run typecheck`, `npm run lint`, `npm test`, `npm run spec:validate`, `npm run scan` and
-  `npm run portable`. Changes to the build, the site, the docs or the Node entry also need
-  `npm run build`, `npm run size`, `npm run site:check`, `npm run docs:check` and `npm run smoke:node`.
-  **Before pushing any commit to GitHub, run the full Playwright matrix locally with
-  `CI=1 npm run test:e2e`** — fresh servers, every project and every spec, not just the specs touched
-  or a passing targeted run. Fix every local failure before pushing; `npm run ci:local -- --no-install`
-  is the whole CI mirror when you also want the code checks in the same pass.
+  most iterations don't need it. Before finishing any task (landing it), run the fast checks CI runs
+  for code: `npm run typecheck`, `npm run lint`, `npm run spec:validate`, `npm run scan` and
+  `npm run portable`, plus the targeted tests for what changed. Changes to the build, the site, the
+  docs or the Node entry also need `npm run build`, `npm run size`, `npm run site:check`,
+  `npm run docs:check` and `npm run smoke:node`. **Do not run `npm test` or the full Playwright matrix
+  locally unless the user explicitly asks for the full suite** — the hard rule above overrides any
+  earlier expectation to run them before finishing or pushing.
 
 ## Persisted state (localStorage)
 
@@ -1164,10 +1200,10 @@ npm run size         # gated first-download JS size, from the manifest
 npm run server       # the self-hosted server, from dist/server.js (run the build first)
 npm run typecheck    # tsc, no emit
 npm run lint         # oxlint
-npm test             # vitest: the unit and server tests
+npm test             # vitest: the full unit and server suite — only when the user asks
 npm run scan         # the forbidden-services rule (scripts/scan-deps.sh)
 npm run portable     # the portable core imports no Cloudflare binding
-npm run test:e2e     # Playwright, against the built app
-CI=1 npm run test:e2e # full fresh-server browser matrix, required before every push
-npm run ci:local     # the CI checks and browser matrix, with CI=1
+npm run test:e2e     # Playwright, against the built app — targeted specs only unless the user asks
+CI=1 npm run test:e2e # full fresh-server browser matrix — only when the user asks
+npm run ci:local     # the CI checks and browser matrix, with CI=1 — only when the user asks
 ```

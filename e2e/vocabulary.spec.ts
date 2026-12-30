@@ -265,12 +265,16 @@ test('a viewer is offered nothing that writes, and the server refuses it anyway'
     const workspace = (await (await viewer.request.get(`${ORIGIN}/api/workspace`)).json()) as {
       vocabularyRev?: number
       issueTypes: { id: string; name: string; color: string }[]
+      boardCategories: { id: string; name: string }[]
+      boardLabels: { id: string; name: string; color: string }[]
     }
     const refusal = await viewer.request.put(`${ORIGIN}/api/workspace/vocabulary`, {
       data: {
         rev: workspace.vocabularyRev ?? 0,
         issueTypes: workspace.issueTypes,
         boardTemplates: [],
+        boardCategories: workspace.boardCategories,
+        boardLabels: workspace.boardLabels,
         periods: [],
         objectives: [],
         keyResults: [],

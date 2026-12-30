@@ -1,17 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  Archive,
   Building2,
   CalendarCheck,
   Check,
-  FileText,
   LayoutGrid,
   LayoutTemplate,
   Paperclip,
-  Pencil,
   Plus,
   Settings,
-  Trash2,
 } from 'lucide-react'
 import { nextUnusedColor, VOCABULARY_SWATCHES } from '@/lib/colors'
 import { useAuth } from '@/lib/auth'
@@ -21,16 +17,14 @@ import { useStore } from '@/store'
 import {
   boardCategoryIdOf,
   boardLabelIdsOf,
+  ensureGeneralCategory,
   filterHomeBoards,
-  UNFILED_CATEGORY,
-  UNFILED_CATEGORY_NAME,
 } from '@/domain/boardOrganization'
 import { myWork } from '@/domain/mywork'
 import { preloadFilesView, preloadTodayView, preloadWorkspaceViewsSoon } from '@/lib/workspacePreload'
-import type { BoardCategory, BoardLabel } from '@/domain/types'
 
 export type WorkspacePlace = 'boards' | 'templates' | 'today' | 'files' | 'settings'
-export type WorkspaceTitleKind = WorkspacePlace | 'category' | 'unfiled' | 'label'
+export type WorkspaceTitleKind = WorkspacePlace | 'category' | 'archived' | 'label'
 
 /** A workspace page title with the mark that says what kind of place it is. */
 export function WorkspaceTitle({
@@ -47,12 +41,12 @@ export function WorkspaceTitle({
   return (
     <h1
       {...(home ? { 'data-home-title': true } : {})}
-      className="flex min-w-0 items-center gap-2 text-heading font-semibold tracking-tight text-slate-900"
+      className="flex min-w-0 items-center gap-2 text-display font-semibold tracking-tight text-slate-900"
     >
       <span
         data-title-icon={kind}
         aria-hidden
-        className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-lg bg-slate-100 px-1 text-slate-600"
+        className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-lg bg-slate-100 px-1 text-slate-600"
       >
         {icon}
       </span>
@@ -62,7 +56,6 @@ export function WorkspaceTitle({
 }
 
 const COUNT_CLASS = 'w-8 shrink-0 text-right text-meta font-normal tabular-nums'
-const ACTION_SLOT = 'flex w-10 shrink-0 items-center justify-end gap-0.5 pointer-coarse:w-24'
 
 function focusRing() {
   return 'outline-none focus-visible:ring-2 focus-visible:ring-indigo-400'
@@ -78,42 +71,22 @@ function focusRing() {
 export function WorkspaceShell({
   active,
   children,
-  archivedCount = 0,
-  showArchived = false,
-  onToggleArchived,
 }: {
   active: WorkspacePlace
   children: ReactNode
-  archivedCount?: number
-  showArchived?: boolean
-  onToggleArchived?: () => void
 }) {
   useEffect(() => preloadWorkspaceViewsSoon(), [])
   return (
     <div className="flex h-full min-h-0 flex-col overflow-auto bg-home-canvas text-meta text-slate-700 md:flex-row md:overflow-hidden">
-      <WorkspaceRail
-        active={active}
-        archivedCount={archivedCount}
-        showArchived={showArchived}
-        onToggleArchived={onToggleArchived}
-      />
+      <WorkspaceRail active={active} />
       <main className="min-h-0 min-w-0 flex-1 md:overflow-y-auto">{children}</main>
     </div>
   )
 }
 
-function WorkspaceRail({
-  active,
-  archivedCount,
-  showArchived,
-  onToggleArchived,
-}: {
-  active: WorkspacePlace
-  archivedCount: number
-  showArchived: boolean
-  onToggleArchived?: () => void
-}) {
-  const boardCategories = useStore((s) => s.boardCategories)
+function WorkspaceRail({ active }: { active: WorkspacePlace }) {
+  const storedBoardCategories = useStore((s) => s.boardCategories)
+  const boardCategories = ensureGeneralCategory(storedBoardCategories)
   const boardLabels = useStore((s) => s.boardLabels)
   const homeBand = useStore((s) => s.homeBand)
   const homeCategoryId = useStore((s) => s.homeCategoryId)
@@ -129,16 +102,12 @@ function WorkspaceRail({
   const setHomeTab = useStore((s) => s.setHomeTab)
   const setHomeBand = useStore((s) => s.setHomeBand)
   const setHomeCategory = useStore((s) => s.setHomeCategory)
+  const setHomeArchived = useStore((s) => s.setHomeArchived)
   const setHomeLabelIds = useStore((s) => s.setHomeLabelIds)
   const toggleHomeLabel = useStore((s) => s.toggleHomeLabel)
   const clearHomeFilters = useStore((s) => s.clearHomeFilters)
   const addBoardCategory = useStore((s) => s.addBoardCategory)
-  const renameBoardCategory = useStore((s) => s.renameBoardCategory)
-  const removeBoardCategory = useStore((s) => s.removeBoardCategory)
   const addBoardLabel = useStore((s) => s.addBoardLabel)
-  const updateBoardLabel = useStore((s) => s.updateBoardLabel)
-  const removeBoardLabel = useStore((s) => s.removeBoardLabel)
-  const askConfirm = useStore((s) => s.askConfirm)
 
   const may = useMay()
   const signedIn = useAuth((state) => Boolean(state.user))
@@ -147,18 +116,15 @@ function WorkspaceRail({
 
   const [newCategoryOpen, setNewCategoryOpen] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState('')
-  const [editingCategory, setEditingCategory] = useState<{ id: string; name: string } | null>(null)
   const [newLabelOpen, setNewLabelOpen] = useState(false)
   const [newLabelName, setNewLabelName] = useState('')
   const [newLabelColor, setNewLabelColor] = useState(() => nextUnusedColor(boardLabels.map((label) => label.color)))
-  const [editingLabel, setEditingLabel] = useState<{ id: string; name: string; color: string } | null>(null)
 
   const categoryCounts = (() => {
     const counts = new Map<string, number>()
     const pool = filterHomeBoards(boards, boardCategories, boardLabels, {
       band: homeBand,
       labelIds: homeLabelIds,
-      showArchived,
     })
     for (const board of pool) {
       const id = boardCategoryIdOf(board, boardCategories)
@@ -172,7 +138,6 @@ function WorkspaceRail({
     const pool = filterHomeBoards(boards, boardCategories, boardLabels, {
       band: homeBand,
       categoryId: homeCategoryId ?? 'all',
-      showArchived,
     })
     for (const board of pool) {
       for (const labelId of boardLabelIdsOf(board, boardLabels)) {
@@ -194,6 +159,7 @@ function WorkspaceRail({
   const selectCategory = (categoryId: string | null) => {
     setView('boards')
     setHomeTab('boards')
+    setHomeArchived(false)
     if (categoryId !== null) setHomeLabelIds([])
     if (active !== 'boards') {
       setHomeBand('all')
@@ -211,6 +177,7 @@ function WorkspaceRail({
     setView('boards')
     setHomeTab('boards')
     setHomeCategory(null)
+    setHomeArchived(false)
     if (active !== 'boards') {
       setHomeBand('all')
       setHomeLabelIds([labelId])
@@ -219,35 +186,11 @@ function WorkspaceRail({
     toggleHomeLabel(labelId)
   }
 
-  const confirmRemoveCategory = (category: BoardCategory) =>
-    askConfirm({
-      title: `Delete “${category.name}”?`,
-      body: 'Its boards move to Uncategorized. The boards themselves are untouched.',
-      confirmLabel: 'Delete',
-      danger: true,
-      onConfirm: () => {
-        removeBoardCategory(category.id)
-        if (homeCategoryId === category.id) setHomeCategory(null)
-      },
-    })
-
-  const confirmRemoveLabel = (label: BoardLabel) =>
-    askConfirm({
-      title: `Delete “${label.name}”?`,
-      body: 'It is removed from every board that carries it.',
-      confirmLabel: 'Delete',
-      danger: true,
-      onConfirm: () => {
-        removeBoardLabel(label.id)
-        if (homeLabelIds.includes(label.id)) toggleHomeLabel(label.id)
-      },
-    })
-
   return (
     <aside
       data-home-rail
       aria-label="Workspace organization"
-      className="shrink-0 border-b border-slate-200 bg-home-rail p-3 md:h-full md:w-56 md:overflow-y-auto md:border-b-0 md:border-r"
+      className="shrink-0 border-b border-slate-200 bg-home-rail p-3 md:h-full md:w-72 md:overflow-y-auto md:border-b-0 md:border-r"
     >
       <nav aria-label="Workspace home sections" className="space-y-0.5">
         <RailNavButton
@@ -356,110 +299,26 @@ function WorkspaceRail({
           </form>
         )}
         <ul className="mt-1 space-y-0.5">
-          <li>
-            <div
-              className={cn(
-                'group flex items-center gap-1 rounded-md px-1.5 py-1 text-meta transition',
-                active === 'boards' && homeCategoryId === UNFILED_CATEGORY
-                  ? 'bg-indigo-100 font-semibold text-indigo-800'
-                  : 'text-slate-700 hover:bg-slate-100',
-              )}
-            >
-              <button
-                type="button"
-                onClick={() => selectCategory(UNFILED_CATEGORY)}
-                className={cn('tap flex min-w-0 flex-1 items-center gap-1.5 text-left', focusRing())}
-              >
-                <span className="grid h-4 w-4 shrink-0 place-items-center rounded border border-dashed border-slate-400 text-slate-600">
-                  <FileText size={9} />
-                </span>
-                <span className="min-w-0 flex-1 truncate">{UNFILED_CATEGORY_NAME}</span>
-              </button>
-              <span className={ACTION_SLOT} aria-hidden />
-              <span
-                data-rail-count="category"
-                className={cn(COUNT_CLASS, active === 'boards' && homeCategoryId === UNFILED_CATEGORY ? 'text-indigo-800' : 'text-slate-600')}
-              >
-                {categoryCounts.get(UNFILED_CATEGORY) ?? 0}
-              </span>
-            </div>
-          </li>
           {boardCategories.map((category) => {
             const selected = active === 'boards' && homeCategoryId === category.id
-            const editing = editingCategory?.id === category.id
             return (
               <li key={category.id}>
                 <div
                   className={cn(
-                    'group flex items-center gap-1 rounded-md px-1.5 py-1 text-meta transition',
+                    'flex items-center gap-1 rounded-md px-1.5 py-1 text-meta transition',
                     selected ? 'bg-indigo-100 font-semibold text-indigo-800' : 'text-slate-700 hover:bg-slate-100',
                   )}
                 >
-                  {editing ? (
-                    <form
-                      className="flex min-w-0 flex-1 items-center gap-1"
-                      onSubmit={(event) => {
-                        event.preventDefault()
-                        if (renameBoardCategory(category.id, editingCategory.name)) setEditingCategory(null)
-                      }}
-                    >
-                      <input
-                        autoFocus
-                        value={editingCategory.name}
-                        onChange={(event) => setEditingCategory({ id: category.id, name: event.target.value })}
-                        onBlur={() => {
-                          renameBoardCategory(category.id, editingCategory.name)
-                          setEditingCategory(null)
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Escape') setEditingCategory(null)
-                        }}
-                        aria-label={`Rename ${category.name}`}
-                        className="h-5 min-w-0 flex-1 rounded border border-slate-300 bg-surface px-1 text-micro outline-none focus:ring-1 focus:ring-indigo-400"
-                      />
-                    </form>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => selectCategory(category.id)}
-                      className={cn('tap flex min-w-0 flex-1 items-center gap-1.5 text-left', focusRing())}
-                    >
-                      <Building2 size={12} className="shrink-0 text-slate-600" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate">{category.name}</span>
-                    </button>
-                  )}
-                  <span
-                    className={cn(
-                      ACTION_SLOT,
-                      'transition',
-                      canDesign && !editing
-                        ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100'
-                        : '',
-                    )}
+                  <button
+                    type="button"
+                    onClick={() => selectCategory(category.id)}
+                    className={cn('tap flex min-w-0 flex-1 items-center gap-1.5 text-left', focusRing())}
                   >
-                    {canDesign && !editing && (
-                      <>
-                        <button
-                          type="button"
-                          title={`Rename ${category.name}`}
-                          aria-label={`Rename ${category.name}`}
-                          onClick={() => setEditingCategory({ id: category.id, name: category.name })}
-                          className="tap grid h-5 w-5 place-items-center rounded text-slate-600 hover:bg-slate-200 hover:text-slate-800"
-                        >
-                          <Pencil size={10} />
-                        </button>
-                        <button
-                          type="button"
-                          title={`Delete ${category.name}`}
-                          aria-label={`Delete ${category.name}`}
-                          onClick={() => confirmRemoveCategory(category)}
-                          className="tap grid h-5 w-5 place-items-center rounded text-slate-600 hover:bg-rose-50 hover:text-rose-700"
-                        >
-                          <Trash2 size={10} />
-                        </button>
-                      </>
-                    )}
-                  </span>
+                    <Building2 size={12} className="shrink-0 text-slate-600" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate" title={category.name}>
+                      {category.name}
+                    </span>
+                  </button>
                   <span data-rail-count="category" className={cn(COUNT_CLASS, selected ? 'text-indigo-800' : 'text-slate-600')}>
                     {categoryCounts.get(category.id) ?? 0}
                   </span>
@@ -535,100 +394,30 @@ function WorkspaceRail({
         <ul className="mt-1 space-y-0.5">
           {boardLabels.map((label) => {
             const selected = active === 'boards' && homeLabelIds.includes(label.id)
-            const editing = editingLabel?.id === label.id
             return (
               <li key={label.id}>
-                {editing ? (
-                  <form
-                    className="space-y-1 rounded-md border border-slate-200 bg-surface p-1"
-                    onSubmit={(event) => {
-                      event.preventDefault()
-                      if (updateBoardLabel(label.id, { name: editingLabel.name, color: editingLabel.color })) setEditingLabel(null)
-                    }}
+                <div
+                  className={cn(
+                    'flex items-center gap-1 rounded-md px-1.5 py-1 text-meta transition',
+                    selected ? 'bg-indigo-100 font-semibold text-indigo-800' : 'text-slate-700 hover:bg-slate-100',
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => selectLabel(label.id)}
+                    aria-pressed={selected}
+                    className={cn('tap flex min-w-0 flex-1 items-center gap-1.5 text-left', focusRing())}
                   >
-                    <input
-                      autoFocus
-                      value={editingLabel.name}
-                      onChange={(event) => setEditingLabel({ ...editingLabel, name: event.target.value })}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape') setEditingLabel(null)
-                      }}
-                      aria-label={`Rename ${label.name}`}
-                      className="h-5 w-full rounded border border-slate-300 bg-surface px-1 text-micro outline-none"
-                    />
-                    <div className="flex items-center gap-1">
-                      <select
-                        value={editingLabel.color}
-                        onChange={(event) => setEditingLabel({ ...editingLabel, color: event.target.value })}
-                        aria-label={`Colour of ${label.name}`}
-                        className="h-5 min-w-0 flex-1 rounded border border-slate-300 bg-surface text-micro"
-                      >
-                        {VOCABULARY_SWATCHES.map((swatch) => (
-                          <option key={swatch.value} value={swatch.value}>
-                            {swatch.name}
-                          </option>
-                        ))}
-                      </select>
-                      <button type="submit" className="tap rounded bg-solid-indigo-600 px-1.5 py-0.5 text-micro font-semibold text-white">
-                        Save
-                      </button>
-                      <button type="button" onClick={() => setEditingLabel(null)} className="tap text-micro text-slate-600">
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <div
-                    className={cn(
-                      'group flex items-center gap-1 rounded-md px-1.5 py-1 text-meta transition',
-                      selected ? 'bg-indigo-100 font-semibold text-indigo-800' : 'text-slate-700 hover:bg-slate-100',
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => selectLabel(label.id)}
-                      aria-pressed={selected}
-                      className={cn('tap flex min-w-0 flex-1 items-center gap-1.5 text-left', focusRing())}
-                    >
-                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: label.color }} aria-hidden />
-                      <span className="min-w-0 flex-1 truncate">{label.name}</span>
-                      {selected && <Check size={11} className="shrink-0 text-indigo-700" aria-hidden />}
-                    </button>
-                    <span
-                      className={cn(
-                        ACTION_SLOT,
-                        'transition',
-                        canDesign ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100' : '',
-                      )}
-                    >
-                      {canDesign && (
-                        <>
-                          <button
-                            type="button"
-                            title={`Edit ${label.name}`}
-                            aria-label={`Edit ${label.name}`}
-                            onClick={() => setEditingLabel({ id: label.id, name: label.name, color: label.color })}
-                            className="tap grid h-5 w-5 place-items-center rounded text-slate-600 hover:bg-slate-200 hover:text-slate-800"
-                          >
-                            <Pencil size={10} />
-                          </button>
-                          <button
-                            type="button"
-                            title={`Delete ${label.name}`}
-                            aria-label={`Delete ${label.name}`}
-                            onClick={() => confirmRemoveLabel(label)}
-                            className="tap grid h-5 w-5 place-items-center rounded text-slate-600 hover:bg-rose-50 hover:text-rose-700"
-                          >
-                            <Trash2 size={10} />
-                          </button>
-                        </>
-                      )}
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: label.color }} aria-hidden />
+                    <span className="min-w-0 flex-1 truncate" title={label.name}>
+                      {label.name}
                     </span>
-                    <span data-rail-count="label" className={cn(COUNT_CLASS, selected ? 'text-indigo-800' : 'text-slate-600')}>
-                      {labelCounts.get(label.id) ?? 0}
-                    </span>
-                  </div>
-                )}
+                    {selected && <Check size={11} className="shrink-0 text-indigo-700" aria-hidden />}
+                  </button>
+                  <span data-rail-count="label" className={cn(COUNT_CLASS, selected ? 'text-indigo-800' : 'text-slate-600')}>
+                    {labelCounts.get(label.id) ?? 0}
+                  </span>
+                </div>
               </li>
             )
           })}
@@ -636,20 +425,6 @@ function WorkspaceRail({
       </section>
 
       <div className="mt-4 space-y-1 border-t border-slate-200 pt-3">
-        {active === 'boards' && archivedCount > 0 && onToggleArchived && (
-          <button
-            type="button"
-            onClick={onToggleArchived}
-            className={cn(
-              'tap flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-meta transition',
-              showArchived ? 'bg-slate-200 text-slate-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-800',
-            )}
-          >
-            <Archive size={13} aria-hidden />
-            <span className="min-w-0 flex-1 truncate">{showArchived ? 'Hide archived' : 'Archived boards'}</span>
-            <span className="text-meta font-normal tabular-nums">{archivedCount}</span>
-          </button>
-        )}
         <button
           type="button"
           onClick={() => setView('admin')}

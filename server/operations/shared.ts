@@ -21,6 +21,7 @@ import { boardActivityInsertStatement } from '../workspace/activity'
 import type { Role } from '../../src/domain/roles'
 import type { Scope } from '../../src/domain/scopes'
 import type { Board, BoardFlow, Item, ItemLogEntry, Lane, Placement } from '../../src/domain/types'
+import { GENERAL_CATEGORY_ID } from '../../src/domain/boardOrganization'
 
 /** Who is acting: resolved from a bearer token, never from a request body. */
 export interface OpCaller {
@@ -83,7 +84,7 @@ export const boardView = (board: Board) => ({
   name: board.name,
   band: board.band,
   description: board.description ?? '',
-  ...(board.boardCategoryId ? { boardCategoryId: board.boardCategoryId } : {}),
+  boardCategoryId: board.boardCategoryId ?? GENERAL_CATEGORY_ID,
   ...(board.labelIds?.length ? { labelIds: board.labelIds } : {}),
   ...(board.archived ? { archived: true } : {}),
   ...(board.linkedWorkflows?.length ? { linkedWorkflows: board.linkedWorkflows } : {}),

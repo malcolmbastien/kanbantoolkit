@@ -77,7 +77,7 @@ export function PhoneTopBar(props: TopBarProps) {
   const makes: Array<{ key: string; label: string; hint?: string; run: () => void }> = []
   // End-to-end is a read-only reading and offers no create action. Discovery creates an option in
   // its first Ideas cell instead of a delivery Card or Initiative.
-  if (workingBoard && mayWrite && !showEndToEnd) {
+  if (workingBoard && mayWrite && !showEndToEnd && !board?.archived) {
     if (showDiscovery) {
       const flow = discoveryFlow(flows, boardId)
       const lane = flow ? leafLanes(lanes, flow.id)[0] : undefined
@@ -244,10 +244,10 @@ export function PhoneTopBar(props: TopBarProps) {
         {/* A finger has no keys to learn. */}
         {!coarse && <SheetItem icon={icon(Keyboard)} label="Keyboard shortcuts" onSelect={() => then(openShortcuts)} />}
         <ThemeToggle variant="sheet" />
-        {workingBoard && !showEndToEnd && !editMode && maySettings && (
+        {workingBoard && !showEndToEnd && !editMode && maySettings && !board?.archived && (
           <SheetItem icon={icon(Settings)} label="Board settings" onSelect={() => then(onOpenBoardSettings)} />
         )}
-        {workingBoard && !showEndToEnd && mayDesignThisBoard && !inEditMode && (
+        {workingBoard && !showEndToEnd && mayDesignThisBoard && !inEditMode && !board?.archived && (
           <SheetItem icon={icon(Pencil)} label="Edit board" onSelect={() => then(onEditBoard)} />
         )}
       </Sheet>

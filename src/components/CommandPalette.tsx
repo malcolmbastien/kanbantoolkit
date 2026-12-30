@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Building2, Command, Eye, History, House, Search, SquareCheck, SquareKanban, Tag, X } from 'lucide-react'
 import { canDesignBoard, isInitiativeItem, isPortfolio } from '@/domain/board'
 import { boardCategoryChoices } from '@/domain/boardOrganization'
+import { itemOnArchivedBoard } from '@/domain/archivedBoard'
 import { cardsFlows } from '@/domain/flows'
 import { effectiveStage, leafLanes } from '@/domain/lanes'
 import { KIND_LABEL, rankEntries, type PaletteEntry, type PaletteKind } from '@/domain/palette'
@@ -62,7 +63,7 @@ const VIEW_COPY: Partial<Record<BoardViewId, { hint: string; keywords: string }>
   timeline: { hint: "This board's initiatives over time", keywords: 'timeline dates gantt' },
   planning: { hint: 'Initiative planning and forecasts', keywords: 'planning forecasts periods' },
   flow: { hint: 'Delivery readings across workflows', keywords: 'flow metrics cfd report' },
-  workmap: { hint: "Who's working on what across this team", keywords: 'work map people team' },
+  workmap: { hint: "Who's working on what and how teams connect", keywords: 'work map people team program dependencies' },
   archive: { hint: 'Filed-away items', keywords: 'archive done filed old' },
   search: { hint: 'Find work on this board', keywords: 'search find board' },
 }
@@ -198,6 +199,18 @@ export function CommandPalette({
   const target = targetId ? items.find((item) => item.id === targetId && !item.archived) : undefined
   const targetPlacement = target ? placements.find((placement) => placement.itemId === target.id) : undefined
   const targetBoard = targetPlacement ? boards.find((board) => board.id === targetPlacement.boardId) : undefined
+  const currentBoard = boards.find((board) => board.id === boardId)
+  const boardArchived = Boolean(currentBoard?.archived)
+  const targetArchived = Boolean(
+    target &&
+      (targetBoard?.archived ||
+        itemOnArchivedBoard(
+          boards,
+          placements,
+          target.id,
+        )),
+  )
+  const canWriteTarget = canWrite && !targetArchived
   const targetIsInitiative = target ? isInitiativeItem(target, issueTypes) : false
   // The cell a card would land in: the first Done leaf of the first cards flow on the board it is
   // actually placed on. An initiative's section is derived from its work, so "move to Done" is not
@@ -251,7 +264,7 @@ export function CommandPalette({
       setActive(0)
     }
     return [
-      ...(canWrite && meUserId && !(target.assignees ?? []).includes(meUserId)
+      ...(canWriteTarget && meUserId && !(target.assignees ?? []).includes(meUserId)
         ? [{
             id: 'action:assign-me',
             kind: 'action' as PaletteKind,
@@ -264,7 +277,7 @@ export function CommandPalette({
             },
           }]
         : []),
-      ...(canWrite && targetBoard && doneLane && !targetIsDone
+      ...(canWriteTarget && targetBoard && !targetBoard.archived && doneLane && !targetIsDone
         ? [{
             id: 'action:move-done',
             kind: 'action' as PaletteKind,
@@ -278,7 +291,7 @@ export function CommandPalette({
             },
           }]
         : []),
-      ...(canWrite && !target.blocked
+      ...(canWriteTarget && !target.blocked
         ? [{
             id: 'action:block',
             kind: 'action' as PaletteKind,
@@ -299,7 +312,7 @@ export function CommandPalette({
               }),
           }]
         : []),
-      ...(canWrite
+      ...(canWriteTarget
         ? [{
             id: 'action:due',
             kind: 'action' as PaletteKind,
@@ -340,7 +353,7 @@ export function CommandPalette({
         run: () => openItem(target.id),
       },
     ]
-  }, [addAssignee, blockItem, canWrite, doneLane, meUserId, moveCard, openItem, setDueDate, target, targetBoard, targetIsDone, watching])
+  }, [addAssignee, blockItem, canWriteTarget, doneLane, meUserId, moveCard, openItem, setDueDate, target, targetBoard, targetIsDone, watching])
 
   /** The app's own verbs, each one the same call the button makes. */
   const actions: (PaletteEntry & { run: () => void; keepOpen?: boolean })[] = useMemo(
@@ -375,10 +388,10 @@ export function CommandPalette({
         keywords: 'label tag context boards',
         run: () => onGoToLabel(label.id),
       })),
-      ...(makesCards && canWrite
+      ...(makesCards && canWrite && !boardArchived && !editMode
         ? [{ id: 'action:new-card', kind: 'action' as PaletteKind, label: 'New card', hint: "In this board's default cell", keywords: 'create add task story bug', run: onNewCard }]
         : []),
-      ...(addsInitiatives && canWrite
+      ...(addsInitiatives && canWrite && !boardArchived && !editMode
         ? [{ id: 'action:new-initiative', kind: 'action' as PaletteKind, label: 'New initiative', hint: 'On this board', keywords: 'create outcome', run: onNewInitiative }]
         : []),
       ...(editMode || !canDesign || !canDesignBoard(boards.find((b) => b.id === boardId))
@@ -396,7 +409,7 @@ export function CommandPalette({
         keywords: 'theme dark light mode night colour color scheme',
         run: () => setThemePreference(preference),
       })),
-      ...(canSettings
+      ...(canSettings && !boardArchived
         ? [{
             id: 'action:settings',
             kind: 'action' as PaletteKind,
@@ -424,6 +437,7 @@ export function CommandPalette({
       canDesign,
       canSettings,
       canWrite,
+      boardArchived,
       editMode,
       inBoard,
       itemActions,

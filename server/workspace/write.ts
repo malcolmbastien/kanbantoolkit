@@ -11,6 +11,7 @@
 
 import { MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA } from '../../src/domain/exitCriteria'
 import { FLOW_DESCRIPTION_LIMIT, isFlowColor } from '../../src/domain/flows'
+import { ensureGeneralCategory, GENERAL_CATEGORY_ID } from '../../src/domain/boardOrganization'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import type { ExitCriterion, Item, Lane, Placement, ItemLogEntry } from '../../src/domain/types'
 import { commitGuarded, failedAssertion, type Database, type Statement } from '../db'
@@ -430,7 +431,7 @@ function addVocabulary(statements: Statement[], vocabulary: Vocabulary, workspac
   for (const type of vocabulary.issueTypes) {
     add(statements, 'issue_types', { id: type.id, name: type.name, color: type.color, icon: value(type.icon) }, workspaceId)
   }
-  for (const [position, category] of (vocabulary.boardCategories ?? []).entries()) {
+  for (const [position, category] of ensureGeneralCategory(vocabulary.boardCategories ?? []).entries()) {
     add(statements, 'board_categories', { id: category.id, name: category.name, position }, workspaceId)
   }
   for (const [position, label] of (vocabulary.boardLabels ?? []).entries()) {
@@ -544,6 +545,13 @@ export async function writeVocabulary(
     { sql: 'DELETE FROM key_results WHERE workspace_id = ?1', params: [workspaceId] },
   ]
   addVocabulary(statements, vocabulary, workspaceId)
+  // A board whose category was removed falls back to General in the same unit.
+  statements.push({
+    sql: `UPDATE boards SET board_category_id = 'general' WHERE workspace_id = ?1
+             AND (board_category_id IS NULL OR board_category_id = ''
+                  OR board_category_id NOT IN (SELECT id FROM board_categories WHERE workspace_id = ?1))`,
+    params: [workspaceId],
+  })
   return commitGuarded(db, claim, statements)
 }
 
@@ -553,6 +561,17 @@ export async function writeWorkspace(
   workspaceId: string,
   audit?: Statement,
 ): Promise<void> {
+  const generalCategories = ensureGeneralCategory(workspace.boardCategories ?? [])
+  const categoryIds = new Set(generalCategories.map((category) => category.id))
+  workspace = {
+    ...workspace,
+    boardCategories: generalCategories,
+    boards: workspace.boards.map((board) => ({
+      ...board,
+      boardCategoryId:
+        board.boardCategoryId && categoryIds.has(board.boardCategoryId) ? board.boardCategoryId : GENERAL_CATEGORY_ID,
+    })),
+  }
   // Only this workspace's rows: the import replaces one workspace, and another workspace's work is
   // not this transaction's to remove.
   const statements: Statement[] = TABLES.map((table) =>

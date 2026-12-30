@@ -10,6 +10,7 @@ import { can } from '../../src/domain/roles'
 import { itemBelongsElsewhere, readItem, readNotesMatching, readUsers, readWorkspace } from '../workspace/read'
 import { appendHistory } from '../workspace/write'
 import { emitItemChange } from '../events'
+import { ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, itemOnArchivedBoard } from '../workspace/archived'
 import { auditWrite, boardActivityWrites, boundedLimit, compactItem, itemBoardIds, newId, no, ok, pageOf, type OpCaller } from './shared'
 import type { ItemLogEntry } from '../../src/domain/types'
 
@@ -49,6 +50,9 @@ export async function addNote(caller: OpCaller, itemId: string, body: NoteInput)
   if (!current) {
     if (await itemBelongsElsewhere(caller.db, itemId, caller.workspaceId)) return no(404, 'not_found', 'no such item')
     return no(404, 'not_found', 'no such item')
+  }
+  if (await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
+    return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId })
   }
   if (!can(caller.role, 'item.comment')) {
     return no(403, 'role_forbidden', `a ${caller.role} may not add a note`)

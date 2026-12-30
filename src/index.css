@@ -252,16 +252,18 @@
   /*
    * The type scale. Sizes used to be arbitrary — `text-[10px]` here, `text-[11px]` there,
    * `text-[9px]` in a few places — which is how the interface drifted below the size at which
-   * text is readable. Five named steps, and nothing below `micro`.
+   * text is readable. Six named steps, and nothing below `micro`.
    *
    * `micro` is for labels, badges and chips: a word or two, never a sentence. Anything read
-   * as a sentence is `meta` or larger.
+   * as a sentence is `meta` or larger. `display` is reserved for a workspace page's own title,
+   * the largest text on that page.
    */
   --text-micro: 11px;
   --text-meta: 12px;
   --text-body: 13px;
   --text-title: 15px;
   --text-heading: 18px;
+  --text-display: 24px;
 
   /*
    * Board density. These are spacing tokens, so they read as utilities — `p-card-pad`,
@@ -314,6 +316,7 @@
     --text-body: 15px;
     --text-title: 16px;
     --text-heading: 18px;
+    --text-display: 24px;
   }
 }
 

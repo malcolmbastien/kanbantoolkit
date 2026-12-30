@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseHistory, parseVocabulary } from './validate'
 
 const vocabularyWith = (issueTypes: unknown[]) =>
-  parseVocabulary({ issueTypes, boardTemplates: [], periods: [], objectives: [], keyResults: [] })
+  parseVocabulary({ issueTypes, boardTemplates: [], boardCategories: [{ id: 'general', name: 'General' }], periods: [], objectives: [], keyResults: [] })
 
 describe('a card type’s icon, as the server reads it', () => {
   it('keeps a known icon key, beside the name and colour', () => {

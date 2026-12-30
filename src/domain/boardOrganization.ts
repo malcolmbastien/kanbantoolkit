@@ -1,32 +1,49 @@
 import type { Board, BoardBand, BoardCategory, BoardLabel } from './types'
 
-/** The virtual category for boards with no category (or a stale one). Never stored. */
-export const UNFILED_CATEGORY = 'unfiled'
-export const UNFILED_CATEGORY_NAME = 'Uncategorized'
+/** The built-in default category every workspace has. Never renamed or deleted. */
+export const GENERAL_CATEGORY_ID = 'general'
+export const GENERAL_CATEGORY_NAME = 'General'
 
 export interface BoardOrganizationFilters {
   band?: BoardBand | 'all'
-  /** `all` or omitted means all categories; `unfiled` means the virtual category. */
+  /** `all` or omitted means all categories; otherwise a category id. */
   categoryId?: string
   /** Labels are conjunctive: a board must carry every chosen label. */
   labelIds?: string[]
-  showArchived?: boolean
+  /** Read only the archived boards instead of the live ones. */
+  archivedOnly?: boolean
 }
 
-/** The category a board resolves to: its live category id, else Unfiled. */
+/**
+ * The workspace's categories with General present exactly once and first.
+ *
+ * A category that happens to be called General under another id is folded into the built-in one,
+ * so there is one default and boards naming the old id resolve to it.
+ */
+export function ensureGeneralCategory(categories: readonly BoardCategory[]): BoardCategory[] {
+  return [
+    { id: GENERAL_CATEGORY_ID, name: GENERAL_CATEGORY_NAME },
+    ...categories.filter(
+      (category) =>
+        category.id !== GENERAL_CATEGORY_ID && category.name.trim().toLowerCase() !== GENERAL_CATEGORY_NAME.toLowerCase(),
+    ),
+  ]
+}
+
+/** The category a board resolves to: its live category id, else General. */
 export function boardCategoryIdOf(board: Board, categories: readonly BoardCategory[]): string {
   const id = board.boardCategoryId
-  return id && categories.some((category) => category.id === id) ? id : UNFILED_CATEGORY
+  return id && id !== 'unfiled' && categories.some((category) => category.id === id) ? id : GENERAL_CATEGORY_ID
 }
 
 export function boardCategoryName(id: string, categories: readonly BoardCategory[]): string {
-  if (id === UNFILED_CATEGORY) return UNFILED_CATEGORY_NAME
-  return categories.find((category) => category.id === id)?.name ?? UNFILED_CATEGORY_NAME
+  if (id === GENERAL_CATEGORY_ID) return GENERAL_CATEGORY_NAME
+  return categories.find((category) => category.id === id)?.name ?? GENERAL_CATEGORY_NAME
 }
 
-/** Unfiled first, then workspace categories in their stored order. */
+/** General first, then workspace categories in their stored order. */
 export function boardCategoryChoices(categories: readonly BoardCategory[]): Array<{ id: string; name: string }> {
-  return [{ id: UNFILED_CATEGORY, name: UNFILED_CATEGORY_NAME }, ...categories]
+  return ensureGeneralCategory(categories)
 }
 
 /** A board's live label ids, deduped and in the board's order. */
@@ -74,7 +91,7 @@ export function filterHomeBoards(
   const liveLabels = new Set(labels.map((label) => label.id))
   const wantedLabels = [...new Set(filters.labelIds ?? [])].filter((id) => liveLabels.has(id))
   return boards
-    .filter((board) => (filters.showArchived ? true : !board.archived))
+    .filter((board) => (filters.archivedOnly ? Boolean(board.archived) : !board.archived))
     .filter((board) => band === 'all' || board.band === band)
     .filter((board) => category === 'all' || boardCategoryIdOf(board, categories) === category)
     .filter((board) => {

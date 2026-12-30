@@ -54,6 +54,7 @@ export function myWork(
 
   const groups: MyWorkGroup[] = []
   for (const board of boards) {
+    if (board.archived) continue
     const entries: MyWorkEntry[] = []
     for (const p of placements) {
       if (p.boardId !== board.id) continue

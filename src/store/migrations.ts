@@ -14,6 +14,7 @@ import { withInitiatives } from '@/domain/template'
 import { isBoardDetail } from '@/domain/boardDetail'
 import { isBoardDensity, isCardGrouping, isCardSort } from '@/domain/boardView'
 import { pruneFavourites, pruneVisits, type BoardVisit } from '@/domain/boardShortcuts'
+import { ensureGeneralCategory, GENERAL_CATEGORY_ID } from '@/domain/boardOrganization'
 import { uid as makeUid } from '@/lib/utils'
 import type { Store } from '../store'
 import type {
@@ -96,10 +97,13 @@ const uid = makeUid
  * 51 removes dependencies touching discovery options. Discovery is pre-commitment and keeps its
  * options organized by type and tags, so those links are dropped from old state.
  *
- * 52 adds workspace board categories and context labels. Old state starts with empty lists, every
- * board reads Unfiled, and unknown or duplicate references are pruned.
+ * 52 adds workspace board categories and context labels and prunes unknown or duplicate references.
+ *
+ * 53 makes General a real built-in category that always exists: old workspaces get it first, boards
+ * that were unfiled or pointed at a removed category move under General, and the old virtual
+ * Uncategorized/Unfiled placeholder disappears.
  */
-export const PERSIST_VERSION = 52
+export const PERSIST_VERSION = 53
 /**
  * The oldest shape this build can migrate. Below it there is no migration, only a guess — and a
  * guess is not what a person's workspace gets.
@@ -770,6 +774,20 @@ export function migrateState(persisted: unknown): Partial<Store> {
         else delete next.labelIds
       } else {
         delete next.labelIds
+      }
+      return next
+    })
+  }
+
+  // v53: General is a real category that must exist and holds every board without another one.
+  const withGeneral = ensureGeneralCategory(categories)
+  const withGeneralIds = new Set(withGeneral.map((category) => category.id))
+  p.boardCategories = withGeneral
+  if (Array.isArray(p.boards)) {
+    p.boards = (p.boards as Board[]).map((board) => {
+      const next: Board = { ...board }
+      if (!next.boardCategoryId || !withGeneralIds.has(next.boardCategoryId)) {
+        next.boardCategoryId = GENERAL_CATEGORY_ID
       }
       return next
     })

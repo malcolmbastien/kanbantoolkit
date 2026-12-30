@@ -37,7 +37,7 @@ to.
 | [`import-export`](../openspec/specs/import-export/spec.md) | Importing another tool's board, and exporting a workspace faithfully. |
 | [`metrics`](../openspec/specs/metrics/spec.md) | Flow readings from recorded moves, and what the view will not invent. |
 | [`initiative-planning`](../openspec/specs/initiative-planning/spec.md) | The Planning view: initiative delivery history and Monte Carlo forecasts from the work below. |
-| [`work-map`](../openspec/specs/work-map/spec.md) | The read-only Work map on team boards: live initiatives and one Discovery group mapped to the people on their cards or discovery options, with map/list readings, search, selection and inspector. |
+| [`work-map`](../openspec/specs/work-map/spec.md) | The read-only Work map on team boards (initiatives, people, one Discovery group and cross-team dependency blockers) and on program boards (teams connected to the program's own initiatives, without people), with map/list readings, search, selection and inspector. |
 | [`search`](../openspec/specs/search/spec.md) | What a query finds on a card and how the match is explained. |
 | [`admin-access`](../openspec/specs/admin-access/spec.md) | Instance and workspace authority, tokens, SCIM and the audit trail. |
 

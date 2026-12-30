@@ -45,6 +45,7 @@ import { WORKSPACE_ROW } from './types'
 import type { Graph } from '../../src/domain/derive'
 import { isFlowColor } from '../../src/domain/flows'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
+import { ensureGeneralCategory, GENERAL_CATEGORY_ID } from '../../src/domain/boardOrganization'
 
 type Row = Record<string, unknown>
 
@@ -142,7 +143,7 @@ export function boardFromRow(row: Record<string, unknown>): Board {
 
 async function readBoardCategories(db: Database, workspaceId: string): Promise<BoardCategory[]> {
   const rows = await db.all<Row>('SELECT * FROM board_categories WHERE workspace_id = ?1 ORDER BY position, id', [workspaceId])
-  return rows.map((row) => ({ id: text(row.id), name: text(row.name) }))
+  return ensureGeneralCategory(rows.map((row) => ({ id: text(row.id), name: text(row.name) })))
 }
 
 async function readBoardLabels(db: Database, workspaceId: string): Promise<BoardLabel[]> {
@@ -672,7 +673,8 @@ export async function readWorkspace(
   const liveLabels = new Set(boardLabels.map((label) => label.id))
   const normalBoards = boards.map((board) => {
     const next: Board = { ...board }
-    if (next.boardCategoryId && !liveCategories.has(next.boardCategoryId)) delete next.boardCategoryId
+    next.boardCategoryId =
+      next.boardCategoryId && liveCategories.has(next.boardCategoryId) ? next.boardCategoryId : GENERAL_CATEGORY_ID
     if (next.labelIds) {
       const kept = [...new Set(next.labelIds.filter((id) => liveLabels.has(id)))]
       if (kept.length > 0) next.labelIds = kept

@@ -59,6 +59,7 @@ import { StageProgressBar } from './StageProgressBar'
 import { dropLease, takeLease } from '@/lib/lease'
 import { useAuth } from '@/lib/auth'
 import { useMay } from '@/lib/permissions'
+import { itemOnArchivedBoard } from '@/domain/archivedBoard'
 import { useSync } from '@/lib/sync'
 import { fetchItemLog, fetchMovements, fetchWholeItemLog, mergeLog, movesOf, type BoardMove, type LogPage } from '@/lib/history'
 import { SEED_TODAY } from '@/domain/seed'
@@ -452,6 +453,7 @@ export function ItemPanel({ itemId }: Props) {
   // per change to the work, never per render.
   const model = useMemo(() => buildBoardModel(graph), [items, edges, links, placements, lanes])
   const item = items.find((i) => i.id === itemId)
+  const boardArchived = Boolean(item && itemOnArchivedBoard(boards, placements, item.id))
   // Filing away names the outcome: finished work is archived, an unfinished discovery option is
   // discarded, and an unfinished delivery item is cancelled.
   const complete = Boolean(item) && model.rollup.get(itemId)?.bucket === 'done'
@@ -469,7 +471,7 @@ export function ItemPanel({ itemId }: Props) {
   // changes it is closed rather than dropped, because a field that is missing says less than a
   // field that is closed and a sentence saying why.
   const may = useMay()
-  const canWrite = may('item.write')
+  const canWrite = may('item.write') && !boardArchived
   // The Archive reads filed work. Nothing there is edited: filed-away fields are closed until it
   // is restored, and its warnings are not raised for work that has left play.
   const archived = Boolean(item?.archived)
@@ -481,7 +483,7 @@ export function ItemPanel({ itemId }: Props) {
     : penRefused
       ? { holderName: penRefused.holderName, mine: penRefused.holderId === account?.id }
       : undefined
-  const locked = Boolean(pen) || !canWrite || archived || offOwnBoard || readOnlyEndToEnd
+  const locked = Boolean(pen) || !canWrite || archived || boardArchived || offOwnBoard || readOnlyEndToEnd
   useEffect(() => {
     if (locked) setMoreOpen(false)
   }, [locked])
@@ -1768,7 +1770,8 @@ export function ItemPanel({ itemId }: Props) {
     !archived &&
     !offOwnBoard &&
     !readOnlyEndToEnd &&
-    may('item.write') &&
+    !boardArchived &&
+    canWrite &&
     Boolean(item) &&
     optionFlow?.kind === 'discovery' &&
     optionLane !== undefined &&
@@ -1798,13 +1801,15 @@ export function ItemPanel({ itemId }: Props) {
     })
   }
   if (item.archived) {
-    moreActions.push({
-      key: 'restore',
-      label: 'Restore',
-      icon: <Archive size={13} aria-hidden />,
-      warning: true,
-      onSelect: () => unarchiveItem(item.id),
-    })
+    if (!boardArchived) {
+      moreActions.push({
+        key: 'restore',
+        label: 'Restore',
+        icon: <Archive size={13} aria-hidden />,
+        warning: true,
+        onSelect: () => unarchiveItem(item.id),
+      })
+    }
   } else if (complete && !isDiscoveryOption) {
     moreActions.push({
       key: 'archive',
@@ -1956,7 +1961,7 @@ export function ItemPanel({ itemId }: Props) {
                 <MoreHorizontal size={15} />
               </button>
             )}
-            {archived && (
+            {archived && !boardArchived && (
               <button
                 type="button"
                 onClick={() => unarchiveItem(item.id)}
@@ -2198,7 +2203,16 @@ export function ItemPanel({ itemId }: Props) {
         </div>
       )}
 
-      {readOnlyEndToEnd && !archived && !offOwnBoard && (
+      {boardArchived && (
+        <div
+          data-panel-archived-board
+          className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-2 text-meta text-slate-700"
+        >
+          This board is archived, so this card is read-only. Unarchive the board to make changes.
+        </div>
+      )}
+
+      {readOnlyEndToEnd && !archived && !boardArchived && !offOwnBoard && (
         <div
           data-panel-readonly
           className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-2 text-meta text-slate-700"
@@ -2207,7 +2221,7 @@ export function ItemPanel({ itemId }: Props) {
         </div>
       )}
 
-      {!canWrite && !archived && (
+      {!canWrite && !archived && !boardArchived && (
         <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-2 text-meta text-slate-700">
           You are a <span className="font-semibold">Viewer</span> here, so this card is read-only. You can still
           comment in the <span className="font-semibold">Comments</span> tab.
@@ -2589,9 +2603,9 @@ export function ItemPanel({ itemId }: Props) {
                 <StatusColumnField
                   itemId={item.id}
                   boardId={boardId}
-                  disabled={!canWrite}
+                  disabled={!canWrite || boardArchived}
                   stage={stage}
-                  canChangeColumn={!isInitiative && !archived}
+                  canChangeColumn={!isInitiative && !archived && !boardArchived}
                 />
 
                 <Field label="Priority">
@@ -3563,7 +3577,7 @@ export function ItemPanel({ itemId }: Props) {
           The composer lives where the conversation is, in Comments. It is outside the fieldset on
           purpose: `item.comment` is a Viewer's, so the one control a read-only role keeps is the
           one it may actually use. An archived card takes no new notes. */}
-      {tab === 'comments' && !archived && !offOwnBoard && !readOnlyEndToEnd && (
+      {tab === 'comments' && !archived && !boardArchived && !offOwnBoard && !readOnlyEndToEnd && (
       <div className="shrink-0 border-t border-slate-200 bg-surface px-4 py-2 short:sticky short:bottom-0 short:z-10">
         <div className="relative flex items-center gap-2">
           {picker && (

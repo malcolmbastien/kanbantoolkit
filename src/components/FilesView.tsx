@@ -159,7 +159,7 @@ export function FilesView() {
       <div data-files-view className="mx-auto w-full max-w-[1160px] space-y-4 p-4">
         <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
           <div>
-            <WorkspaceTitle kind="files" icon={<Paperclip size={15} />}>
+            <WorkspaceTitle kind="files" icon={<Paperclip size={16} />}>
               Files
             </WorkspaceTitle>
             <p className="ml-9 mt-0.5 text-meta text-slate-600">Every file uploaded to a card across the workspace.</p>

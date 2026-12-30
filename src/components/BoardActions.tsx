@@ -50,7 +50,7 @@ export function BoardCreateActions({
     return () => document.removeEventListener('mousedown', onDown)
   }, [flowMenuOpen])
 
-  if (!mayWrite) return null
+  if (!mayWrite || board?.archived) return null
   const makesCards = !isAggregating(board)
   const addsInitiatives = canAddInitiative(board)
   if (!makesCards && !addsInitiatives) return null
@@ -278,7 +278,8 @@ export function BoardDesignActions({
   const mayDesign = may('board.design')
   const maySettings = may('board.settings')
   const board = useStore((s) => s.boards.find((b) => b.id === s.boardId))
-  const inEditMode = editMode && mayDesign
+  const archived = Boolean(board?.archived)
+  const inEditMode = editMode && mayDesign && !archived
   const mayDesignThisBoard = mayDesign && canDesignBoard(board)
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number; width: number } | null>(null)
@@ -340,7 +341,7 @@ export function BoardDesignActions({
 
   const quiet =
     'tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900'
-  const actions = [
+  const actions = archived ? [] : [
     ...(mayDesignThisBoard
       ? [
           {
@@ -365,7 +366,7 @@ export function BoardDesignActions({
       : []),
   ]
 
-  if (!inEditMode && actions.length === 0) return null
+  if (archived || (!inEditMode && actions.length === 0)) return null
 
   return (
     <>

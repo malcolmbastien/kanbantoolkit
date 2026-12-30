@@ -16,18 +16,24 @@ describe('workspace organization actions', () => {
     useStore.setState({ ...createFixture() })
   })
 
-  it('creates, renames and deletes categories, returning boards to Unfiled', () => {
+  it('keeps General built in and returns deleted category boards to it', () => {
+    expect(s().boardCategories[0]).toEqual({ id: 'general', name: 'General' })
+    expect(s().addBoardCategory('General')).toBeUndefined()
+    expect(s().renameBoardCategory('general', 'Default')).toBe(false)
+    s().removeBoardCategory('general')
+    expect(s().boardCategories[0]).toEqual({ id: 'general', name: 'General' })
     const id = s().addBoardCategory('Operations')!
     expect(id).toBeTruthy()
     expect(s().addBoardCategory(' operations ')).toBeUndefined()
-    expect(s().addBoardCategory('Unfiled')).toBeUndefined()
-    expect(s().addBoardCategory('Uncategorized')).toBeUndefined()
     expect(s().renameBoardCategory(id, 'Ops')).toBe(true)
     expect(s().setBoardCategory('b-atlas', id)).toBe(true)
     expect(s().boards.find((b) => b.id === 'b-atlas')?.boardCategoryId).toBe(id)
     s().removeBoardCategory(id)
-    expect(s().boards.find((b) => b.id === 'b-atlas')?.boardCategoryId).toBeUndefined()
+    expect(s().boards.find((b) => b.id === 'b-atlas')?.boardCategoryId).toBe('general')
     expect(s().boardCategories.some((c) => c.id === id)).toBe(false)
+    // A new board starts in General.
+    const made = s().addBoard('Fresh', 'team', false)
+    expect(s().boards.find((b) => b.id === made)?.boardCategoryId).toBe('general')
   })
 
   it('manages workspace labels and prunes them from boards when deleted', () => {
@@ -53,7 +59,7 @@ describe('workspace organization actions', () => {
   })
 
   it('keeps category and labels on duplicate and refreshes persisted migration', () => {
-    const categoryId = s().addBoardCategory('Design')!
+    const categoryId = s().addBoardCategory('Legal')!
     const labelId = s().addBoardLabel('Brand', '#f43f5e')!
     s().setBoardCategory('b-atlas', categoryId)
     s().setBoardLabels('b-atlas', [labelId])
@@ -62,7 +68,7 @@ describe('workspace organization actions', () => {
     expect(copy.id).not.toBe('b-atlas')
     expect(copy.boardCategoryId).toBe(categoryId)
     expect(copy.labelIds).toEqual([labelId])
-    expect(PERSIST_VERSION).toBe(52)
+    expect(PERSIST_VERSION).toBe(53)
 
     const migrated = migrateState({
       boards: [
@@ -75,9 +81,9 @@ describe('workspace organization actions', () => {
       boardLabels: Array<{ id: string }>
       boards: Array<{ boardCategoryId?: string; labelIds?: string[] }>
     }
-    expect(migrated.boardCategories.map((c) => c.id)).toEqual(['cat'])
+    expect(migrated.boardCategories.map((c) => c.id)).toEqual(['general', 'cat'])
     expect(migrated.boardLabels.map((l) => l.id)).toEqual(['keep'])
-    expect(migrated.boards[0].boardCategoryId).toBeUndefined()
+    expect(migrated.boards[0].boardCategoryId).toBe('general')
     expect(migrated.boards[0].labelIds).toEqual(['keep'])
   })
 

@@ -25,7 +25,7 @@ export async function workspaceSummary(caller: OpCaller) {
       id: board.id,
       name: board.name,
       band: board.band,
-      ...(board.boardCategoryId ? { boardCategoryId: board.boardCategoryId } : {}),
+      boardCategoryId: board.boardCategoryId ?? 'general',
       ...(board.labelIds?.length ? { labelIds: board.labelIds } : {}),
       archived: Boolean(board.archived),
       items: state.placements.filter((p) => p.boardId === board.id).length,

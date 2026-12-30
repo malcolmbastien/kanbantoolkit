@@ -20,6 +20,9 @@ import { isTypeIconKey } from '../../src/domain/typeIcons'
 import type { Board, BoardBand, BoardFlow, Lane, Placement } from '../../src/domain/types'
 import { commitGuarded, type Database } from '../db'
 import { laneExtras } from './write'
+import { readWorkspace } from './read'
+import { GENERAL_CATEGORY_ID } from '../../src/domain/boardOrganization'
+import { ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE } from './archived'
 
 type Value = string | number | bigint | null | Uint8Array
 
@@ -138,6 +141,141 @@ export function readDesign(
   return { boards, flows, lanes, placements }
 }
 
+const canonicalLockedBoard = (
+  board: Board,
+  liveCategories: ReadonlySet<string>,
+  liveLabels: ReadonlySet<string>,
+) => ({
+  id: board.id,
+  name: board.name ?? '',
+  band: board.band ?? 'team',
+  description: board.description ?? '',
+  boardCategoryId:
+    board.boardCategoryId && liveCategories.has(board.boardCategoryId) ? board.boardCategoryId : GENERAL_CATEGORY_ID,
+  labelIds: [...new Set((board.labelIds ?? []).filter((id) => liveLabels.has(id)))],
+  initiativeCategories: (board.initiativeCategories ?? []).map((category) => ({
+    id: category.id,
+    name: category.name,
+    color: category.color,
+    ...(category.icon ? { icon: category.icon } : {}),
+  })),
+  tags: (board.tags ?? []).map((tag) => ({
+    id: tag.id,
+    name: tag.name,
+    color: tag.color,
+    ...(tag.icon ? { icon: tag.icon } : {}),
+  })),
+  linkedWorkflows: board.band === 'portfolio' ? [] : (board.linkedWorkflows ?? []),
+  defaultCardTypeId: board.defaultCardTypeId ?? null,
+  defaultDropLaneId: board.defaultDropLaneId ?? null,
+  wipEnforcement: board.wipEnforcement ?? 'visualize',
+})
+
+const canonicalFlow = (flow: BoardFlow) => ({
+  id: flow.id,
+  boardId: flow.boardId,
+  kind: flow.kind,
+  name: flow.name ?? '',
+  description: (flow.description ?? '').trim(),
+  color: isFlowColor(flow.color) ? flow.color : null,
+  icon: isTypeIconKey(flow.icon) ? flow.icon : null,
+  order: flow.order ?? 0,
+})
+
+const canonicalLane = (lane: Lane) => ({
+  id: lane.id,
+  boardId: lane.boardId,
+  parentId: lane.parentId ?? null,
+  order: lane.order ?? 0,
+  name: lane.name ?? '',
+  flowId: lane.flowId,
+  orientation: lane.orientation ?? null,
+  stage: lane.stage ?? null,
+  wipLimit: lane.wipLimit ?? null,
+  description: lane.description ?? '',
+  kind: lane.kind ?? null,
+  exitCriteria: (lane.exitCriteria ?? []).map((criterion) => ({ id: criterion.id, text: criterion.text })),
+})
+
+const canonicalPlacement = (placement: Placement) => ({
+  id: placement.id,
+  boardId: placement.boardId,
+  itemId: placement.itemId,
+  laneId: placement.laneId,
+  laneEnteredAt: placement.laneEnteredAt ?? null,
+  rank: placement.rank ?? 0,
+})
+
+const stable = (value: unknown) => JSON.stringify(value)
+const byId = <T extends { id: string }>(rows: T[]) => [...rows].sort((a, b) => a.id.localeCompare(b.id))
+
+export interface ArchivedDesignRefusal {
+  boardId: string
+  code: typeof ARCHIVED_BOARD_CODE
+  message: string
+}
+
+/**
+ * Refuse a design document that changes, deletes or adds to an archived board.
+ *
+ * Unarchiving is the one transition allowed here: it must leave the board's other properties, flows,
+ * lanes and placements exactly as they were, so an unarchive cannot smuggle in edits before the
+ * board is live again. Editing an archived board is then a separate write after it is unarchived.
+ */
+export async function archivedDesignRefusal(
+  db: Database,
+  workspaceId: string,
+  design: { boards: Board[]; flows: BoardFlow[]; lanes: Lane[]; placements: Placement[] },
+): Promise<ArchivedDesignRefusal | undefined> {
+  const archived = await db.all<{ id: string }>(
+    'SELECT id FROM boards WHERE workspace_id = ?1 AND archived = 1',
+    [workspaceId],
+  )
+  if (archived.length === 0) return undefined
+  const before = await readWorkspace(db, workspaceId, { history: false })
+  const [categoryRows, labelRows] = await Promise.all([
+    db.all<{ id: string }>('SELECT id FROM board_categories WHERE workspace_id = ?1', [workspaceId]),
+    db.all<{ id: string }>('SELECT id FROM board_labels WHERE workspace_id = ?1', [workspaceId]),
+  ])
+  const liveCategories = new Set(categoryRows.map((row) => row.id))
+  liveCategories.add(GENERAL_CATEGORY_ID)
+  const liveLabels = new Set(labelRows.map((row) => row.id))
+  for (const stored of before.boards) {
+    if (!stored.archived) continue
+    const refuse = (): ArchivedDesignRefusal => ({
+      boardId: stored.id,
+      code: ARCHIVED_BOARD_CODE,
+      message: ARCHIVED_BOARD_MESSAGE,
+    })
+    const incoming = design.boards.find((board) => board.id === stored.id)
+    if (!incoming) return refuse()
+    if (
+      stable(canonicalLockedBoard(stored, liveCategories, liveLabels)) !==
+      stable(canonicalLockedBoard(incoming, liveCategories, liveLabels))
+    ) {
+      return refuse()
+    }
+    const beforeFlows = byId(before.flows.filter((flow) => flow.boardId === stored.id).map(canonicalFlow))
+    const incomingFlows = byId(design.flows.filter((flow) => flow.boardId === stored.id).map(canonicalFlow))
+    const beforeLanes = byId(before.lanes.filter((lane) => lane.boardId === stored.id).map(canonicalLane))
+    const incomingLanes = byId(design.lanes.filter((lane) => lane.boardId === stored.id).map(canonicalLane))
+    const beforePlacements = byId(
+      before.placements.filter((placement) => placement.boardId === stored.id).map(canonicalPlacement),
+    )
+    const incomingPlacements = byId(
+      design.placements.filter((placement) => placement.boardId === stored.id).map(canonicalPlacement),
+    )
+    if (
+      stable(beforeFlows) !== stable(incomingFlows) ||
+      stable(beforeLanes) !== stable(incomingLanes) ||
+      stable(beforePlacements) !== stable(incomingPlacements)
+    ) {
+      return refuse()
+    }
+  }
+  return undefined
+}
+
 export interface DesignWrite {
   boards: Board[]
   flows: BoardFlow[]
@@ -164,9 +302,13 @@ export async function writeDesign(
 ): Promise<DesignWrite | undefined> {
   // Items are their own records; a placement for one the server has never seen is skipped rather
   // than refused, because it is arriving behind its card, not instead of it.
-  const known = new Set(
-    (await db.all<{ id: string }>('SELECT id FROM items WHERE workspace_id = ?1', [workspaceId])).map((row) => row.id),
-  )
+  const [knownRows, categoryRows] = await Promise.all([
+    db.all<{ id: string }>('SELECT id FROM items WHERE workspace_id = ?1', [workspaceId]),
+    db.all<{ id: string }>('SELECT id FROM board_categories WHERE workspace_id = ?1', [workspaceId]),
+  ])
+  const known = new Set(knownRows.map((row) => row.id))
+  const liveCategories = new Set(categoryRows.map((row) => row.id))
+  liveCategories.add(GENERAL_CATEGORY_ID)
   const placements = design.placements.filter((placement) => known.has(placement.itemId))
 
   // A board the design no longer carries is gone, and its activity goes with it. This is done here
@@ -215,7 +357,7 @@ export async function writeDesign(
         board.defaultCardTypeId ?? null,
         board.defaultDropLaneId ?? null,
         board.wipEnforcement ?? 'visualize',
-        board.boardCategoryId ?? null,
+        board.boardCategoryId && liveCategories.has(board.boardCategoryId) ? board.boardCategoryId : GENERAL_CATEGORY_ID,
         board.labelIds?.length ? JSON.stringify([...new Set(board.labelIds)]) : null,
         index,
       ],

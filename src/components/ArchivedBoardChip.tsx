@@ -1,13 +1,12 @@
-import { Archive } from 'lucide-react'
+import { Archive, ArchiveRestore } from 'lucide-react'
 import { useStore } from '@/store'
 
 /**
  * Shown while the board you are looking at is archived: it is out of the picker, the
- * workspace's list and the rollups, but nothing was destroyed and it is still fully
- * usable. This is how you bring it back.
+ * workspace's live lists and the rollups, and fully read-only until it is unarchived.
  *
  * A chip rather than a whole strip, so both board surfaces can carry it inside the strip
- * they already have.
+ * they already have. Unarchiving is the one act an archived board still allows.
  */
 export function ArchivedBoardChip() {
   const boardId = useStore((s) => s.boardId)
@@ -16,13 +15,18 @@ export function ArchivedBoardChip() {
 
   if (!archived) return null
   return (
-    <span className="flex items-center gap-1.5 rounded bg-slate-500/30 px-1.5 py-px font-semibold text-slate-200">
-      <Archive size={11} /> archived — out of the picker and rollups
+    <span
+      data-archived-board-chip
+      className="flex items-center gap-1.5 rounded bg-slate-500/30 px-1.5 py-px font-semibold text-slate-200"
+    >
+      <Archive size={11} aria-hidden /> archived — read-only
       <button
+        type="button"
         onClick={() => unarchiveBoard(boardId)}
-        className="ml-0.5 rounded bg-white/15 px-1.5 py-px font-medium text-white transition hover:bg-white/25"
+        title="Unarchive this board — return it to the live boards"
+        className="ml-0.5 inline-flex items-center gap-1 rounded bg-white/15 px-1.5 py-px font-medium text-white transition hover:bg-white/25"
       >
-        Restore
+        <ArchiveRestore size={10} aria-hidden /> Unarchive
       </button>
     </span>
   )

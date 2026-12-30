@@ -360,7 +360,9 @@ export default function App() {
     moveCard(itemId, bId, laneId, { index })
 
   const onAddCard = (laneId: string) => {
-    const typeId = boardCardTypeId(boards.find((b) => b.id === boardId), issueTypes)
+    const current = boards.find((b) => b.id === boardId)
+    if (current?.archived) return
+    const typeId = boardCardTypeId(current, issueTypes)
     if (!typeId) return
     addCard({ boardId, typeId, laneId, title: 'New card' })
   }
@@ -392,7 +394,7 @@ export default function App() {
    * toolbar's button and the palette's verb both come through.
    */
   const quickAddInitiative = () => {
-    if (!addsInitiatives) return
+    if (!addsInitiatives || boards.find((b) => b.id === boardId)?.archived) return
     const typeId = initiativeTypeId(issueTypes)
     const flow = initiativesFlow(flows, boardId)
     const firstLeaf = flow ? leafLanes(lanes, flow.id)[0] : undefined
@@ -654,7 +656,7 @@ export default function App() {
           <ReasonDialog />
         </Suspense>
       )}
-      {multiSelect.length > 0 && (
+      {multiSelect.length > 0 && !boards.find((b) => b.id === boardId)?.archived && (
         <Suspense fallback={null}>
           <BulkActions />
         </Suspense>

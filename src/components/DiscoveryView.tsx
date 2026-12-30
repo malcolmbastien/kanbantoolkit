@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, useState } from 'react'
 import { Activity, Lightbulb, MoreHorizontal, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { BoardCanvas } from './BoardCanvas'
 import { BoardDesignActions } from './BoardActions'
+import { ArchivedBoardChip } from './ArchivedBoardChip'
 import { ActiveFilterNotice } from './ActiveFilterNotice'
 import { DetailButton, DetailDial } from './DetailDial'
 import { ConnectionsLegend, ConnectionsSheetItem, ConnectionsToggle } from './ConnectionsToggle'
@@ -66,8 +67,8 @@ export function DiscoveryView({
   const contentRef = useRef<HTMLDivElement>(null)
   const barMode = useBoardBarMode(rootRef, boardId)
   const [actionsOpen, setActionsOpen] = useState(false)
-  const editable = may('item.write')
   const board = boards.find((candidate) => candidate.id === boardId)
+  const editable = may('item.write') && !board?.archived
   const flow = discoveryFlow(flows, boardId)
   const firstLane = flow ? leafLanes(lanes, flow.id)[0] : undefined
   const density = boardDensityFor(boardDensity, boardId)
@@ -149,6 +150,7 @@ export function DiscoveryView({
         >
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
             {modeLabel}
+            {board.archived && <ArchivedBoardChip />}
             {editModeBadge}
           </div>
           {!phone && (
@@ -223,6 +225,7 @@ export function DiscoveryView({
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {modeLabel}
+            {board.archived && <ArchivedBoardChip />}
             {optionButton}
             {barMode === 'full' && (
               <span data-discovery-mode-note className="hidden min-w-0 truncate text-meta text-discovery-bar-pill-ink lg:inline">

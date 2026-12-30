@@ -1,4 +1,5 @@
 import type { WorkMap, WorkMapEdge } from './workMap'
+import type { ProgramWorkMap } from './programWorkMap'
 
 /**
  * A deterministic, bounded layout for the Work map.
@@ -15,7 +16,28 @@ import type { WorkMap, WorkMapEdge } from './workMap'
  * testable in isolation.
  */
 
-export type WorkMapLayoutKind = 'work' | 'discovery' | 'person'
+export type WorkMapLayoutKind = 'work' | 'discovery' | 'person' | 'dependency' | 'team'
+
+/** A node accepted by the shared layout, independent of which Work map reading produced it. */
+export interface WorkMapLayoutInputNode {
+  id: string
+  kind: WorkMapLayoutKind
+}
+
+export interface WorkMapLayoutEdgeInput {
+  id: string
+  from: string
+  to: string
+}
+
+export interface WorkMapLayoutInput {
+  nodes: WorkMapLayoutInputNode[]
+  edges: WorkMapLayoutEdgeInput[]
+}
+
+type LayoutEdge = WorkMapEdge | WorkMapLayoutEdgeInput
+const edgeEnds = (edge: LayoutEdge): [string, string] =>
+  'from' in edge ? [edge.from, edge.to] : [edge.workNodeId, edge.personNodeId]
 
 export interface WorkMapLayoutNode {
   id: string
@@ -48,6 +70,10 @@ export const WORKMAP_DISCOVERY_WIDTH = 288
 export const WORKMAP_DISCOVERY_HEIGHT = 86
 export const WORKMAP_PERSON_WIDTH = 124
 export const WORKMAP_PERSON_HEIGHT = 78
+export const WORKMAP_DEPENDENCY_WIDTH = 272
+export const WORKMAP_DEPENDENCY_HEIGHT = 96
+export const WORKMAP_TEAM_WIDTH = 168
+export const WORKMAP_TEAM_HEIGHT = 78
 const NODE_GAP = 18
 const WORK_CHARGE = 26000
 const PERSON_CHARGE = 9000
@@ -80,10 +106,22 @@ const sizeOf = (kind: WorkMapLayoutKind) =>
     ? { width: WORKMAP_PERSON_WIDTH, height: WORKMAP_PERSON_HEIGHT }
     : kind === 'discovery'
       ? { width: WORKMAP_DISCOVERY_WIDTH, height: WORKMAP_DISCOVERY_HEIGHT }
-      : { width: WORKMAP_WORK_WIDTH, height: WORKMAP_WORK_HEIGHT }
+      : kind === 'dependency'
+        ? { width: WORKMAP_DEPENDENCY_WIDTH, height: WORKMAP_DEPENDENCY_HEIGHT }
+        : kind === 'team'
+          ? { width: WORKMAP_TEAM_WIDTH, height: WORKMAP_TEAM_HEIGHT }
+          : { width: WORKMAP_WORK_WIDTH, height: WORKMAP_WORK_HEIGHT }
 
 const chargeOf = (kind: WorkMapLayoutKind) =>
-  kind === 'person' ? PERSON_CHARGE : kind === 'discovery' ? WORK_CHARGE * 1.15 : WORK_CHARGE
+  kind === 'person'
+    ? PERSON_CHARGE
+    : kind === 'discovery'
+      ? WORK_CHARGE * 1.15
+      : kind === 'dependency'
+        ? WORK_CHARGE * 1.05
+        : kind === 'team'
+          ? WORK_CHARGE * 0.8
+          : WORK_CHARGE
 
 const lengthOf = (x: number, y: number) => Math.hypot(x, y)
 
@@ -564,31 +602,39 @@ function optimizeLayout(nodes: Point[], edges: EdgeLink[]) {
   }
 }
 
-export function layoutWorkMap(map: WorkMap): WorkMapLayout {
-  if (map.initiatives.length === 0 && map.people.length === 0) {
+export function layoutWorkMapGraph(input: WorkMapLayoutInput): WorkMapLayout {
+  if (input.nodes.length === 0) {
     return { width: 560, height: 280, nodes: {} }
   }
 
+  const primary = input.nodes.filter((node) => node.kind === 'work' || node.kind === 'discovery')
+  const satellites = input.nodes.filter((node) => node.kind !== 'work' && node.kind !== 'discovery')
   const points = new Map<string, Point>()
-  const workCount = map.initiatives.length
-  const workRadius = Math.max(135, 86 * Math.sqrt(Math.max(1, workCount)))
-  map.initiatives.forEach((work, index) => {
-    const angle = -Math.PI / 2 + (2 * Math.PI * index) / Math.max(1, workCount)
-    const kind: WorkMapLayoutKind = work.kind === 'discovery' ? 'discovery' : 'work'
-    const size = sizeOf(kind)
-    points.set(work.id, {
-      id: work.id,
-      x: Math.cos(angle) * workRadius,
-      y: Math.sin(angle) * workRadius,
+  const neighbors = new Map<string, string[]>()
+  for (const node of input.nodes) neighbors.set(node.id, [])
+  for (const edge of input.edges) {
+    neighbors.get(edge.from)?.push(edge.to)
+    neighbors.get(edge.to)?.push(edge.from)
+  }
+
+  const primaryCount = Math.max(1, primary.length)
+  const primaryRadius = Math.max(135, 86 * Math.sqrt(primaryCount))
+  primary.forEach((entry, index) => {
+    const angle = -Math.PI / 2 + (2 * Math.PI * index) / primaryCount
+    const size = sizeOf(entry.kind)
+    points.set(entry.id, {
+      id: entry.id,
+      x: Math.cos(angle) * primaryRadius,
+      y: Math.sin(angle) * primaryRadius,
       vx: 0,
       vy: 0,
-      kind,
+      kind: entry.kind,
       ...size,
     })
   })
 
-  map.people.forEach((person, index) => {
-    const connected = person.workNodeIds
+  satellites.forEach((entry, index) => {
+    const connected = (neighbors.get(entry.id) ?? [])
       .map((id) => points.get(id))
       .filter((point): point is Point => Boolean(point))
     const average =
@@ -603,17 +649,18 @@ export function layoutWorkMap(map: WorkMap): WorkMapLayout {
       distance > 4
         ? { x: average.x / distance, y: average.y / distance }
         : {
-            x: Math.cos((2 * Math.PI * index) / Math.max(1, map.people.length)),
-            y: Math.sin((2 * Math.PI * index) / Math.max(1, map.people.length)),
+            x: Math.cos((2 * Math.PI * index) / Math.max(1, satellites.length)),
+            y: Math.sin((2 * Math.PI * index) / Math.max(1, satellites.length)),
           }
-    const size = sizeOf('person')
-    points.set(person.id, {
-      id: person.id,
-      x: average.x + direction.x * 72,
-      y: average.y + direction.y * 72,
+    const orbital = entry.kind === 'dependency' ? 112 : entry.kind === 'team' ? 96 : 72
+    const size = sizeOf(entry.kind)
+    points.set(entry.id, {
+      id: entry.id,
+      x: average.x + direction.x * orbital,
+      y: average.y + direction.y * orbital,
       vx: 0,
       vy: 0,
-      kind: 'person',
+      kind: entry.kind,
       ...size,
     })
   })
@@ -625,10 +672,10 @@ export function layoutWorkMap(map: WorkMap): WorkMapLayout {
     const dist = Math.max(12, Math.hypot(dx, dy))
     return { dist, ux: dx / dist, uy: dy / dist }
   }
-  const edges: EdgeLink[] = map.edges
+  const edges: EdgeLink[] = input.edges
     .map((edge) => {
-      const a = points.get(edge.personNodeId)
-      const b = points.get(edge.workNodeId)
+      const a = points.get(edge.from)
+      const b = points.get(edge.to)
       return a && b ? { id: edge.id, a, b } : null
     })
     .filter((edge): edge is EdgeLink => Boolean(edge))
@@ -680,7 +727,7 @@ export function layoutWorkMap(map: WorkMap): WorkMapLayout {
   const offsetX = WORKMAP_PADDING - minX
   const offsetY = WORKMAP_PADDING - minY
   const nodes: Record<string, WorkMapLayoutNode> = {}
-  for (const entry of map.initiatives) {
+  for (const entry of input.nodes) {
     const point = points.get(entry.id)!
     nodes[entry.id] = {
       id: entry.id,
@@ -688,21 +735,37 @@ export function layoutWorkMap(map: WorkMap): WorkMapLayout {
       y: point.y + offsetY - point.height / 2,
       width: point.width,
       height: point.height,
-      kind: entry.kind === 'discovery' ? 'discovery' : 'work',
-    }
-  }
-  for (const entry of map.people) {
-    const point = points.get(entry.id)!
-    nodes[entry.id] = {
-      id: entry.id,
-      x: point.x + offsetX - point.width / 2,
-      y: point.y + offsetY - point.height / 2,
-      width: point.width,
-      height: point.height,
-      kind: 'person',
+      kind: entry.kind,
     }
   }
   return { width, height, nodes }
+}
+
+export function layoutProgramWorkMap(map: ProgramWorkMap): WorkMapLayout {
+  return layoutWorkMapGraph({
+    nodes: [
+      ...map.initiatives.map((node) => ({ id: node.id, kind: 'work' as const })),
+      ...map.teams.map((node) => ({ id: node.id, kind: 'team' as const })),
+    ],
+    edges: map.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to })),
+  })
+}
+
+export function layoutWorkMap(map: WorkMap): WorkMapLayout {
+  return layoutWorkMapGraph({
+    nodes: [
+      ...map.initiatives.map((node) => ({
+        id: node.id,
+        kind: node.kind === 'discovery' ? ('discovery' as const) : ('work' as const),
+      })),
+      ...map.dependencies.map((node) => ({ id: node.id, kind: 'dependency' as const })),
+      ...map.people.map((node) => ({ id: node.id, kind: 'person' as const })),
+    ],
+    edges: [
+      ...map.edges.map((edge) => ({ id: edge.id, from: edge.workNodeId, to: edge.personNodeId })),
+      ...map.dependencyEdges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to })),
+    ],
+  })
 }
 
 interface Vec {
@@ -774,9 +837,10 @@ function curveHitsNode(curve: EdgeCurve, node: WorkMapLayoutNode): boolean {
 }
 
 /** The smallest quadratic bend that clears every unrelated card, and any hits it still has. */
-function quadraticChoice(layout: WorkMapLayout, edge: WorkMapEdge): { curve: EdgeCurve; hits: number } | undefined {
-  const a = layout.nodes[edge.personNodeId]
-  const b = layout.nodes[edge.workNodeId]
+function quadraticChoice(layout: WorkMapLayout, edge: LayoutEdge): { curve: EdgeCurve; hits: number } | undefined {
+  const [aId, bId] = edgeEnds(edge)
+  const a = layout.nodes[aId]
+  const b = layout.nodes[bId]
   if (!a || !b) return undefined
   const from = { x: a.x + a.width / 2, y: a.y + a.height / 2 }
   const to = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
@@ -876,9 +940,10 @@ function segmentClear(p: Vec, q: Vec, obstacles: Array<{ x: number; y: number; w
 }
 
 /** Route around unrelated cards with a shortest visibility path across their padded corners. */
-function routeAroundCards(layout: WorkMapLayout, edge: WorkMapEdge): EdgeRoute | undefined {
-  const a = layout.nodes[edge.personNodeId]
-  const b = layout.nodes[edge.workNodeId]
+function routeAroundCards(layout: WorkMapLayout, edge: LayoutEdge): EdgeRoute | undefined {
+  const [aId, bId] = edgeEnds(edge)
+  const a = layout.nodes[aId]
+  const b = layout.nodes[bId]
   if (!a || !b) return undefined
   const centerA = { x: a.x + a.width / 2, y: a.y + a.height / 2 }
   const centerB = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
@@ -937,7 +1002,7 @@ function routeAroundCards(layout: WorkMapLayout, edge: WorkMapEdge): EdgeRoute |
   return roundedPolylinePath([start, ...path.slice(1, -1), end])
 }
 
-function routeOf(layout: WorkMapLayout, edge: WorkMapEdge): EdgeRoute | undefined {
+function routeOf(layout: WorkMapLayout, edge: LayoutEdge): EdgeRoute | undefined {
   const quadratic = quadraticChoice(layout, edge)
   if (!quadratic) return undefined
   if (quadratic.hits === 0) {
@@ -970,7 +1035,7 @@ function routesCross(first: Vec[], second: Vec[]): boolean {
 }
 
 /** Readability measurements for a laid-out map, using the routes the map actually draws. */
-export function workMapLayoutMetrics(layout: WorkMapLayout, edges: WorkMapEdge[]): WorkMapLayoutMetrics {
+export function workMapLayoutMetrics(layout: WorkMapLayout, edges: LayoutEdge[]): WorkMapLayoutMetrics {
   const nodes = Object.values(layout.nodes)
   const routes = edges.map((edge) => routeOf(layout, edge))
   let nodeOverlaps = 0
@@ -984,8 +1049,9 @@ export function workMapLayoutMetrics(layout: WorkMapLayout, edges: WorkMapEdge[]
   for (let i = 0; i < edges.length; i++) {
     const route = routes[i]
     if (!route) continue
+    const [fromI, toI] = edgeEnds(edges[i])
     for (const node of nodes) {
-      if (node.id === edges[i].personNodeId || node.id === edges[i].workNodeId) continue
+      if (node.id === fromI || node.id === toI) continue
       const rect = nodeRect(node, EDGE_ROUTE_MARGIN)
       let hits = false
       for (let step = 0; step < route.samples.length - 1 && !hits; step++) {
@@ -1001,11 +1067,12 @@ export function workMapLayoutMetrics(layout: WorkMapLayout, edges: WorkMapEdge[]
     for (let j = i + 1; j < edges.length; j++) {
       const other = routes[j]
       if (!other) continue
+      const [fromJ, toJ] = edgeEnds(edges[j])
       const shared =
-        edges[i].personNodeId === edges[j].personNodeId ||
-        edges[i].personNodeId === edges[j].workNodeId ||
-        edges[i].workNodeId === edges[j].personNodeId ||
-        edges[i].workNodeId === edges[j].workNodeId
+        fromI === fromJ ||
+        fromI === toJ ||
+        toI === fromJ ||
+        toI === toJ
       if (shared) continue
       if (routesCross(route.samples, other.samples)) edgeCrossings++
     }
@@ -1013,6 +1080,6 @@ export function workMapLayoutMetrics(layout: WorkMapLayout, edges: WorkMapEdge[]
   return { nodeOverlaps, edgeCrossings, blockedEdges }
 }
 
-export function workMapEdgePath(layout: WorkMapLayout, edge: WorkMapEdge): string {
+export function workMapEdgePath(layout: WorkMapLayout, edge: LayoutEdge): string {
   return routeOf(layout, edge)?.d ?? ''
 }

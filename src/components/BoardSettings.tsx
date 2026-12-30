@@ -72,6 +72,9 @@ export function BoardSettings() {
   // The board's vocabulary, read before the state below so a new entry can start from a colour the
   // workspace is not already using.
   const board = boards.find((b) => b.id === boardId)
+  useEffect(() => {
+    if (board?.archived) close()
+  }, [board?.archived, close])
   const types = cardTypes(issueTypes)
   const categories = board?.initiativeCategories ?? []
   // Every issue type is a colour in use, including the built-in Initiative and Sub-task that are
@@ -124,7 +127,7 @@ export function BoardSettings() {
     return () => window.removeEventListener('keydown', onKey)
   }, [close])
 
-  if (!board) return null
+  if (!board || board.archived) return null
 
   const tags = board.tags ?? []
   const linked = board.linkedWorkflows ?? []

@@ -91,6 +91,13 @@ test('Today shows the personal pulse, my work, watched updates and recent boards
   )
   expect(highCount).toBeGreaterThan(0)
   await expect(highPriority.locator('[data-today-stat-value]')).toHaveText(String(highCount))
+  // High Priority carries a soft warm accent distinct from the neutral Open issues cell and the red warnings.
+  await expect(highPriority.locator('svg').first()).toHaveClass(/text-orange-700/)
+  const highBg = await highPriority.evaluate((element) => getComputedStyle(element).backgroundColor)
+  const openBg = await openIssues.evaluate((element) => getComputedStyle(element).backgroundColor)
+  const overdueBg = await page.locator('[data-today-stat="overdue"]').evaluate((element) => getComputedStyle(element).backgroundColor)
+  expect(highBg).not.toBe(openBg)
+  expect(highBg).not.toBe(overdueBg)
   await highPriority.click()
   await expect(highPriority).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-today-my-filter="high"]')).toBeVisible()

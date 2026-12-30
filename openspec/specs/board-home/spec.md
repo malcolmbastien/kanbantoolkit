@@ -8,12 +8,11 @@ Defines the workspace home: the list of boards, the reading each card carries, a
 
 ### Requirement: Workspace Home is an organized board library
 
-Workspace Home SHALL show a left rail with All boards (default), Today, Files, Templates when
-permitted, Categories and Labels, and a main area with Favorites and All boards. Every board in a
-view SHALL appear once; archived boards stay behind the show-archived control. Boards SHALL appear
-only as cards: a 2-column Favorites grid and a 3-column All boards grid, with no List view or
-layout toggle. The page SHALL NOT carry a stats strip, local Filter boards field, Sort or Organize
-controls.
+Workspace Home SHALL show a left rail (All boards, Today, Files, Templates when permitted,
+Categories, Labels) and a main area (Favorites, All boards). Every live board SHALL appear once;
+archived boards SHALL open from an **Archived** button at the right of the board-type filter row,
+never from rail controls. Boards SHALL appear only as cards: 2-column Favorites, 3-column All
+boards, with no stats strip, local search, Sort, Organize or layout toggle.
 
 #### Scenario: A band is selected
 
@@ -23,9 +22,23 @@ controls.
 
 #### Scenario: A board is archived
 
-- **WHEN** a board is archived and the archived control is off
-- **THEN** it is absent from the list
-- **AND** it remains available when archived boards are shown
+- **WHEN** a board is archived
+- **THEN** it leaves the live board list and favourites
+- **AND** the Archived button on the type-filter row names the archived count for the current selection and opens the archived view
+- **AND** the archived board can be opened read-only from there or unarchived back to the live list
+
+#### Scenario: Browsing archived boards in a category
+
+- **WHEN** a person selects Engineering and presses the Archived button on the type-filter row
+- **THEN** the page title names Engineering's archived boards and shows only archived boards in that category and selected band
+- **AND** a back action returns to Engineering's live boards
+- **AND** an archived board has an Unarchive action when the person may manage boards
+
+#### Scenario: Browsing all archived boards
+
+- **WHEN** a person with no category or label selected presses the Archived button
+- **THEN** the page title reads Archived boards and lists every archived board in the selected band
+- **AND** the same button sits to the right of All, Team, Program and Portfolio on their row
 
 #### Scenario: Opening Workspace Home
 
@@ -36,7 +49,7 @@ controls.
 #### Scenario: Narrowing and clearing
 
 - **WHEN** a person chooses a category or a label
-- **THEN** that single selection replaces the Workspace Home title with its name and shows only its boards
+- **THEN** that single selection replaces the Workspace Home title with its name and shows only its live boards
 - **AND** choosing the selected choice again returns to Workspace Home
 
 ### Requirement: Board kinds own fixed colours and icons
@@ -185,7 +198,7 @@ reading choices SHALL stay view state and SHALL NOT enter workspace data.
 - **THEN** the Templates destination opens
 - **AND** a reload keeps that destination
 
-#### Scenario: Sharing a filtered List reading
+#### Scenario: Sharing a filtered reading
 
 - **WHEN** a person reloads or returns to a Workspace Home selection reading filtered by category or label
 - **THEN** the same selection and board-type choice return and the title names the selection
@@ -210,32 +223,58 @@ SHALL remain this browser’s own.
 
 ### Requirement: Categories organize boards by org structure
 
-The rail SHALL list **Categories** with virtual **Uncategorized** first, then workspace categories
-in creation order, each with its board count in one aligned column. A board SHALL belong to at
-most one category; a deleted category SHALL leave its boards in Uncategorized. Selecting a
-category SHALL show that category's boards and replace the Workspace Home title with its name.
-Authorized people SHALL create, rename and delete categories without move up/down controls.
+The rail SHALL list Categories with General first, then workspace categories in creation order,
+each with a live count and no archived or edit icons. General is unchanged and undeletable,
+holding uncategorized boards. Each board has one category; deleting another moves its boards to
+General. Selecting a category shows its live boards and names the title. Authorized people create
+categories from the rail and rename or delete a non-General category from its selected view.
+
+#### Scenario: General is built in
+
+- **WHEN** a person opens Workspace Home or an empty workspace
+- **THEN** General is the first category and has no rename or delete controls or options menu in its view or the rail
+- **AND** boards without another category are counted under General
 
 #### Scenario: Filter by category and delete one
 
 - **WHEN** a person selects a category
-- **THEN** the title names that category and the cards show that category's boards, with Uncategorized available as the top choice
-- **WHEN** an authorized person deletes a category
-- **THEN** its boards appear under Uncategorized and no remove-loss confirmation removes the boards
+- **THEN** the title names that category and the cards show that category's live boards
+- **WHEN** an authorized person selects a non-General category and uses Delete from its options menu
+- **THEN** its boards appear under General and no remove-loss confirmation removes the boards
+
+#### Scenario: Category controls live in the category view
+
+- **WHEN** an authorized person selects a non-General category
+- **THEN** one subtle options button sits beside the title and Rename/Delete are not visible as separate buttons in the view or the rail
+- **AND** opening the options menu shows Rename and Delete
+- **AND** Rename opens an inline form that saves the new name and updates the view title
+
+#### Scenario: Every category can browse its archived boards
+
+- **WHEN** a person selects a category, including General, and presses the Archived button on the type-filter row
+- **THEN** only archived boards for that category are listed
+- **AND** unarchiving one moves it back to the category's live boards
 
 ### Requirement: Labels add cross-team context
 
-The rail SHALL list **Labels** with a colour dot and board count in the same aligned count column
-as categories; a board MAY carry any number of labels. Selecting a label SHALL show its tagged
-boards, replace the Workspace Home title with its name, and replace any other category or label
-selection — labels never multi-select. Deleting a label removes it from boards; authorized people
-SHALL create, rename, recolour and delete labels without reordering controls.
+The rail SHALL list Labels with a colour dot and board count in the same aligned column as
+categories, with no edit or delete icons; a board MAY carry any number of labels. Selecting a
+label SHALL show its tagged boards, replace the title with its name and replace any other
+selection — labels never multi-select. Deleting a label removes it from boards. Authorized people
+create labels from the rail and edit or delete a selected label from its selected view.
 
 #### Scenario: Combining labels with a category
 
 - **WHEN** a person selects a label while a category is selected
 - **THEN** the label selection replaces the category, the title names the label and only boards tagged with it remain
 - **AND** choosing a second label replaces the first label rather than selecting both
+
+#### Scenario: Label controls live in the label view
+
+- **WHEN** an authorized person selects a label
+- **THEN** one subtle options button sits beside the title and Edit/Delete are not visible as separate buttons in the view or the rail
+- **AND** opening the options menu shows Edit and Delete
+- **AND** Edit opens an inline form for the label's name and colour that saves back to the label view
 
 ### Requirement: Board templates are managed in Workspace Home
 
@@ -273,22 +312,22 @@ external fonts or tracking.
 ### Requirement: The command palette reaches workspace destinations
 
 The command palette SHALL offer **Workspace Home**, **Today** and **Files** from anywhere, and
-every workspace **Category** (including **Uncategorized**) and **Label**. Choosing a destination
-SHALL open it and close the palette; choosing a category or label SHALL open Workspace Home with
-that single selection, clearing the other selection and board-type filtering. Leaving an open board
-design draft SHALL still ask for confirmation first.
+every workspace **Category** (including **General**) and **Label**. Choosing a destination SHALL
+open it and close the palette; choosing a category or label SHALL open Workspace Home with that
+single live selection, clearing the other selection, archived-board browsing and board-type
+filtering. Leaving an open board design draft SHALL still ask for confirmation first.
 
 #### Scenario: Workspace places from anywhere
 
 - **WHEN** a person opens the command palette from a board and chooses Today or Files
 - **THEN** that workspace view opens and the palette closes
-- **AND** Workspace Home opens the unfiltered board library
+- **AND** Workspace Home opens the unfiltered live board library
 
 #### Scenario: A category or label from the palette
 
 - **WHEN** a person chooses Engineering or Customer-facing in the command palette
-- **THEN** Workspace Home opens with that category or label as its title and single selection
-- **AND** the other selection is cleared
+- **THEN** Workspace Home opens with that category or label as its live title and single selection
+- **AND** the other selection, archived-board browsing and type filter are cleared
 
 #### Scenario: Leaving a board design draft
 
@@ -382,15 +421,21 @@ Workspace settings SHALL carry the heading **Workspace settings** and its tabs. 
 
 ### Requirement: Workspace page titles carry a place icon
 
-Each workspace page title SHALL show an icon tile beside its text identifying the kind of place:
+Each workspace page title SHALL show an icon tile beside its text identifying the place:
 LayoutGrid for Workspace Home, LayoutTemplate for Templates, CalendarCheck for Today, Paperclip for
-Files, Settings for Workspace settings, Building2 for a category, FileText for Uncategorized, and a
-Tag with the label's colour dot for a label. The icon SHALL be hidden from assistive technology.
+Files, Settings for Workspace settings, Archive for the archived-board view, Building2 for a
+category, and a Tag with the label's colour dot for a label. The icon SHALL be hidden from assistive
+technology; the title SHALL use the largest display type step on the page.
 
 #### Scenario: A category selection title
 
 - **WHEN** a person selects a category on Workspace Home
 - **THEN** the title names the category with a Building2 icon beside it
+
+#### Scenario: An archived-board view title
+
+- **WHEN** a person opens the archived-board view from the Archived button
+- **THEN** the title names the selection's archived boards or Archived boards with an Archive icon beside it
 
 #### Scenario: A label selection title
 
@@ -403,14 +448,45 @@ Tag with the label's colour dot for a label. The icon SHALL be hidden from assis
 - **THEN** the title carries the matching CalendarCheck, Paperclip or Settings icon
 - **AND** the heading's accessible name is only its title text
 
+#### Scenario: The page title leads the type scale
+
+- **WHEN** a workspace page renders its title beside section headings, cards and controls
+- **THEN** the title's font size is larger than every other text size on that page
+
 ### Requirement: Templates has its own page title
 
 When Templates is active the page title SHALL read **Templates** with the LayoutTemplate icon,
 regardless of any previous category or label selection. Opening Templates from the rail SHALL
-clear the board selection.
+clear the board selection, including archived-board browsing.
 
 #### Scenario: Opening Templates from a category
 
-- **WHEN** a person selects Uncategorized and then opens Templates from the rail
+- **WHEN** a person selects General and then opens Templates from the rail
 - **THEN** the page title reads Templates with the LayoutTemplate icon
-- **AND** the previous category selection is cleared
+- **AND** the previous category selection and archived-board browsing are cleared
+
+### Requirement: The Home filter row and rail stay readable and Archived toggles back
+
+Workspace Home's board-type filter row buttons (**All**, **Team**, **Program**, **Portfolio**,
+**Archived**) SHALL use body-size labels. The **Archived** button SHALL always display the
+archived-board count and, while archived boards are shown, SHALL become a **Back to <selection or
+boards>** button that returns to the live selection. The desktop rail SHALL give category and label
+names room to display in full, exposing any genuinely longer name as a tooltip.
+
+#### Scenario: The Archived button counts and transforms
+
+- **WHEN** a person opens Workspace Home and archives a board
+- **THEN** the Archived button shows a counter including zero before and the new count after
+- **AND** pressing it while archived changes its label to Back to Engineering or Back to boards
+- **AND** pressing that Back to button returns to the live selection
+
+#### Scenario: Filter row readability
+
+- **WHEN** a person reads the All, Team, Program, Portfolio and Archived buttons
+- **THEN** each uses the body text size rather than the micro size
+- **AND** Archived is on the same row at the right of the type filters
+
+#### Scenario: Rail names are readable
+
+- **WHEN** the rail shows workspace categories and labels on a desktop width
+- **THEN** ordinary names such as Engineering, Customer Success, Finance & Operations, Customer-facing and Q4 planning are not clipped

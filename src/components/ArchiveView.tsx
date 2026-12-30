@@ -47,6 +47,7 @@ export function ArchiveView() {
     .sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0))
 
   if (!board) return null
+  const boardArchived = Boolean(board.archived)
   const emptyLine = `Nothing archived on this board${q ? ' matches your search' : ' yet'}.`
 
   return (
@@ -63,7 +64,8 @@ export function ArchiveView() {
             <div className="text-meta text-slate-600">
               Finished work is archived; unfinished delivery work is cancelled and discovery options
               are discarded — either way it leaves this board and stays restorable. Only work filed
-              from this board is listed.
+              from this board is listed.{' '}
+              {boardArchived && 'This board is archived, so its archive is read-only until the board is unarchived.'}
             </div>
           </div>
           <div className="ml-auto flex items-center gap-3 phone:ml-0 phone:w-full">
@@ -102,7 +104,7 @@ export function ArchiveView() {
                         {item.archivedAt && <span>Archived {new Date(item.archivedAt).toLocaleDateString()}</span>}
                       </>
                     }
-                    actions={<RestoreButton onRestore={() => unarchiveItem(item.id)} />}
+                    actions={!boardArchived ? <RestoreButton onRestore={() => unarchiveItem(item.id)} /> : undefined}
                   />
                 )
               })}
@@ -150,7 +152,7 @@ export function ArchiveView() {
                       {item.archivedAt ? new Date(item.archivedAt).toLocaleDateString() : '—'}
                     </td>
                     <td className="px-4 py-2.5 text-right">
-                      <RestoreButton onRestore={() => unarchiveItem(item.id)} />
+                      {!boardArchived && <RestoreButton onRestore={() => unarchiveItem(item.id)} />}
                     </td>
                   </tr>
                 )

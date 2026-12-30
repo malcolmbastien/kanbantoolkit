@@ -6,7 +6,7 @@ import { promoteToInitiative as promoteCard } from '@/domain/promote'
 import { commitOption as commitOptionOperation, type CommitOutcome } from '@/domain/commit'
 import { criterionTextOf, MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, openCriteria, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
 import { boardTags, canDesignBoard, canLinkWorkflow, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, initiativeCategoryById, initiativesCarryingCategory, isAggregating, isPortfolio, duplicateBoard as copyBoardDesign, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
-import { pruneBoardLabelIds, sameCategoryName, sameLabelName, UNFILED_CATEGORY, UNFILED_CATEGORY_NAME } from '@/domain/boardOrganization'
+import { ensureGeneralCategory, GENERAL_CATEGORY_ID, GENERAL_CATEGORY_NAME, pruneBoardLabelIds, sameCategoryName, sameLabelName } from '@/domain/boardOrganization'
 import { canDepend, canPlaceInSection, decompositionParent, descendants, inDiscovery, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
   canRemoveFlow,
@@ -22,6 +22,7 @@ import {
   nextFlowName,
 } from '@/domain/flows'
 import { isTypeIconKey } from '@/domain/typeIcons'
+import { itemOnArchivedBoard } from '@/domain/archivedBoard'
 import { isIsoDay, targetWindowReversed } from '@/domain/dates'
 import {
   applySchedulePatch,
@@ -303,6 +304,8 @@ export interface ViewState {
   /** Workspace Home's reading: type, category and single label selection. View state only. */
   homeBand: BoardBand | 'all'
   homeCategoryId: string | null
+  /** Browse archived boards in the current category/label/band selection instead of its live boards. */
+  homeArchived: boolean
   homeLabelIds: string[]
   /** Show Today — the workspace's daily reading. */
   showToday: boolean
@@ -580,6 +583,7 @@ export interface Actions {
   setHomeTab: (tab: 'boards' | 'templates') => void
   setHomeBand: (band: BoardBand | 'all') => void
   setHomeCategory: (categoryId: string | null) => void
+  setHomeArchived: (archived: boolean) => void
   setHomeLabelIds: (labelIds: string[]) => void
   toggleHomeLabel: (labelId: string) => void
   clearHomeFilters: () => void
@@ -1092,6 +1096,24 @@ function snapshotFilters(f: CardFilters): CardFilters {
   }
 }
 
+/** Whether a board is archived, and therefore read-only for every write. */
+function boardLocked(state: Pick<Store, 'boards'>, boardId: string | undefined): boolean {
+  return Boolean(state.boards.find((board) => board.id === boardId)?.archived)
+}
+
+/** Whether an item sits on any archived board, and is therefore read-only. */
+function itemLocked(state: Pick<Store, 'boards' | 'placements'>, itemId: string): boolean {
+  return itemOnArchivedBoard(state.boards, state.placements, itemId)
+}
+
+function lockedBoardOfFlow(state: Pick<Store, 'boards' | 'flows'>, flowId: string): boolean {
+  return boardLocked(state, state.flows.find((flow) => flow.id === flowId)?.boardId)
+}
+
+function lockedBoardOfLane(state: Pick<Store, 'boards' | 'lanes'>, laneId: string): boolean {
+  return boardLocked(state, state.lanes.find((lane) => lane.id === laneId)?.boardId)
+}
+
 export const useStore = create<Store>()(
   persist(
     (set, get) => ({
@@ -1554,6 +1576,8 @@ export const useStore = create<Store>()(
         // A board with nowhere to put them cannot take them, and doing nothing is better than
         // dropping the cards on the floor. Moving a board to itself is not a move.
         if (targetBoardId === fromBoardId) return
+        // Archived boards are read-only at both ends of a move.
+        if (boardLocked(state, fromBoardId) || boardLocked(state, targetBoardId)) return
         // Discovery work is contained to its own board: an option is committed on this board, never
         // carried to another board as a card.
         const discoveryFlowIds = new Set(
@@ -1643,6 +1667,7 @@ export const useStore = create<Store>()(
       moveCardsToLane: (itemIds, laneId, index, boardId) => {
         const state = get()
         const sourceBoardId = boardId ?? state.boardId
+        if (boardLocked(state, sourceBoardId) || lockedBoardOfLane(state, laneId)) return false
         const ids = itemIds.filter((id, position) => itemIds.indexOf(id) === position)
         if (ids.length === 0) return false
         // One snapshot, advanced by each accepted move, is the whole transaction. Nothing is
@@ -1864,7 +1889,7 @@ export const useStore = create<Store>()(
       setExternalLink: (itemId, label, url) => {
         const state = get()
         const item = state.items.find((i) => i.id === itemId)
-        if (!item || item.archived) return false
+        if (!item || item.archived || itemLocked(state, itemId)) return false
         const cleanLabel = label.trim()
         const address = safeExternalUrl(url)
         // An empty address means no link, and both fields go together: a label pointing nowhere is
@@ -1934,7 +1959,8 @@ export const useStore = create<Store>()(
 
       deleteItems: (itemIds) => {
         const state = get()
-        const ids = new Set(itemIds)
+        const ids = new Set(itemIds.filter((id) => !itemLocked(state, id)))
+        if (ids.size === 0) return
         set({
           items: state.items.filter((i) => !ids.has(i.id)),
           placements: state.placements.filter((p) => !ids.has(p.itemId)),
@@ -1953,6 +1979,10 @@ export const useStore = create<Store>()(
       beginEdit: () => {
         const s = get()
         if (s.editMode || s.objectiveDraft) return
+        if (boardLocked(s, s.boardId)) {
+          announce('Archived boards are read-only.')
+          return
+        }
         // A portfolio has no design of its own to shape: its objectives are its shape, and they are
         // made in the strategy map. Refused here rather than only hidden, so no entry point — the
         // toolbar, the palette or a `?edit` link — can open an edit mode with nothing to act on.
@@ -1972,6 +2002,7 @@ export const useStore = create<Store>()(
       beginObjectiveEdit: () => {
         const state = get()
         if (state.objectiveDraft) return
+        if (boardLocked(state, state.boardId)) return
         const board = state.boards.find((b) => b.id === state.boardId)
         if (!board || board.band !== 'portfolio') return
         set({
@@ -2003,7 +2034,11 @@ export const useStore = create<Store>()(
         })
       },
       cancelObjectiveEdit: () => set({ objectiveDraft: null }),
-      toggleBoardSettings: () => set({ showBoardSettings: !get().showBoardSettings }),
+      toggleBoardSettings: () => {
+        const state = get()
+        if (!state.showBoardSettings && boardLocked(state, state.boardId)) return
+        set({ showBoardSettings: !state.showBoardSettings })
+      },
       // My work is a secondary sidebar: it opens beside whatever work is being read, and closing
       // it leaves the card, filter or activity panel where it was.
       setMyWork: (v) => set({ showMyWork: v }),
@@ -2070,10 +2105,14 @@ export const useStore = create<Store>()(
           ...(v ? { showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showSearch: false } : {}),
         })
       },
-      // The Work map reads a team board's own initiatives and people: programme and portfolio
-      // boards coordinate work elsewhere, so a link or old state asking for one stays put.
+      // A team board's Work map reads its own initiatives and people; a program board's reads how
+      // teams connect to its own initiatives. A portfolio has neither, so a link or old state
+      // asking for one there stays on its strategy map.
       setWorkMap: (v) => {
-        if (v && get().boards.find((board) => board.id === get().boardId)?.band !== 'team') return
+        if (v) {
+          const band = get().boards.find((board) => board.id === get().boardId)?.band
+          if (band !== 'team' && band !== 'program') return
+        }
         set({
           showWorkMap: v,
           ...(v
@@ -2235,6 +2274,7 @@ export const useStore = create<Store>()(
       setHomeTab: (homeTab) => set({ homeTab }),
       setHomeBand: (homeBand) => set({ homeBand }),
       setHomeCategory: (homeCategoryId) => set({ homeCategoryId }),
+      setHomeArchived: (homeArchived) => set({ homeArchived }),
       setHomeLabelIds: (homeLabelIds) => {
         const unique = [...new Set(homeLabelIds)]
         set({ homeLabelIds: unique.length > 0 ? [unique[unique.length - 1]] : [] })
@@ -2243,7 +2283,7 @@ export const useStore = create<Store>()(
         const selected = get().homeLabelIds
         set({ homeLabelIds: selected.includes(labelId) ? [] : [labelId] })
       },
-      clearHomeFilters: () => set({ homeBand: 'all', homeCategoryId: null, homeLabelIds: [] }),
+      clearHomeFilters: () => set({ homeBand: 'all', homeCategoryId: null, homeLabelIds: [], homeArchived: false }),
       setBoards: (v) =>
         set({
           showBoards: v,
@@ -2440,6 +2480,7 @@ export const useStore = create<Store>()(
 
       addLinkedWorkflow: (parentId, boardId, flowId) => {
         const state = get()
+        if (boardLocked(state, parentId)) return
         if (!canLinkWorkflow(state.boards, state.flows, parentId, boardId, flowId)) return
         set({
           boards: state.boards.map((b) =>
@@ -2456,6 +2497,7 @@ export const useStore = create<Store>()(
         )
       },
       removeLinkedWorkflow: (parentId, boardId, flowId) => {
+        if (boardLocked(get(), parentId)) return
         set({
           boards: get().boards.map((b) =>
             b.id === parentId
@@ -2476,6 +2518,7 @@ export const useStore = create<Store>()(
         get().addLinkedWorkflow(parentId, childId, flow.id)
       },
       removeLinkedBoard: (parentId, childId) => {
+        if (boardLocked(get(), parentId)) return
         set({
           boards: get().boards.map((b) =>
             b.id === parentId
@@ -2553,6 +2596,15 @@ export const useStore = create<Store>()(
         if (!Array.isArray(data.boardTemplates) || (data.boardTemplates as unknown[]).length === 0) {
           data.boardTemplates = vocabulary.boardTemplates
         }
+        // Every workspace has the built-in General category, and every board belongs to one.
+        const importedCategories = ensureGeneralCategory(Array.isArray(data.boardCategories) ? (data.boardCategories as import('@/domain/types').BoardCategory[]) : [])
+        data.boardCategories = importedCategories
+        const importedCategoryIds = new Set(importedCategories.map((category) => category.id))
+        data.boards = (data.boards as Board[]).map((board) => ({
+          ...board,
+          boardCategoryId:
+            board.boardCategoryId && importedCategoryIds.has(board.boardCategoryId) ? board.boardCategoryId : GENERAL_CATEGORY_ID,
+        }))
         const boards = data.boards as { id: string }[]
         if (boards.length === 0 && !options?.allowEmpty) return
         const ids = new Set(boards.map((b) => b.id))
@@ -2660,8 +2712,9 @@ export const useStore = create<Store>()(
 
       addBoardCategory: (name) => {
         const label = name.trim().slice(0, 80)
-        const categories = get().boardCategories
-        const reserved = label.toLowerCase() === UNFILED_CATEGORY_NAME.toLowerCase() || label.toLowerCase() === 'unfiled'
+        const categories = ensureGeneralCategory(get().boardCategories)
+        const reserved =
+          label.toLowerCase() === GENERAL_CATEGORY_NAME.toLowerCase() || label.toLowerCase() === 'unfiled'
         if (!label || reserved) return undefined
         if (sameCategoryName(label, categories)) return undefined
         const id = uid()
@@ -2670,42 +2723,40 @@ export const useStore = create<Store>()(
       },
       renameBoardCategory: (id, name) => {
         const label = name.trim().slice(0, 80)
-        const categories = get().boardCategories
+        const categories = ensureGeneralCategory(get().boardCategories)
         const current = categories.find((category) => category.id === id)
-        const reserved = label.toLowerCase() === UNFILED_CATEGORY_NAME.toLowerCase() || label.toLowerCase() === 'unfiled'
-        if (!current || !label || reserved) return false
+        const reserved =
+          label.toLowerCase() === GENERAL_CATEGORY_NAME.toLowerCase() || label.toLowerCase() === 'unfiled'
+        if (!current || id === GENERAL_CATEGORY_ID || !label || reserved) return false
         if (sameCategoryName(label, categories, id)) return false
         set({ boardCategories: categories.map((category) => (category.id === id ? { ...category, name: label } : category)) })
         return true
       },
       removeBoardCategory: (id) => {
+        if (id === GENERAL_CATEGORY_ID) return
         if (!get().boardCategories.some((category) => category.id === id)) return
         set({
-          boardCategories: get().boardCategories.filter((category) => category.id !== id),
+          boardCategories: ensureGeneralCategory(get().boardCategories.filter((category) => category.id !== id)),
           boards: get().boards.map((board) => {
-            if (board.boardCategoryId !== id) return board
-            const { boardCategoryId: _removed, ...rest } = board
-            return rest
+            if (board.boardCategoryId !== id || board.archived) return board
+            return { ...board, boardCategoryId: GENERAL_CATEGORY_ID }
           }),
         })
       },
       setBoardCategory: (boardId, categoryId) => {
         const state = get()
         const board = state.boards.find((candidate) => candidate.id === boardId)
-        if (!board) return false
+        if (!board || board.archived) return false
+        const categories = ensureGeneralCategory(state.boardCategories)
         const resolved =
-          categoryId && categoryId !== UNFILED_CATEGORY && state.boardCategories.some((category) => category.id === categoryId)
+          categoryId && categories.some((category) => category.id === categoryId)
             ? categoryId
-            : undefined
+            : GENERAL_CATEGORY_ID
         set({
-          boards: state.boards.map((candidate) => {
-            if (candidate.id !== boardId) return candidate
-            if (resolved === undefined) {
-              const { boardCategoryId: _removed, ...rest } = candidate
-              return rest
-            }
-            return { ...candidate, boardCategoryId: resolved }
-          }),
+          boardCategories: categories,
+          boards: state.boards.map((candidate) =>
+            candidate.id === boardId ? { ...candidate, boardCategoryId: resolved } : candidate,
+          ),
         })
         return true
       },
@@ -2735,14 +2786,16 @@ export const useStore = create<Store>()(
         set({
           boardLabels: labels,
           boards: get().boards.map((board) =>
-            board.labelIds?.includes(id) ? { ...board, labelIds: pruneBoardLabelIds(board.labelIds, labels) } : board,
+            !board.archived && board.labelIds?.includes(id)
+              ? { ...board, labelIds: pruneBoardLabelIds(board.labelIds, labels) }
+              : board,
           ),
         })
       },
       setBoardLabels: (boardId, labelIds) => {
         const state = get()
         const board = state.boards.find((candidate) => candidate.id === boardId)
-        if (!board) return false
+        if (!board || board.archived) return false
         const next = pruneBoardLabelIds(labelIds, state.boardLabels)
         set({
           boards: state.boards.map((candidate) => {
@@ -2771,6 +2824,7 @@ export const useStore = create<Store>()(
           id: boardId,
           name,
           band: resolvedBand,
+          boardCategoryId: GENERAL_CATEGORY_ID,
           description: '',
           ...(resolvedBand === 'program' ? { linkedWorkflows: [] } : {}),
           // A board keeps its categories as its own vocabulary, so a template's labels are minted
@@ -2924,6 +2978,7 @@ export const useStore = create<Store>()(
       removeBoard: (id) => {
         const state = get()
         if (state.boards.length <= 1) return
+        if (boardLocked(state, id)) return
         const laneIds = new Set(state.lanes.filter((l) => l.boardId === id).map((l) => l.id))
         const boards = state.boards
           .filter((b) => b.id !== id)
@@ -2948,8 +3003,11 @@ export const useStore = create<Store>()(
       },
 
       archiveBoard: (id) => {
+        const state = get()
+        const board = state.boards.find((b) => b.id === id)
+        if (!board || board.archived) return
         set({
-          boards: get().boards.map((b) => (b.id === id ? { ...b, archived: true, archivedAt: Date.now() } : b)),
+          boards: state.boards.map((b) => (b.id === id ? { ...b, archived: true, archivedAt: Date.now() } : b)),
         })
         recordBoardChange(id, 'archived the board')
       },
@@ -3010,6 +3068,7 @@ export const useStore = create<Store>()(
           id: boardId,
           name: plan.boardName,
           band: 'team',
+          boardCategoryId: GENERAL_CATEGORY_ID,
           description: `Imported from ${plan.source}.`,
           defaultCardTypeId: plan.defaultTypeId,
           ...(laneIdOf.get(firstLaneKey) ? { defaultDropLaneId: laneIdOf.get(firstLaneKey)! } : {}),
@@ -3080,30 +3139,39 @@ export const useStore = create<Store>()(
       },
 
       renameBoard: (id, name) => {
-        const board = get().boards.find((b) => b.id === id)
-        set({ boards: get().boards.map((b) => (b.id === id ? { ...b, name } : b)) })
+        const state = get()
+        if (boardLocked(state, id)) return
+        const board = state.boards.find((b) => b.id === id)
+        set({ boards: state.boards.map((b) => (b.id === id ? { ...b, name } : b)) })
         if (board && board.name !== name) recordBoardChange(id, `renamed the board to “${name}”`)
       },
       setBoardDescription: (id, description) => {
-        set({ boards: get().boards.map((b) => (b.id === id ? { ...b, description } : b)) })
+        const state = get()
+        if (boardLocked(state, id)) return
+        set({ boards: state.boards.map((b) => (b.id === id ? { ...b, description } : b)) })
         recordBoardChange(id, 'changed the board description')
       },
       setBoardBand: () => false,
       setBoardDefaultCardType: (id, defaultCardTypeId) => {
-        set({ boards: get().boards.map((b) => (b.id === id ? { ...b, defaultCardTypeId } : b)) })
+        const state = get()
+        if (boardLocked(state, id)) return
+        set({ boards: state.boards.map((b) => (b.id === id ? { ...b, defaultCardTypeId } : b)) })
         recordBoardChange(id, 'changed the default card type')
       },
 
       setBoardDefaultDropLane: (id, defaultDropLaneId) => {
-        set({ boards: get().boards.map((b) => (b.id === id ? { ...b, defaultDropLaneId } : b)) })
+        const state = get()
+        if (boardLocked(state, id)) return
+        set({ boards: state.boards.map((b) => (b.id === id ? { ...b, defaultDropLaneId } : b)) })
         recordBoardChange(id, 'changed the default drop column')
       },
 
       setBoardWipEnforcement: (id, wipEnforcement) => {
-        const board = get().boards.find((b) => b.id === id)
+        const state = get()
+        const board = state.boards.find((b) => b.id === id)
         // Only a team board makes the cards flows a WIP policy governs; linked cards bands on a
         // program board follow the owning board's policy, so a stale caller cannot set one there.
-        if (!board || board.band !== 'team') return
+        if (!board || board.band !== 'team' || board.archived) return
         set({ boards: get().boards.map((b) => (b.id === id ? { ...b, wipEnforcement } : b)) })
         recordBoardChange(id, `changed the WIP policy to ${wipEnforcement}`)
       },
@@ -3113,7 +3181,7 @@ export const useStore = create<Store>()(
         const board = state.boards.find((b) => b.id === state.boardId)
         // A coordination board has no cards flow and cannot be given one: it aggregates work, and
         // the cards it would hold belong to the teams below it.
-        if (!board || isAggregating(board)) return undefined
+        if (!board || isAggregating(board) || board.archived) return undefined
         const flowId = uid()
         const label = name?.trim() || nextFlowName(state.flows, board.id)
         // Its own tree, starting where every flow starts: the four typed columns, one cell each.
@@ -3133,7 +3201,7 @@ export const useStore = create<Store>()(
       copyCardsFlow: (flowId) => {
         const state = get()
         const source = state.flows.find((flow) => flow.id === flowId)
-        if (!source) return undefined
+        if (!source || boardLocked(state, source.boardId)) return undefined
         const copy = copyCardsFlowOperation(source, state.flows, state.lanes, uid)
         if (!copy) return undefined
         set({ flows: [...state.flows, copy.flow], lanes: [...state.lanes, ...copy.lanes] })
@@ -3145,7 +3213,7 @@ export const useStore = create<Store>()(
         const state = get()
         const label = name.trim()
         // The rule is the domain's, so the control that shows and the action that runs agree.
-        if (!label || !canRenameFlow(state.flows, flowId, state.boards)) return false
+        if (!label || lockedBoardOfFlow(state, flowId) || !canRenameFlow(state.flows, flowId, state.boards)) return false
         set({ flows: state.flows.map((f) => (f.id === flowId ? { ...f, name: label } : f)) })
         const boardId = state.flows.find((f) => f.id === flowId)?.boardId
         if (boardId) recordBoardChange(boardId, `renamed a workflow to “${label}”`)
@@ -3155,7 +3223,7 @@ export const useStore = create<Store>()(
       setFlowDescription: (flowId, description) => {
         const state = get()
         const flow = state.flows.find((f) => f.id === flowId)
-        if (!flow) return
+        if (!flow || boardLocked(state, flow.boardId)) return
         const text = description.trim().slice(0, FLOW_DESCRIPTION_LIMIT)
         // An unchanged line is not a design change, and saying so twice would make the structure
         // sync send the same document again.
@@ -3173,7 +3241,7 @@ export const useStore = create<Store>()(
       setFlowColor: (flowId, color) => {
         const state = get()
         const flow = state.flows.find((f) => f.id === flowId)
-        if (!flow || !isFlowColor(color) || flow.color?.toLowerCase() === color.toLowerCase()) return
+        if (!flow || boardLocked(state, flow.boardId) || !isFlowColor(color) || flow.color?.toLowerCase() === color.toLowerCase()) return
         set({ flows: state.flows.map((f) => (f.id === flowId ? { ...f, color } : f)) })
         recordBoardChange(flow.boardId, `changed the colour of the workflow “${flow.name}”`)
       },
@@ -3181,7 +3249,7 @@ export const useStore = create<Store>()(
       setFlowIcon: (flowId, icon) => {
         const state = get()
         const flow = state.flows.find((f) => f.id === flowId)
-        if (!flow) return
+        if (!flow || boardLocked(state, flow.boardId)) return
         const next = icon && isTypeIconKey(icon) ? icon : undefined
         if ((flow.icon ?? undefined) === next) return
         set({
@@ -3198,7 +3266,7 @@ export const useStore = create<Store>()(
       moveFlow: (flowId, delta) => {
         const state = get()
         const flow = state.flows.find((f) => f.id === flowId)
-        if (!flow || !canReorderFlow(state.flows, flowId)) return false
+        if (!flow || boardLocked(state, flow.boardId) || !canReorderFlow(state.flows, flowId)) return false
         const siblings = cardsFlows(state.flows, flow.boardId)
         const from = siblings.findIndex((f) => f.id === flowId)
         const to = from + delta
@@ -3215,6 +3283,7 @@ export const useStore = create<Store>()(
 
       removeFlow: (flowId) => {
         const state = get()
+        if (lockedBoardOfFlow(state, flowId)) return false
         if (!canRemoveFlow(state.flows, flowId, state.lanes, state.placements)) return false
         const flow = state.flows.find((f) => f.id === flowId)!
         set({
@@ -3245,6 +3314,7 @@ export const useStore = create<Store>()(
 
       addCard: ({ boardId, typeId, laneId, title, parentId }) => {
         const state = get()
+        if (boardLocked(state, boardId) || lockedBoardOfLane(state, laneId)) return
         const id = uid()
         // The parent is judged against a graph that already holds the card, so the domain's own
         // rule answers — and a refused parent creates nothing rather than a fragment.
@@ -3297,6 +3367,7 @@ export const useStore = create<Store>()(
 
       promoteToInitiative: (itemId) => {
         const state = get()
+        if (itemLocked(state, itemId)) return false
         const outcome = promoteCard(
           itemId,
           state.boardId,
@@ -3337,6 +3408,9 @@ export const useStore = create<Store>()(
 
       commitOption: (itemId, boardId, targetFlowId, reason) => {
         const state = get()
+        if (boardLocked(state, boardId) || itemLocked(state, itemId)) {
+          return { kind: 'refused', refusal: { code: 'no_target', message: 'this board is archived and read-only' } }
+        }
         const outcome = commitOptionOperation(
           {
             items: state.items,
@@ -3394,6 +3468,9 @@ export const useStore = create<Store>()(
         const state = get()
         const ids = [...new Set(itemIds)]
         if (ids.length === 0) return { kind: 'refused', itemId: '', message: 'no options selected' }
+        if (boardLocked(state, boardId) || ids.some((id) => itemLocked(state, id))) {
+          return { kind: 'refused', itemId: ids[0] ?? '', message: 'this board is archived and read-only' }
+        }
         let slice = {
           items: state.items,
           boards: state.boards,
@@ -3477,6 +3554,7 @@ export const useStore = create<Store>()(
       },
 
       addInitiativeCategory: (boardId, name, color, icon) => {
+        if (boardLocked(get(), boardId)) return
         const trimmed = name.trim()
         // Nothing may be called None: None is the *absence* of a category, so a category with that
         // name would be a second thing meaning the same, and the picker could not tell them apart.
@@ -3498,6 +3576,7 @@ export const useStore = create<Store>()(
       },
 
       updateInitiativeCategory: (boardId, id, patch) => {
+        if (boardLocked(get(), boardId)) return
         // The same guard as `addInitiativeCategory`: renaming a category to None is refused too.
         const next = patch.name === undefined ? patch : { ...patch, name: patch.name.trim() }
         if (next.name !== undefined && /^none$/i.test(next.name)) return
@@ -3518,6 +3597,7 @@ export const useStore = create<Store>()(
 
       removeInitiativeCategory: (boardId, id) => {
         const state = get()
+        if (boardLocked(state, boardId)) return
         // In use: refused, and the settings panel says how many carry it. Nothing is blanked
         // behind anyone's back — the items keep saying what they said.
         if (initiativesCarryingCategory(state.items, id) > 0) return
@@ -3548,6 +3628,7 @@ export const useStore = create<Store>()(
       },
 
       addTag: (boardId, name, color, icon) => {
+        if (boardLocked(get(), boardId)) return undefined
         const trimmed = name.trim()
         if (!trimmed) return undefined
         // The id comes back so a caller can apply the tag it just defined — defining and using it
@@ -3561,6 +3642,7 @@ export const useStore = create<Store>()(
       },
 
       updateTag: (boardId, id, patch) => {
+        if (boardLocked(get(), boardId)) return
         const next = patch.name === undefined ? patch : { ...patch, name: patch.name.trim() }
         if (next.name !== undefined && !next.name) return
         set({
@@ -3573,6 +3655,7 @@ export const useStore = create<Store>()(
 
       removeTag: (boardId, id) => {
         const state = get()
+        if (boardLocked(state, boardId)) return
         const tag = (state.boards.find((b) => b.id === boardId)?.tags ?? []).find((t) => t.id === id)
         if (!tag) return
         // Deleting a tag takes it off every item that wears it, in the same set as the
@@ -3627,6 +3710,7 @@ export const useStore = create<Store>()(
       duplicateCard: (itemId, boardId) => {
         const state = get()
         const sourceBoardId = boardId ?? state.boardId
+        if (itemLocked(state, itemId)) return undefined
         const src = state.items.find((i) => i.id === itemId)
         const at = placementOn(state.placements, itemId, sourceBoardId)
         // No cell, no copy. A card read inside another board's band, or opened from a surface
@@ -3683,6 +3767,7 @@ export const useStore = create<Store>()(
 
       moveCard: (itemId, boardId, laneId, opts) => {
         const state = get()
+        if (lockedBoardOfLane(state, laneId) || itemLocked(state, itemId)) return false
         // The rule is `src/domain/move.ts` — the same one `/api/v1` and an agent's `move_item` ask.
         // What is the store's own is what a person hears and what the prompt holds.
         const outcome = moveCardOperation(
@@ -3790,6 +3875,7 @@ export const useStore = create<Store>()(
        */
       reorderCard: (itemId, delta) => {
         const state = get()
+        if (itemLocked(state, itemId)) return
         const placement = state.placements.find((p) => p.itemId === itemId && p.boardId === state.boardId)
         if (!placement) return
         const ordered = placementsInOrder(
@@ -3822,6 +3908,7 @@ export const useStore = create<Store>()(
        */
       moveCardToIndex: (itemId, boardId, laneId, index) => {
         const state = get()
+        if (lockedBoardOfLane(state, laneId) || itemLocked(state, itemId)) return
         const moving = state.placements.find((p) => p.itemId === itemId && p.boardId === boardId)
         if (!moving) return
         // Dropping a card where it already is lands it at a *position*, not in a new cell, so
@@ -3838,6 +3925,7 @@ export const useStore = create<Store>()(
 
       moveInitiative: (itemId, boardId, laneId) => {
         const state = get()
+        if (lockedBoardOfLane(state, laneId) || itemLocked(state, itemId)) return
         // The same operation the cards workflow uses — one rule, two workflows: the section an
         // initiative's work derives is what a move may never cross.
         const outcome = moveInitiativeOperation(
@@ -3882,6 +3970,7 @@ export const useStore = create<Store>()(
       // not a place an initiative can go.
       moveInitiativeToIndex: (itemId, boardId, laneId, index) => {
         const state = get()
+        if (lockedBoardOfLane(state, laneId) || itemLocked(state, itemId)) return
         const target = state.lanes.find((l) => l.id === laneId)
         if (!target || kindOf(state.flows, target.flowId) !== 'initiatives') return
         if (!isLeaf(state.lanes, laneId)) return
@@ -3903,7 +3992,7 @@ export const useStore = create<Store>()(
       setItemFields: (id, patch) => {
         const state = get()
         const current = state.items.find((item) => item.id === id)
-        if (!current) return false
+        if (!current || itemLocked(state, id)) return false
         // Dates are doors like every other write: a malformed day is refused, and a target window
         // never runs backwards. A side left empty is open-ended; equal days are a one-day plan.
         for (const key of ['targetStartDate', 'targetEndDate', 'dueDate'] as const) {
@@ -3959,6 +4048,10 @@ export const useStore = create<Store>()(
           }
           if (current.archived) {
             announce(`“${current.title}” is filed away; restore it before changing its dates.`)
+            return false
+          }
+          if (itemLocked(state, id)) {
+            announce(`“${current.title}” is on an archived board; unarchive the board before changing its dates.`)
             return false
           }
           const held = heldByOther(locks, id)
@@ -4058,7 +4151,7 @@ export const useStore = create<Store>()(
       splitLane: (laneId, orientation, count = 2) => {
         const state = get()
         const lane = state.lanes.find((l) => l.id === laneId)
-        if (!lane) return
+        if (!lane || boardLocked(state, lane.boardId)) return
         // The kernel carries the rulebook; the board adds only what a Lane carries beyond a node.
         const { nodes, created, firstChildId } = splitLaneNodes(state.lanes, laneId, orientation, uid, count)
         if (created.length === 0) return
@@ -4079,21 +4172,25 @@ export const useStore = create<Store>()(
       },
 
       setLaneOrientation: (laneId, orientation) => {
-        const lane = get().lanes.find((l) => l.id === laneId)
-        set({ lanes: setLaneOrientationNode(get().lanes, laneId, orientation) })
+        const state = get()
+        const lane = state.lanes.find((l) => l.id === laneId)
+        if (lane && boardLocked(state, lane.boardId)) return
+        set({ lanes: setLaneOrientationNode(state.lanes, laneId, orientation) })
         if (lane) recordBoardChange(lane.boardId, `changed “${lane.name || 'the lane'}” to ${orientation}`)
       },
 
       moveLane: (laneId, delta) => {
-        const lane = get().lanes.find((l) => l.id === laneId)
-        set({ lanes: moveLaneNode(get().lanes, laneId, delta) })
+        const state = get()
+        const lane = state.lanes.find((l) => l.id === laneId)
+        if (lane && boardLocked(state, lane.boardId)) return
+        set({ lanes: moveLaneNode(state.lanes, laneId, delta) })
         if (lane) recordBoardChange(lane.boardId, `moved the lane “${lane.name || 'lane'}”`)
       },
 
       addLane: (parentId) => {
         const state = get()
         const parent = state.lanes.find((l) => l.id === parentId)
-        if (!parent) return
+        if (!parent || boardLocked(state, parent.boardId)) return
         const { nodes, created } = addLaneNode(state.lanes, parentId, uid)
         if (!created) return // the board root stays four columns; refine by splitting
         set({
@@ -4105,7 +4202,7 @@ export const useStore = create<Store>()(
       insertLaneAfter: (laneId) => {
         const state = get()
         const lane = state.lanes.find((l) => l.id === laneId)
-        if (!lane) return
+        if (!lane || boardLocked(state, lane.boardId)) return
         const { nodes, created } = insertLaneAfterNode(state.lanes, laneId, uid)
         if (!created) return // typed columns are fixed in place; insert only among sub-lanes
         set({
@@ -4117,7 +4214,7 @@ export const useStore = create<Store>()(
       duplicateLane: (laneId) => {
         const state = get()
         const src = state.lanes.find((l) => l.id === laneId)
-        if (!src) return
+        if (!src || boardLocked(state, src.boardId)) return
         // Clones are spread from the original lanes, so they carry the board and
         // flow with them — the kernel only knows nodes.
         const { nodes, created } = duplicateLaneNode(state.lanes, laneId, uid)
@@ -4133,7 +4230,7 @@ export const useStore = create<Store>()(
       removeLane: (laneId) => {
         const state = get()
         const lane = state.lanes.find((l) => l.id === laneId)
-        if (!lane) return false
+        if (!lane || boardLocked(state, lane.boardId)) return false
         const cardsLane = kindOf(state.flows, lane.flowId) !== 'initiatives'
         // A cards column is removed only when it is empty: a design action is not a move, and a
         // card changing cell because a column went is exactly the accident this prevents. A split
@@ -4175,13 +4272,17 @@ export const useStore = create<Store>()(
 
 
       renameLane: (laneId, name) => {
-        const lane = get().lanes.find((l) => l.id === laneId)
-        set({ lanes: get().lanes.map((l) => (l.id === laneId ? { ...l, name } : l)) })
+        const state = get()
+        const lane = state.lanes.find((l) => l.id === laneId)
+        if (lane && boardLocked(state, lane.boardId)) return
+        set({ lanes: state.lanes.map((l) => (l.id === laneId ? { ...l, name } : l)) })
         if (lane && lane.name !== name) recordBoardChange(lane.boardId, `renamed the lane “${lane.name || 'lane'}” to “${name}”`)
       },
       setLaneWip: (laneId, wipLimit) => {
-        const lane = get().lanes.find((l) => l.id === laneId)
-        set({ lanes: get().lanes.map((l) => (l.id === laneId ? { ...l, wipLimit } : l)) })
+        const state = get()
+        const lane = state.lanes.find((l) => l.id === laneId)
+        if (lane && boardLocked(state, lane.boardId)) return
+        set({ lanes: state.lanes.map((l) => (l.id === laneId ? { ...l, wipLimit } : l)) })
         if (lane) {
           recordBoardChange(
             lane.boardId,
@@ -4192,15 +4293,17 @@ export const useStore = create<Store>()(
         }
       },
       setLaneDescription: (laneId, description) => {
-        const lane = get().lanes.find((l) => l.id === laneId)
-        set({ lanes: get().lanes.map((l) => (l.id === laneId ? { ...l, description } : l)) })
+        const state = get()
+        const lane = state.lanes.find((l) => l.id === laneId)
+        if (lane && boardLocked(state, lane.boardId)) return
+        set({ lanes: state.lanes.map((l) => (l.id === laneId ? { ...l, description } : l)) })
         if (lane) recordBoardChange(lane.boardId, `changed the policy of “${lane.name || 'lane'}”`)
       },
       setLaneKind: (laneId, kind) => {
         const state = get()
         const lane = state.lanes.find((l) => l.id === laneId)
         // The mark is a delivery fact: offers and writes agree that initiatives lanes carry none.
-        if (!lane || kindOf(state.flows, lane.flowId) !== 'cards') return
+        if (!lane || boardLocked(state, lane.boardId) || kindOf(state.flows, lane.flowId) !== 'cards') return
         if (lane.kind === kind) return
         set({ lanes: state.lanes.map((l) => (l.id === laneId ? { ...l, kind } : l)) })
         recordBoardChange(
@@ -4210,8 +4313,9 @@ export const useStore = create<Store>()(
       },
 
       setLaneExitCriteria: (laneId, criteria) => {
-        const lane = get().lanes.find((l) => l.id === laneId)
-        if (!lane) return
+        const state = get()
+        const lane = state.lanes.find((l) => l.id === laneId)
+        if (!lane || boardLocked(state, lane.boardId)) return
         const seen = new Set<string>()
         const kept = criteria
           .filter((c) => c.id && c.text.trim() && !seen.has(c.id) && seen.add(c.id))
@@ -4232,6 +4336,10 @@ export const useStore = create<Store>()(
 
       setParent: (childId, parentId) => {
         const state = get()
+        if (itemLocked(state, childId) || (parentId ? itemLocked(state, parentId) : false)) {
+          announce('Archived boards are read-only.')
+          return
+        }
         const before = decompositionParent(childId, state.edges)
         // A parent is always an initiative, and an item is never its own ancestor — the rule
         // lives in `canSetParent`, where a drop preview reads it too. Refused rather than
@@ -4292,6 +4400,7 @@ export const useStore = create<Store>()(
       setParents: (itemIds, parentId) => {
         const state = get()
         if (itemIds.length === 0) return false
+        if (itemLocked(state, parentId) || itemIds.some((id) => itemLocked(state, id))) return false
         // One rule, judged for the whole selection *before* anything is written: a gesture that
         // half-applies is worse than one that refuses. The list the user chose from excludes what
         // this would refuse, so a refusal here means the hierarchy moved under them.
@@ -4346,6 +4455,7 @@ export const useStore = create<Store>()(
 
       linkTeamInitiative: (parentId, boardId, title) => {
         const state = get()
+        if (boardLocked(state, boardId) || itemLocked(state, parentId)) return
         const flow = initiativesFlow(state.flows, boardId)
         const lane = flow ? leafLanes(state.lanes, flow.id)[0] : undefined
         const typeId = state.issueTypes.find((t) => t.name === 'Initiative')?.id ?? state.issueTypes[0]?.id
@@ -4361,6 +4471,7 @@ export const useStore = create<Store>()(
 
       addDependency: (dependencyId, dependentId, reason) => {
         const state = get()
+        if (itemLocked(state, dependencyId) || itemLocked(state, dependentId)) return false
         if (state.links.some((l) => l.from === dependencyId && l.to === dependentId)) return false
         const graph = { items: state.items, edges: state.edges, links: state.links, placements: state.placements, lanes: state.lanes }
         if (!canDepend(dependentId, dependencyId, graph)) return false
@@ -4378,6 +4489,7 @@ export const useStore = create<Store>()(
 
       removeDependency: (dependencyId, dependentId) => {
         const state = get()
+        if (itemLocked(state, dependencyId) || itemLocked(state, dependentId)) return
         if (!state.links.some((l) => l.from === dependencyId && l.to === dependentId)) return
         const waited = state.items.find((i) => i.id === dependencyId)?.title ?? 'something'
         set({
@@ -4390,6 +4502,7 @@ export const useStore = create<Store>()(
 
       setAttribution: (itemId, objectiveId, on) => {
         const state = get()
+        if (itemLocked(state, itemId)) return
         // Only a root initiative can serve an objective: its subtree is then the objective's work,
         // and roots never overlap. A nested initiative inherits its parent's objective through the
         // decomposition, and a card is never mapped at all.
@@ -4469,7 +4582,7 @@ export const useStore = create<Store>()(
       recordHistory: (itemId, entries) =>
         set((state) => {
           const index = state.items.findIndex((item) => item.id === itemId)
-          if (index < 0) return state
+          if (index < 0 || itemLocked(state, itemId)) return state
           const item = state.items[index]
           const log = mergeLog(item.log, entries)
           // History is append-only, so an unchanged length is an unchanged log.
@@ -4500,6 +4613,7 @@ export const useStore = create<Store>()(
 
       unarchiveItem: (itemId) => {
         const state = get()
+        if (itemLocked(state, itemId)) return
         // A live item may not have an archived ancestor. Restoring a child of a filed-away parent
         // would create exactly that broken tree, so refuse and name the door that is still closed.
         let ancestorId = decompositionParent(itemId, state.edges)
@@ -4575,6 +4689,7 @@ export const useStore = create<Store>()(
 
       deleteItem: (itemId) => {
         const state = get()
+        if (itemLocked(state, itemId)) return
         set({
           items: state.items.filter((i) => i.id !== itemId),
           placements: state.placements.filter((p) => p.itemId !== itemId),

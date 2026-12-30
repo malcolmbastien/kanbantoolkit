@@ -11,6 +11,7 @@ import type { Database } from '../db'
 import type { Attachment } from '../../src/domain/types'
 import { BLOB_TIMEOUT_MS, blobKey, downloadContentType, stagingBlobKey, type BlobStore } from '../blobs/store'
 import { deadline } from '../deadline'
+import { ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, itemOnArchivedBoard } from '../workspace/archived'
 import { boundedLimit, decodeCursor, encodeCursor, no, ok, type Op } from './shared'
 
 /** The largest file a card takes: 25 MB. */
@@ -243,6 +244,9 @@ export async function addAttachment(
   input: AttachmentInput,
 ): Promise<Op<{ attachment: Attachment; created: boolean }>> {
   if (!(await itemHere(caller, itemId))) return noItem()
+  if (await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
+    return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId })
+  }
 
   let id: string = crypto.randomUUID()
   if (input.id !== undefined) {
@@ -362,6 +366,9 @@ export async function attachmentUrl(caller: AttachmentCaller, blobs: BlobStore, 
 export async function removeAttachment(caller: AttachmentCaller, blobs: BlobStore, id: string): Promise<Op<{ id: string }>> {
   const row = await stored(caller, id)
   if (!row) return noAttachment()
+  if (await itemOnArchivedBoard(caller.db, caller.workspaceId, row.item_id)) {
+    return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId: row.item_id })
+  }
   await blobs.remove(blobKey(caller.workspaceId, row.item_id, row.id))
   await caller.db.run('DELETE FROM attachments WHERE id = ?1 AND workspace_id = ?2', [id, caller.workspaceId])
   return ok({ id })

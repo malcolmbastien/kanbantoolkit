@@ -20,6 +20,7 @@ import { emitItemChange, emitObjectiveMapping } from '../events'
 import { parseItem } from '../workspace/validate'
 import { auditWrite, boardActivityWrites, boundedLimit, compactItem, decodeCursor, editedEntry, heldFromAgent, itemBoardIds, newId, no, ok, pageOf, type Op, type OpCaller } from './shared'
 import type { Item, ItemLogEntry, Placement } from '../../src/domain/types'
+import { ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, anyItemOnArchivedBoard, boardIsArchived, itemOnArchivedBoard } from '../workspace/archived'
 
 /** Who is acting: resolved from a bearer token, never from a request body. */
 
@@ -269,6 +270,7 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
   const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
   const board = state.boards.find((b) => b.id === String(body.boardId ?? ''))
   if (!board) return no(422, 'invalid', '`boardId` must be a board on this instance', { field: 'boardId' })
+  if (board.archived) return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { boardId: board.id })
 
   const id = typeof body.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(body.id) ? body.id : newId()
   if (state.items.some((i) => i.id === id)) return no(409, 'conflict', 'an item with that id already exists')
@@ -461,6 +463,9 @@ export async function updateItem(caller: OpCaller, itemId: string, body: ItemPat
 
   const current = await readItem(caller.db, itemId, caller.workspaceId)
   if (!current) return no(404, 'not_found', 'no such item')
+  if (await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
+    return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId })
+  }
 
   // Checked before the revision, as the app's own write path does: "somebody has it open" is a
   // different answer from "it moved", and a held card is not the agent's to write whatever the
@@ -695,6 +700,9 @@ export async function linkItems(caller: OpCaller, itemId: string, body: Dependen
   const dependsOn = typeof body.dependsOn === 'string' ? body.dependsOn : ''
   const dependency = state.items.find((item) => item.id === dependsOn)
   if (!dependency) return no(422, 'invalid', '`dependsOn` must be an item on this instance', { field: 'dependsOn' })
+  if (await anyItemOnArchivedBoard(caller.db, caller.workspaceId, [itemId, dependsOn])) {
+    return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId, dependsOn })
+  }
 
   // Asking twice for one link is not a second link; a retry gets the same answer and writes nothing.
   if (state.links.some((link) => link.from === dependsOn && link.to === itemId)) {
@@ -766,6 +774,9 @@ export async function unlinkItems(caller: OpCaller, itemId: string, dependsOn: s
   const state = await readWorkspace(caller.db, caller.workspaceId)
   const dependent = state.items.find((item) => item.id === itemId)
   if (!dependent) return no(404, 'not_found', 'no such item')
+  if (await anyItemOnArchivedBoard(caller.db, caller.workspaceId, [itemId, dependsOn])) {
+    return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId, dependsOn })
+  }
   const link = state.links.find((entry) => entry.from === dependsOn && entry.to === itemId)
   if (!link) return no(404, 'not_linked', 'these items are not linked')
 
@@ -822,6 +833,9 @@ export async function promoteItem(caller: OpCaller, boardId: string, itemId: str
   const current = state.items.find((item) => item.id === itemId)
   if (!current) return no(404, 'not_found', 'no such item')
   if (!state.boards.some((board) => board.id === boardId)) return no(404, 'not_found', 'no such board')
+  if (await boardIsArchived(caller.db, caller.workspaceId, boardId) || await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
+    return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { boardId, itemId })
+  }
 
   // A retry after a lost response is answered with what is stored, not applied twice. Asked before
   // the revision: the revision a retry carries is the one it was based on, which is stale exactly
@@ -916,6 +930,9 @@ export async function moveItem(caller: OpCaller, boardId: string, itemId: string
   const item = state.items.find((i) => i.id === itemId)
   if (!item) return no(404, 'not_found', 'no such item')
   if (!state.boards.some((b) => b.id === boardId)) return no(404, 'not_found', 'no such board')
+  if (await boardIsArchived(caller.db, caller.workspaceId, boardId) || await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
+    return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { boardId, itemId })
+  }
 
   // A move is arrangement, so it does not demand a revision — but a script that read first may send
   // one, and a stale one is answered rather than applied over a newer card.
@@ -997,6 +1014,9 @@ export async function commitItem(caller: OpCaller, boardId: string, itemId: stri
   const current = state.items.find((item) => item.id === itemId)
   if (!current) return no(404, 'not_found', 'no such item')
   if (!state.boards.some((board) => board.id === boardId)) return no(404, 'not_found', 'no such board')
+  if (await boardIsArchived(caller.db, caller.workspaceId, boardId) || await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
+    return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { boardId, itemId })
+  }
   if (key) {
     const applied = await appliedItemOf(caller.db, key)
     if (applied) {
@@ -1107,6 +1127,9 @@ export async function commitItem(caller: OpCaller, boardId: string, itemId: stri
 export async function setParentItem(caller: OpCaller, itemId: string, parentId: string | null, baseRev?: unknown) {
   const current = await readItem(caller.db, itemId, caller.workspaceId)
   if (!current) return no(404, 'not_found', 'no such item')
+  if (await anyItemOnArchivedBoard(caller.db, caller.workspaceId, parentId ? [itemId, parentId] : [itemId])) {
+    return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId, parentId })
+  }
 
   // A parent is a relationship, and relationships are the lock's business.
   const held = await heldFromAgent(caller, itemId)
@@ -1170,6 +1193,9 @@ export async function mapInitiative(
   if (!objective) return no(404, 'not_found', 'no such objective')
   const item = state.items.find((entry) => entry.id === itemId)
   if (!item) return no(404, 'not_found', 'no such item')
+  if (await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
+    return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId })
+  }
   if (!canServeObjective(item, state, state.issueTypes)) {
     return no(422, 'not_an_outcome', 'only a top-level initiative can serve an objective — one that is not part of another', { itemId })
   }

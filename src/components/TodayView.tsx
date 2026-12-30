@@ -297,7 +297,7 @@ export function TodayView() {
   })
 
   const pulseCards: Array<{ key: PulseFilter; label: string; value: number; icon: typeof ChevronsUp; tone: string; toneClass: string }> = [
-    { key: 'high', label: 'High Priority', value: reading.stats.highPriority, icon: ChevronsUp, tone: 'text-indigo-600', toneClass: 'bg-slate-50' },
+    { key: 'high', label: 'High Priority', value: reading.stats.highPriority, icon: ChevronsUp, tone: 'text-orange-700', toneClass: 'border-orange-200 bg-orange-50' },
     { key: 'due', label: 'Due this week', value: reading.stats.dueThisWeek, icon: CalendarClock, tone: 'text-amber-700', toneClass: 'bg-home-cell-waiting' },
     { key: 'overdue', label: 'Overdue', value: reading.stats.overdue, icon: Clock, tone: 'text-rose-700', toneClass: 'bg-home-cell-blocked' },
     { key: 'blocked', label: 'Blocked', value: reading.stats.blocked, icon: CircleAlert, tone: 'text-rose-700', toneClass: 'bg-home-cell-blocked' },
@@ -312,7 +312,7 @@ export function TodayView() {
       <div data-today-view className="mx-auto w-full max-w-[1160px] space-y-4 p-4">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div>
-            <WorkspaceTitle kind="today" icon={<CalendarCheck size={15} />}>
+            <WorkspaceTitle kind="today" icon={<CalendarCheck size={16} />}>
               Today
             </WorkspaceTitle>
             <p className="ml-9 mt-0.5 text-meta text-slate-600">{dateLine}</p>
@@ -422,7 +422,7 @@ export function TodayView() {
                   className={cn(
                     'flex min-w-0 flex-col items-start gap-1 rounded-lg border border-slate-100 px-3 py-2 text-left transition hover:border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500',
                     stat.toneClass,
-                    active && 'ring-2 ring-inset ring-slate-400',
+                    active && cn('ring-2 ring-inset', stat.key === 'high' ? 'ring-orange-300' : 'ring-slate-400'),
                   )}
                 >
                   <span className="flex items-center gap-1.5 text-micro font-semibold uppercase tracking-wide text-slate-600">

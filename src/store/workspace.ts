@@ -12,6 +12,7 @@ import { effectiveStage, isDiscoveryStage, nextRank, placementsInOrder } from '@
 import { movedEntry } from '@/domain/move'
 import { decompositionParent, descendants, isComplete } from '@/domain/derive'
 import { referencedUserIds } from '@/domain/references'
+import { itemOnArchivedBoard } from '@/domain/archivedBoard'
 import type { BoardActivityEvent, FlowState, Item, ItemLogEntry, Lane, Placement } from '@/domain/types'
 import { postBoardActivity } from '@/lib/history'
 import { uid as makeUid } from '@/lib/utils'
@@ -79,6 +80,14 @@ export function placeCard(
   atOf: (ordered: Placement[]) => number,
   { stampDone = true, record = true }: { stampDone?: boolean; record?: boolean } = {},
 ) {
+  // An archived board is read-only: a placement cannot be made or repositioned on it.
+  const targetBoard = state.lanes.find((lane) => lane.id === laneId)?.boardId ?? moving.boardId
+  if (
+    state.boards.some((board) => board.archived && board.id === moving.boardId) ||
+    state.boards.some((board) => board.archived && board.id === targetBoard)
+  ) {
+    return
+  }
   // The cards already in the lane, without the one in the air: the position is in *that*
   // list, because that is the list the card lands in.
   const rest = state.placements.filter((p) => p.laneId === laneId && p.id !== moving.id)
@@ -146,7 +155,7 @@ export const toLane = (placements: Placement[], p: Placement, laneId: string): P
  * to rearrange.
  */
 export function writeItems(
-  state: Pick<Store, 'items' | 'placements'>,
+  state: Pick<Store, 'items' | 'placements' | 'boards'>,
   change: (item: Item) => Item,
   /**
    * The parent each changed item ends up with, when the change was a hierarchy edit. A parent is
@@ -156,7 +165,11 @@ export function writeItems(
   parents?: ReadonlyMap<string, string | null>,
 ): Item[] {
   const base = state.items
-  const next = base.map(change)
+  // A card on an archived board is read-only: every content change goes through here, so the
+  // board lock is enforced at this one seam as well as at the controls the reader sees.
+  const next = base.map((item) =>
+    itemOnArchivedBoard(state.boards, state.placements, item.id) ? item : change(item),
+  )
   const sent: Array<{ item: Item; baseRev: number }> = []
   const at = Date.now()
 

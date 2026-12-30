@@ -72,9 +72,9 @@ export function boardViews(input: BoardViewsInput): BoardViewEntry[] {
     )
   }
   if (!portfolio) views.push({ id: 'flow', label: 'Flow', icon: TrendingUp, active: input.showMetrics, onSelect: input.onShowMetrics })
-  // The Work map reads a team's own initiatives and the people on their cards; coordination boards
-  // aggregate other boards and have no team work of their own to map.
-  if (!portfolio && input.board?.band === 'team') {
+  // A team's Work map connects its initiatives and people (plus cross-team dependencies); a
+  // program's Work map connects teams to the program's own initiatives. A portfolio has neither.
+  if (!portfolio && (input.board?.band === 'team' || input.board?.band === 'program')) {
     views.push({ id: 'workmap', label: 'Work map', icon: Waypoints, active: input.showWorkMap, onSelect: input.onShowWorkMap })
   }
   if (!portfolio) views.push({ id: 'archive', label: 'Archive', icon: Archive, active: input.showArchive, onSelect: input.onShowArchive })

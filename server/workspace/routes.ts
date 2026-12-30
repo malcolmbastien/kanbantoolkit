@@ -25,10 +25,11 @@ import { attributeOrdinaryWrite } from './provenance'
 import { appliedItemOf, appendHistory, writeItemAndPlacements, writeWorkspace } from './write'
 import { statement } from '../audit'
 import { deleteWorkspace, ensurePersonRow, lastAdministratorRefusal, workspaceNameOf } from './account'
-import { findBandChange, readBoardBands, readDesign, readStructureRev, writeDesign } from './structure'
+import { archivedDesignRefusal, findBandChange, readBoardBands, readDesign, readStructureRev, writeDesign } from './structure'
 import { readItemLog, readMovements, readNotes } from './history'
 import { boardBelongsElsewhere, boardExists, readBoardActivity, writeBoardActivityDetailed } from './activity'
 import { writeVocabularyDocument } from './vocabulary'
+import { ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, boardIsArchived, itemOnArchivedBoard } from './archived'
 import { emitItemChange, graphWithItem } from '../events'
 import { requestFingerprint } from '../fingerprint'
 
@@ -198,6 +199,14 @@ export function workspaceRoutes(runtime: Runtime) {
       )
     }
 
+    const archivedChange = await archivedDesignRefusal(allowed.db, allowed.workspaceId, design)
+    if (archivedChange) {
+      return c.json(
+        { error: archivedChange.message, code: archivedChange.code, boardId: archivedChange.boardId },
+        409,
+      )
+    }
+
     const written = await writeDesign(allowed.db, allowed.workspaceId, design, current)
     if (!written) {
       return c.json({ error: 'this board has been designed since you read it', rev: await readStructureRev(allowed.db, allowed.workspaceId) }, 409)
@@ -358,6 +367,9 @@ export function workspaceRoutes(runtime: Runtime) {
     if (allowed instanceof Response) return allowed
     const boardId = c.req.param('id')
     if (!(await boardExists(allowed.db, boardId, allowed.workspaceId))) return c.json({ error: 'no such board' }, 404)
+    if (await boardIsArchived(allowed.db, allowed.workspaceId, boardId)) {
+      return c.json({ error: ARCHIVED_BOARD_MESSAGE, code: ARCHIVED_BOARD_CODE }, 409)
+    }
     // A token's name is how the stream says "via CI bot": the actor is still the person the token
     // acts for, and the credential is the thing that made the change.
     const via = await tokenVia(allowed.db, allowed.tokenId)
@@ -385,6 +397,9 @@ export function workspaceRoutes(runtime: Runtime) {
     const before = await readItem(allowed.db, id, allowed.workspaceId)
     if (!before) {
       return c.json({ error: 'no such item' }, 404)
+    }
+    if (await itemOnArchivedBoard(allowed.db, allowed.workspaceId, id)) {
+      return c.json({ error: ARCHIVED_BOARD_MESSAGE, code: ARCHIVED_BOARD_CODE }, 409)
     }
     const body = (await c.req.json().catch(() => null)) as { entries?: unknown } | null
     const parsed = parseHistory(body?.entries)
@@ -595,6 +610,9 @@ export function workspaceRoutes(runtime: Runtime) {
     // the first is a creation. The second is a refusal that says nothing about where it lives.
     if (!current && (await itemBelongsElsewhere(allowed.db, id, allowed.workspaceId))) {
       return c.json({ error: 'no such item' }, 404)
+    }
+    if (await itemOnArchivedBoard(allowed.db, allowed.workspaceId, id)) {
+      return c.json({ error: ARCHIVED_BOARD_MESSAGE, code: ARCHIVED_BOARD_CODE }, 409)
     }
     if (current && (current.rev ?? 0) !== baseRev) return c.json({ error: 'moved past', item: current }, 409)
 

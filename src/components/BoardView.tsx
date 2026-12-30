@@ -109,7 +109,8 @@ export function BoardView({
   // A Viewer reads a board and comments on it, and is offered nothing that writes to it. The
   // server refuses the writes either way; offering the control would be the lie.
   const may = useMay()
-  const editable = may('item.write')
+  const mayWrite = may('item.write')
+  const editable = mayWrite && !board?.archived
   const signedIn = useAuth((state) => state.user !== null)
   // Drag empty workflow space to move the board. See usePanScroll.
   const pan = usePanScroll<HTMLDivElement>()
@@ -201,7 +202,7 @@ export function BoardView({
   const chips = (
     <>
       {board?.archived && <ArchivedBoardChip />}
-      {signedIn && !editable && (
+      {signedIn && !mayWrite && (
         <span
           className="rounded-md bg-slate-100 px-1.5 py-px font-semibold text-slate-600 ring-1 ring-slate-300"
           title="Your role is Viewer: you can read this board and comment"

@@ -78,19 +78,20 @@ describe('workspace board organization', () => {
     const db = database()
     await writeWorkspace(db, base(), 'workspace')
     const read = await readWorkspace(db)
-    expect(read.boardCategories).toEqual([{ id: 'cat-eng', name: 'Engineering' }])
+    expect(read.boardCategories).toEqual([{ id: 'general', name: 'General' }, { id: 'cat-eng', name: 'Engineering' }])
     expect(read.boardLabels).toEqual([{ id: 'lbl-customer', name: 'Customer-facing', color: '#0ea5e9' }])
     expect(read.boards[0]).toMatchObject({ boardCategoryId: 'cat-eng', labelIds: ['lbl-customer'] })
   })
 
-  it('stores the assignment while vocabulary is unknown and reveals it once the vocabulary lands', async () => {
+  it('records the label pin and leaves a board without a live category in General', async () => {
     const db = database()
     const state = base()
     state.boardCategories = []
     state.boardLabels = []
     await writeWorkspace(db, state, 'workspace')
     const before = await readWorkspace(db)
-    expect(before.boards[0].boardCategoryId).toBeUndefined()
+    // A missing or unknown category is General, never a board with no category.
+    expect(before.boards[0].boardCategoryId).toBe('general')
     expect(before.boards[0].labelIds).toBeUndefined()
 
     const current = await readWorkspace(db)
@@ -111,8 +112,8 @@ describe('workspace board organization', () => {
     })
     expect(result).toMatchObject({ ok: true, value: { changed: ['boardCategories', 'boardLabels'] } })
     const after = await readWorkspace(db)
-    expect(after.boards[0]).toMatchObject({ boardCategoryId: 'cat-eng', labelIds: ['lbl-customer'] })
-    expect((await readVocabulary(db, 'workspace')).boardCategories).toEqual([{ id: 'cat-eng', name: 'Engineering' }])
+    expect(after.boards[0]).toMatchObject({ boardCategoryId: 'general', labelIds: ['lbl-customer'] })
+    expect((await readVocabulary(db, 'workspace')).boardCategories).toEqual([{ id: 'general', name: 'General' }, { id: 'cat-eng', name: 'Engineering' }])
   })
 
   it('writes vocabulary and design through their routes, with role, scope and revision checks', async () => {
@@ -126,13 +127,13 @@ describe('workspace board organization', () => {
     const workspace = (await (
       await request('/api/workspace', { headers: { cookie } })
     ).json()) as Workspace & { structureRev: number; vocabularyRev: number }
-    expect(workspace.boards[0].boardCategoryId).toBeUndefined()
+    expect(workspace.boards[0].boardCategoryId).toBe('general')
 
     const vocabularyBody = {
       rev: workspace.vocabularyRev,
       issueTypes: workspace.issueTypes,
       boardTemplates: workspace.boardTemplates,
-      boardCategories: [{ id: 'cat-eng', name: 'Engineering' }],
+      boardCategories: [{ id: 'general', name: 'General' }, { id: 'cat-eng', name: 'Engineering' }],
       boardLabels: [{ id: 'lbl-customer', name: 'Customer-facing', color: '#0ea5e9' }],
       periods: workspace.periods,
       objectives: workspace.objectives,
@@ -171,7 +172,7 @@ describe('workspace board organization', () => {
     const staleVocabulary = await request('/api/workspace/vocabulary', {
       method: 'PUT',
       headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ ...vocabularyBody, boardCategories: [{ id: 'cat-ops', name: 'Operations' }] }),
+      body: JSON.stringify({ ...vocabularyBody, boardCategories: [{ id: 'general', name: 'General' }, { id: 'cat-ops', name: 'Operations' }] }),
     })
     expect(staleVocabulary.status).toBe(409)
     const staleDesign = await request('/api/workspace/structure', {
@@ -212,7 +213,7 @@ describe('workspace board organization', () => {
       workspaceId: 'workspace',
       role: 'admin',
       scopes: ['boards:read'],
-      body: { ...vocabularyBody, rev: afterWrite.vocabularyRev, boardCategories: [{ id: 'cat-ops', name: 'Operations' }] },
+      body: { ...vocabularyBody, rev: afterWrite.vocabularyRev, boardCategories: [{ id: 'general', name: 'General' }, { id: 'cat-ops', name: 'Operations' }] },
     })
     expect(scopeRefusal).toMatchObject({
       ok: false,
@@ -220,7 +221,7 @@ describe('workspace board organization', () => {
     })
   })
 
-  it('parses vocabulary categories and labels, refusing Unfiled as a stored category', () => {
+  it('parses vocabulary categories and labels, requiring General and refusing the old placeholder', () => {
     const document = (categories: unknown[], labels: unknown[]) => ({
       issueTypes: [{ id: 't-none', name: 'None', color: '#94a3b8' }],
       boardTemplates: [],
@@ -230,12 +231,23 @@ describe('workspace board organization', () => {
       objectives: [],
       keyResults: [],
     })
-    expect(parseVocabulary(document([{ id: 'cat-eng', name: 'Engineering' }], [{ id: 'lbl', name: 'Internal', color: '#64748b' }])))
-      .toMatchObject({
-        boardCategories: [{ id: 'cat-eng', name: 'Engineering' }],
-        boardLabels: [{ id: 'lbl', name: 'Internal', color: '#64748b' }],
-      })
-    expect(parseVocabulary(document([{ id: 'unfiled', name: 'Unfiled' }], []))).toBeNull()
-    expect(parseVocabulary(document([{ id: 'cat', name: 'unfiled' }], []))).toBeNull()
+    expect(
+      parseVocabulary(
+        document(
+          [{ id: 'cat-eng', name: 'Engineering' }, { id: 'general', name: 'General' }],
+          [{ id: 'lbl', name: 'Internal', color: '#64748b' }],
+        ),
+      ),
+    ).toMatchObject({
+      boardCategories: [{ id: 'general', name: 'General' }, { id: 'cat-eng', name: 'Engineering' }],
+      boardLabels: [{ id: 'lbl', name: 'Internal', color: '#64748b' }],
+    })
+    // General must exist, cannot be renamed, and no category may shadow its name.
+    expect(parseVocabulary(document([{ id: 'cat-eng', name: 'Engineering' }], []))).toBeNull()
+    expect(parseVocabulary(document([{ id: 'general', name: 'Default' }], []))).toBeNull()
+    expect(parseVocabulary(document([{ id: 'general', name: 'General' }, { id: 'cat', name: 'General' }], []))).toBeNull()
+    expect(parseVocabulary(document([{ id: 'general', name: 'General' }, { id: 'cat', name: 'general' }], []))).toBeNull()
+    expect(parseVocabulary(document([{ id: 'general', name: 'General' }, { id: 'unfiled', name: 'Unfiled' }], []))).toBeNull()
+    expect(parseVocabulary(document([{ id: 'general', name: 'General' }, { id: 'cat', name: 'unfiled' }], []))).toBeNull()
   })
 })

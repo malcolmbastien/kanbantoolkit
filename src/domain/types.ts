@@ -162,7 +162,7 @@ export interface BoardWorkflowLink {
   flowId: string
 }
 
-/** A workspace-level org category for boards. Boards without one, or with a stale id, read as Unfiled. */
+/** A workspace-level org category for boards. General is built in; missing or stale ids resolve to it. */
 export interface BoardCategory {
   id: string
   name: string
@@ -180,7 +180,7 @@ export interface Board {
   id: string
   name: string
   band: BoardBand
-  /** The workspace category this board belongs to; absent or stale reads as Unfiled. */
+  /** The workspace category this board belongs to; absent or stale reads as General. */
   boardCategoryId?: string
   /** Cross-team context labels this board carries; ids are pruned to live workspace labels. */
   labelIds?: string[]
@@ -210,10 +210,11 @@ export interface Board {
    */
   description: string
   /**
-   * Retired: hidden from the board picker, the board workspace's list and the aggregation
-   * bands, but never destroyed — its lanes, items, placements and edges are untouched.
-   * Aggregation edges are deliberately kept, so unarchiving restores the graph exactly;
-   * the board is *filtered* from the surfaces instead. `archiveBoard` / `unarchiveBoard`.
+   * Retired: hidden from the board picker, the board workspace's live list and the aggregation
+   * bands, and fully read-only — its properties, settings, lanes, items and placements cannot be
+   * changed. It lives in its category's archived view, where it can be unarchived. Aggregation
+   * edges are deliberately kept, so unarchiving restores the graph exactly. `archiveBoard` /
+   * `unarchiveBoard`.
    */
   archived?: boolean
   /** When it was retired. */
@@ -705,7 +706,7 @@ export interface FlowState {
   keyResults: KeyResult[]
   /** Reusable board designs. Part of the workspace's data, not of any one board. */
   boardTemplates: BoardTemplate[]
-  /** Workspace categories that organize boards by org structure; Unfiled is virtual. */
+  /** Workspace categories that organize boards by org structure; General is built in. */
   boardCategories: BoardCategory[]
   /** Workspace labels that add cross-team context to boards. */
   boardLabels: BoardLabel[]

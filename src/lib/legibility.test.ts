@@ -261,7 +261,7 @@ describe('legibility', () => {
     // `cn` is tailwind-merge, which keeps the last class of each group. A size it does not
     // know is taken for a text colour and dropped as soon as a colour follows — a silent
     // 12px to 16px, and the reason two counters of the same thing came out different sizes.
-    for (const size of ['text-micro', 'text-meta', 'text-body', 'text-title', 'text-heading']) {
+    for (const size of ['text-micro', 'text-meta', 'text-body', 'text-title', 'text-heading', 'text-display']) {
       expect(cn(size, 'text-slate-600'), size).toBe(`${size} text-slate-600`)
     }
   })

@@ -46,6 +46,18 @@ export function Overlays() {
   const childPickId = useStore((s) => s.childPickId)
   const cancelChildPick = useStore((s) => s.cancelChildPick)
   const items = useStore((s) => s.items)
+  const boards = useStore((s) => s.boards)
+  const placements = useStore((s) => s.placements)
+  const boardId = useStore((s) => s.boardId)
+  const cardMenuBlocked = Boolean(
+    cardMenu &&
+      boards.some(
+        (board) =>
+          board.archived &&
+          (board.id === (cardMenu.boardId ?? boardId) ||
+            placements.some((placement) => placement.itemId === cardMenu.itemId && placement.boardId === board.id)),
+      ),
+  )
   // Every line in the card menu changes a card, and a Viewer changes none — so the menu does not
   // open. Reading is unaffected: the card, its panel and its history are still there.
   const may = useMay()
@@ -121,7 +133,7 @@ export function Overlays() {
           <ApprovalPrompt code={APPROVAL_CODE} />
         </Suspense>
       )}
-      {cardMenu && may('item.write') && (
+      {cardMenu && may('item.write') && !cardMenuBlocked && (
         <Suspense fallback={null}>
           <CardMenu
             itemIds={multiSelect.includes(cardMenu.itemId) ? multiSelect : [cardMenu.itemId]}
@@ -132,7 +144,7 @@ export function Overlays() {
           />
         </Suspense>
       )}
-      {commitPick && (
+      {commitPick && !boards.find((board) => board.id === boardId)?.archived && (
         <Suspense fallback={null}>
           <CommitPicker />
         </Suspense>

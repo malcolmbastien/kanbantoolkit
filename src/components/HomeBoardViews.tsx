@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { Building2, MoreVertical, Star } from 'lucide-react'
+import { Archive, ArchiveRestore, Building2, MoreVertical, Star } from 'lucide-react'
 import { BAND_STYLES } from './BandBadge'
 import { cn } from '@/lib/utils'
+import { GENERAL_CATEGORY_ID } from '@/domain/boardOrganization'
 import type { Board, BoardLabel } from '@/domain/types'
 import type { HomeBoardReading, HomeReadingCell, HomeReadingTone } from '@/domain/homeReadings'
 
@@ -80,33 +81,42 @@ function labelChip(label: BoardLabel) {
 export function HomeBoardCard({
   board,
   reading,
+  categoryId,
   categoryName,
   labels,
   favorite,
   menuOpen,
   menu,
+  archived = false,
+  onUnarchive,
   onOpen,
   onToggleFavourite,
   onToggleMenu,
 }: {
   board: Board
   reading: HomeBoardReading
+  categoryId?: string
   categoryName: string
   labels: BoardLabel[]
-  favorite: boolean
-  menuOpen: boolean
-  menu: ReactNode
+  favorite?: boolean
+  menuOpen?: boolean
+  menu?: ReactNode
+  /** Archived cards are a reading of what is filed away: no star or menu, only Unarchive. */
+  archived?: boolean
+  onUnarchive?: () => void
   onOpen: () => void
-  onToggleFavourite: () => void
-  onToggleMenu: () => void
+  onToggleFavourite?: () => void
+  onToggleMenu?: () => void
 }) {
   const description = board.description?.trim() ?? ''
   return (
     <article
       data-board-card={board.id}
+      data-board-archived={archived ? '' : undefined}
       className={cn(
         'relative flex min-h-[140px] flex-col rounded-xl border border-t-[3px] border-slate-200 bg-surface p-2.5 shadow-sm transition hover:border-indigo-300 hover:shadow-md',
         KIND_BORDER[board.band],
+        archived && 'bg-slate-50/80',
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -122,34 +132,45 @@ export function HomeBoardCard({
           </button>
         </div>
         <span className="flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
-            data-board-star={board.id}
-            aria-pressed={favorite}
-            aria-label={favorite ? `Remove ${board.name} from favourites` : `Add ${board.name} to favourites`}
-            title={favorite ? `Remove ${board.name} from favourites` : `Add ${board.name} to favourites`}
-            onClick={onToggleFavourite}
-            className={cn(
-              'tap grid h-6 w-6 place-items-center rounded-md transition',
-              favorite ? 'text-amber-500 hover:bg-amber-50' : 'text-slate-400 hover:bg-slate-100 hover:text-amber-500',
-            )}
-          >
-            <Star size={13} className={favorite ? 'fill-current' : undefined} />
-          </button>
-          <button
-            type="button"
-            aria-label={`More for ${board.name}`}
-            title={`More for ${board.name}`}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={onToggleMenu}
-            className={cn(
-              'tap grid h-6 w-6 place-items-center rounded-md transition',
-              menuOpen ? 'bg-slate-100 text-slate-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-700',
-            )}
-          >
-            <MoreVertical size={14} />
-          </button>
+          {archived ? (
+            <span
+              data-board-archived-badge
+              className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-1.5 py-0.5 text-micro font-semibold text-slate-700"
+            >
+              <Archive size={10} aria-hidden /> Archived
+            </span>
+          ) : (
+            <>
+              <button
+                type="button"
+                data-board-star={board.id}
+                aria-pressed={favorite}
+                aria-label={favorite ? `Remove ${board.name} from favourites` : `Add ${board.name} to favourites`}
+                title={favorite ? `Remove ${board.name} from favourites` : `Add ${board.name} to favourites`}
+                onClick={onToggleFavourite}
+                className={cn(
+                  'tap grid h-6 w-6 place-items-center rounded-md transition',
+                  favorite ? 'text-amber-500 hover:bg-amber-50' : 'text-slate-400 hover:bg-slate-100 hover:text-amber-500',
+                )}
+              >
+                <Star size={13} className={favorite ? 'fill-current' : undefined} />
+              </button>
+              <button
+                type="button"
+                aria-label={`More for ${board.name}`}
+                title={`More for ${board.name}`}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={onToggleMenu}
+                className={cn(
+                  'tap grid h-6 w-6 place-items-center rounded-md transition',
+                  menuOpen ? 'bg-slate-100 text-slate-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-700',
+                )}
+              >
+                <MoreVertical size={14} />
+              </button>
+            </>
+          )}
         </span>
       </div>
 
@@ -163,7 +184,7 @@ export function HomeBoardCard({
       <ReadingStrip reading={reading} />
 
       <div className="mt-1.5 flex min-w-0 items-center gap-1.5 border-t border-slate-100 pt-1.5 text-micro text-slate-600">
-        <span data-board-category={board.boardCategoryId ?? 'unfiled'} className="inline-flex min-w-0 shrink items-center gap-1">
+        <span data-board-category={categoryId ?? board.boardCategoryId ?? GENERAL_CATEGORY_ID} className="inline-flex min-w-0 shrink items-center gap-1">
           <Building2 size={11} aria-hidden className="shrink-0 text-slate-400" />
           <span className="truncate">{categoryName}</span>
         </span>
@@ -174,6 +195,24 @@ export function HomeBoardCard({
           </span>
         )}
       </div>
+
+      {archived && (
+        <div className="mt-1.5 flex items-center justify-end border-t border-slate-100 pt-1.5">
+          {onUnarchive ? (
+            <button
+              type="button"
+              data-board-unarchive={board.id}
+              onClick={onUnarchive}
+              title={`Unarchive ${board.name} — return it to the live boards`}
+              className="tap inline-flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-0.5 text-micro font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+            >
+              <ArchiveRestore size={11} aria-hidden /> Unarchive
+            </button>
+          ) : (
+            <span className="text-micro text-slate-600">Read-only</span>
+          )}
+        </div>
+      )}
 
       {menuOpen && menu}
     </article>

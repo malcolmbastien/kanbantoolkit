@@ -8,7 +8,7 @@
 
 ```
 IssueType  { id, name, color, icon? }                       # custom card types, editable in-app
-BoardCategory { id, name }                                  # workspace org category; Uncategorized is virtual
+BoardCategory { id, name }                                  # workspace org category; General is built in first
 BoardLabel { id, name, color }                              # workspace context label
 InitiativeCategory { id, name, color, icon? }               # a board's own initiative categories
 Tag        { id, name, color, icon? }                       # board vocabulary, optional icon
@@ -117,10 +117,14 @@ Attachment { id, itemId, fileName, contentType, size, sha256?, createdAt, create
   - attribution never counts as work.
 - **Placement is explicit but many-to-many.** One placement record per board.
 - **Categories organize boards; labels add context.** `boardCategories` and `boardLabels` are
-  workspace vocabulary lists; a board has at most one `boardCategoryId` (missing or stale reads as
-  **Uncategorized**) and many deduped `labelIds` (unknown ids ignored). Deleting a category returns its
-  boards to Uncategorized; deleting a label removes it from boards. Definitions travel in the workspace
-  vocabulary document and assignments in the board design document.
+  workspace vocabulary lists; **General** (`boardCategoryId` `general`) is built in, always first
+  and never renamed or deleted. A board has one live `boardCategoryId` (missing or stale reads and
+  migrates to General) and many deduped `labelIds` (unknown ids ignored). Deleting another category
+  returns its boards to General; deleting a label removes it from boards. Definitions travel in the
+  workspace vocabulary document and assignments in the board design document. Archived boards are
+  read from the Archived button on Workspace Home's type-filter row (scoped to the current category
+  or label selection) and are read-only in every field and card — only unarchiving writes, and it
+  cannot carry other edits.
 - **Templates describe cards flows.** `TemplateFlow { key, kind, name, order }` and
   `TemplateLane.flowKey`; the initiatives flow a board starts with is the standard one and is never
   captured. A template lane carries the same Queue/Active `kind?` as a board lane — unmarked lanes

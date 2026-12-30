@@ -210,5 +210,8 @@ export const WORKSPACE_SCHEMA = 1
  *
  * 74 adds workspace board categories and context labels plus each board's category and label
  * assignment. A database without them would drop organization on every design or vocabulary write.
+ *
+ * 75 makes General a built-in category every workspace has, and moves boards without a category
+ * (or with a removed one) under it, replacing the virtual Uncategorized placeholder.
  */
-export const REQUIRED_SCHEMA = 74
+export const REQUIRED_SCHEMA = 75

@@ -226,58 +226,86 @@ mode** always draws Full and disables the dial; Save or Cancel returns to the ch
 
 ## The Work map
 
-Every **team** board has a read-only **Work map** view between **Flow** and **Archive**, at
-`?view=workmap`. A program or portfolio board does not offer it: those surfaces coordinate work that
-lives elsewhere rather than a team's own cards.
+Every **team** and **program** board has a read-only **Work map** view between **Flow** and
+**Archive**, at `?view=workmap`. A portfolio board does not offer it: its strategy map reads
+objectives instead.
 
-The map answers *who is working on what?* It shows the board's live initiatives, one **Discovery**
-group when someone is assigned to a live discovery option on the board, and the **people**
-connected to them, and it **abstracts cards**. A person is connected to an initiative when they are
-assigned to the initiative itself or to a live delivery card that rolls up beneath it on this board.
-A delivery card with no initiative ancestor on this board contributes nothing, so a person who only
-works on such cards does not appear; cards never become nodes. Individual discovery options never
-become nodes either: everyone assigned to a live discovery option on the board connects once to the
-single Discovery group, so discovery-only contributors are still on the map without one node per
-option and without option titles on the map or list card. Archived work is left out, repeated assignments make one
-connection, and an account missing from the directory reads **Former member**. The graph is derived
-from the workspace's existing items, placements, assignments and decomposition edges — there is no
-Work map table, field, migration or saved layout.
+On a **team** board the map answers *who is working on what, and what are they waiting on?* It
+shows the board's live initiatives, one **Discovery** group when someone is assigned to a live
+discovery option on the board, the **people** connected to them, and live **external blockers** on
+other teams that their work waits on. It **abstracts cards**. A person is connected to an
+initiative when they are assigned to the initiative itself or to a live delivery card that rolls up
+beneath it on this board. A delivery card with no initiative ancestor on this board contributes
+nothing, so a person who only works on such cards does not appear; cards never become nodes.
+Individual discovery options never become nodes either: everyone assigned to a live discovery
+option on the board connects once to the single Discovery group, so discovery-only contributors
+are still on the map without one node per option and without option titles on the map or list card.
+Archived work is left out, repeated assignments make one connection, and an account missing from
+the directory reads **Former member**.
 
-- **Map** lays the graph out as a small, deterministic force diagram: connected people and
-  initiatives cluster together, people spread across several initiatives sit between them, and
+Cross-team dependency chains follow open upstream links from the team's initiatives and the live
+delivery cards beneath them, through as many boards as the chain reaches, with a cycle guard. Work
+on the current board stays local rather than becoming a blocker, and completed, closed or archived
+dependencies disappear. Each external item is one amber dashed **external blocker** node naming
+its title, derived stage, owning board/team and kind (Team, Program or Portfolio) and its
+assignees, or an **Unassigned** marker when nobody owns it; an unplaced blocker reads **No board**.
+A dependency edge runs from the waiting initiative (or upstream blocker) to the blocker it needs.
+The graph is derived from the workspace's existing items, placements, assignments, decomposition
+edges and dependency links — there is no Work map table, field, migration or saved layout.
+
+On a **program** board the map is team-level. Its own live initiatives are the only initiative
+nodes; each live team board with live delivery work beneath one of those initiatives becomes a
+**team** node, connected by a solid **contributes** edge. Live cross-team dependency chains among
+that work (or from the initiative itself) become dashed team-to-team edges scoped to the program
+initiative that owns the work. Linked boards' own initiatives are not program initiative nodes,
+archived work, sub-tasks and discovery options contribute nothing, and **no individual people,
+assignees or avatars appear** anywhere in the map, list or inspector.
+
+- **Map** lays the graph out as a small, deterministic force diagram: connected people, initiatives
+  and teams cluster together, people spread across several initiatives sit between them, and
   unrelated work moves apart, so the shape of allocation and collaboration is visible rather than
   a pair of plain columns. Cards never overlap. A refinement pass then moves nodes to reduce edge
   crossings and keep edges from passing behind unrelated cards — including relocating one boxed-in
   card to a nearby clear pocket, or shifting a whole connected cluster when no single card can
   clear a crossing between clusters — and each edge bends
   around cards when its direct line would cross one. The Discovery group is a larger amber dashed
-  card with a lightbulb mark and its people count. A person's badge counts their connections, with
-  Discovery counting as one. Selecting a person, initiative or the Discovery group lights its
-  connections and recedes the rest; the inspector groups a person's connected initiatives, marking
-  direct assignment with a compact **Direct** badge in the initiative header and listing the live
-  work beneath each assigned to them, plus one Discovery row with the live option count when they
-  shape options, or, for an initiative, shows **Everyone involved** — the same
-  reading as the Relationships tab, with each person's work beneath their name and unassigned leaf
-  work under **Unassigned**. Selecting the Discovery group names it with its people and live option
+  card with a lightbulb mark and its people count; external blockers are dashed amber cards with a
+  chain-link mark. A person's badge counts their connections, with Discovery counting as one.
+  Selecting a person, initiative, blocker, team, the Discovery group or a program initiative lights
+  its connections and recedes the rest. On a team board, the person inspector groups a person's
+  connected initiatives, marking direct assignment with a compact **Direct** badge in the
+  initiative header and listing the live work beneath each assigned to them, plus one Discovery row
+  with the live option count when they shape options. An initiative inspector shows **Everyone
+  involved** — the same reading as the Relationships tab, with each person's work beneath their
+  name and unassigned leaf work under **Unassigned** — and any external blockers it waits on. A
+  blocker's inspector shows team, stage, owners or an **Unassigned** notice, the blockers it
+  **Waits on**, and the local or external work that **Requires** it, naming local waiter cards
+  beneath their initiative. Selecting the Discovery group names it with its people and live option
   count, lists each connected person as a selectable node with their assigned live options beneath
   their name (title and stage, in placement order), gathers live options with nobody assigned under
   **Unassigned**, and offers no **Open initiative** action. Selecting a listed person who is on the
-  map switches to their links.
-  A selected initiative's **Open initiative** action opens its full item drawer beside the map
-  without losing the selection or the Work map reading. The graph can be panned by dragging — including a right-button drag from
-  anywhere on the canvas, even over a node — zoomed by wheel, pinch or the zoom buttons, and fit
-  back to the surface; while a pointer pan or pinch is in progress the map follows the pointer
-  directly, without easing, and transitions are dropped under reduced motion.
+  map switches to their links. On a program board, an initiative inspector lists the teams
+  delivering it, its team dependencies and **Open initiative**, while a team inspector lists the
+  program initiatives it contributes to, the teams it depends on and the work waiting on it. A
+  selected initiative's **Open initiative** action opens its full item drawer beside the map
+  without losing the selection or the Work map reading. The graph can be panned by dragging —
+  including a right-button drag from anywhere on the canvas, even over a node — zoomed by wheel,
+  pinch or the zoom buttons, and fit back to the surface; while a pointer pan or pinch is in
+  progress the map follows the pointer directly, without easing, and transitions are dropped under
+  reduced motion.
 - **List** is the equivalent reading grouped by initiative, with the people on each and their
-  allocation counts, and the Discovery group as one full-width card above the initiatives. It
-  carries the same search, selection and inspector, and it is the default on a phone; **Map** stays
-  one tap away. On a phone the view sits in **More**, and the map keeps a fixed surface so panning
-  it never scrolls the page.
-- **Search** finds a person, initiative or the Discovery group; matches and their links stay lit
-  while the rest recede. Pressing Escape clears the search first, then the selection; clicking empty
-  map space also clears the selection.
-- With no live initiative and no Discovery group on the board, the view says so and explains that
-  delivery cards without an initiative parent stay off the map. Nothing in either view edits the
+  allocation counts, any external blockers the initiative depends on, and the Discovery group as one
+  full-width card above the initiatives. On a program board it groups the same program initiatives,
+  contributing teams and team dependencies without people. It carries the same search, selection
+  and inspector, and it is the default on a phone; **Map** stays one tap away. On a phone the view
+  sits in **More**, and the map keeps a fixed surface so panning it never scrolls the page.
+- **Search** finds a person, initiative, external blocker, team or the Discovery group; search also
+  matches a blocker's team, assignee and **Unassigned** word. Matches and their links stay lit while
+  the rest recede. Pressing Escape clears the search first, then the selection; clicking empty map
+  space also clears the selection.
+- With no live initiative and no Discovery group on a team board, the view says so and explains
+  that delivery cards without an initiative parent stay off the map; a program board with no own
+  initiatives says linked-board work alone does not fill its map. Nothing in either view edits the
   board.
 
 ## Search: a jump and a reading
