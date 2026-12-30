@@ -9,6 +9,31 @@ export async function openBoard(page: Page, url = ATLAS): Promise<void> {
   await expect(lane(page, 'Committed')).toBeVisible()
 }
 
+/** Open the wide top bar's Views menu and return it. */
+export async function openBoardViews(page: Page): Promise<Locator> {
+  await page.locator('[data-board-views-trigger]').click()
+  const menu = page.getByRole('menu', { name: 'Board views' })
+  await expect(menu).toBeVisible()
+  return menu
+}
+
+/** Switch to a board view from the wide top bar's Views menu (or a direct single-view button). */
+export async function chooseBoardView(page: Page, name: string): Promise<void> {
+  const trigger = page.locator('[data-board-nav] [data-board-views-trigger]')
+  if ((await trigger.count()) > 0) {
+    const menu = await openBoardViews(page)
+    await menu.getByRole('menuitemradio', { name: new RegExp(`^${name}(?:\\s|$)`) }).click()
+  } else {
+    await page.locator('[data-board-nav]').getByRole('button', { name, exact: true }).click()
+  }
+}
+
+/** Open the board's Board menu and choose a board-level action. */
+export async function chooseBoardAction(page: Page, name: 'Edit layout' | 'Board settings'): Promise<void> {
+  await page.locator('[data-board-toolbar] [data-board-menu-trigger]').first().click()
+  await page.getByRole('menu', { name: 'Board' }).getByRole('menuitem', { name, exact: true }).click()
+}
+
 /**
  * Reveal the Overview's full property fields. The drawer opens with the structured Details
  * summary collapsed; any test editing a field expands it first.

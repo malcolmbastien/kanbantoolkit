@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardsIn, dropAtEnd, openBoard, openOverviewDetails } from './support'
+import { cardsIn, chooseBoardAction, dropAtEnd, openBoard, openOverviewDetails } from './support'
 
 /**
  * Boundary work is a workflow below the cards (task 174).
@@ -86,7 +86,7 @@ test('the boundary header uses a fixed dependency mark and is not customizable',
   await expect(header.locator('[data-boundary-mark] svg')).toBeVisible()
 
   // Edit layout lets board flows open appearance from their own mark, never the boundary header.
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await expect(page.getByRole('button', { name: 'Edit workflow Cards' })).toBeVisible()
   await expect(header.getByRole('button', { name: /Dependencies from other boards appearance/ })).toHaveCount(0)
   // The mark is unchanged while editing and after leaving edit mode.

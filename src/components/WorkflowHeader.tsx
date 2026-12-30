@@ -46,6 +46,8 @@ export function WorkflowHeader({
   titleId,
   sticky = true,
   surface,
+  compact = false,
+  emphasis = false,
 }: {
   /** The workflow's own name, used for the fold control's accessible label. */
   name: string
@@ -72,6 +74,10 @@ export function WorkflowHeader({
   sticky?: boolean
   /** A ground and border of the workflow's own, instead of the shared neutral shelf. */
   surface?: string
+  /** A shorter shelf for a secondary linked workflow band. */
+  compact?: boolean
+  /** Give the board's primary workflow shelf a larger heading. */
+  emphasis?: boolean
 }) {
   return (
     <div
@@ -81,7 +87,8 @@ export function WorkflowHeader({
         // line of the same sticky shelf, and in a wide window that line is empty and takes no room.
         // No backdrop-filter here: it would become the containing block for the fixed colour and
         // icon pickers inside the header and place them far from their trigger.
-        'flex min-h-flow-head flex-wrap items-center justify-between gap-x-2 rounded-md border px-1.5',
+        'flex flex-wrap items-center justify-between gap-x-2 rounded-md border px-1.5',
+        compact ? 'min-h-7' : 'min-h-flow-head',
         surface ?? 'border-slate-200/70 bg-surface',
         sticky && 'sticky top-0 z-20',
         // Each header is its own stacking context; raise the one whose picker is open so its
@@ -95,14 +102,19 @@ export function WorkflowHeader({
         <h2
           id={titleId}
           aria-label={titleLabel}
-          className="flex shrink-0 items-center text-title font-semibold text-slate-800"
+          className={cn(
+            'flex shrink-0 items-center font-semibold text-slate-800',
+            compact ? 'text-meta' : emphasis ? 'text-heading' : 'text-title',
+          )}
         >
           {title}
         </h2>
         {description !== undefined && description !== null && (
           <div className="flex min-w-0 flex-1 items-center gap-1.5 short:flex-initial">
             {typeof description === 'string' ? (
-              <span className="min-w-0 truncate text-meta text-slate-600">{description}</span>
+              <span className={cn('min-w-0 truncate', compact ? 'text-micro' : 'text-meta', emphasis ? 'text-slate-700' : 'text-slate-600')}>
+                {description}
+              </span>
             ) : (
               description
             )}

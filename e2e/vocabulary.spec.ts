@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openInstanceBoard } from './support'
+import { chooseBoardAction, openInstanceBoard } from './support'
 
 /**
  * The workspace's words, on an instance.
@@ -44,7 +44,7 @@ test('a type, a template and an objective outlive the browser', async ({ page })
 
   // A card type, made in Board settings — a workspace-wide word, not this board's.
   let landing = saved(page, 'Probe Type')
-  await page.getByRole('button', { name: 'Board settings' }).click()
+  await chooseBoardAction(page, 'Board settings')
   const settings = page.locator('[data-board-settings]')
   // Board settings opens on General; the workspace's words live on the Cards tab.
   await settings.getByRole('tab', { name: 'Cards', exact: true }).click()
@@ -111,7 +111,7 @@ test('a type, a template and an objective outlive the browser', async ({ page })
 
   await page.goto(`${ORIGIN}/app?view=boards`)
   await page.getByRole('button', { name: BOARD, exact: true }).first().click()
-  await page.getByRole('button', { name: 'Board settings' }).click()
+  await chooseBoardAction(page, 'Board settings')
   const reopened = page.locator('[data-board-settings]')
   await reopened.getByRole('tab', { name: 'Cards', exact: true }).click()
   await expect(reopened.getByText('Probe Type').first()).toBeVisible()
@@ -185,7 +185,7 @@ test('mapping a portfolio initiative on an instance survives a reload', async ({
 
 test('a word edited inside the debounce survives an immediate reload', async ({ page }) => {
   await openInstanceBoard(page, ORIGIN, BOARD, MAYA)
-  await page.getByRole('button', { name: 'Board settings' }).click()
+  await chooseBoardAction(page, 'Board settings')
   const settings = page.locator('[data-board-settings]')
   await settings.getByRole('tab', { name: 'Cards', exact: true }).click()
   await settings.getByRole('button', { name: 'New card type' }).click()
@@ -198,7 +198,7 @@ test('a word edited inside the debounce survives an immediate reload', async ({ 
   await expect(page.getByRole('button', { name: /Maya Blake/ })).toBeVisible()
   await page.goto(`${ORIGIN}/app?view=boards`)
   await page.getByRole('button', { name: BOARD, exact: true }).first().click()
-  await page.getByRole('button', { name: 'Board settings' }).click()
+  await chooseBoardAction(page, 'Board settings')
   const reopened = page.locator('[data-board-settings]')
   await reopened.getByRole('tab', { name: 'Cards', exact: true }).click()
   await expect(reopened.getByText('Reload Probe').first()).toBeVisible()
@@ -213,7 +213,7 @@ test('a second device sees the type the first one made', async ({ page, browser 
     // A different browser with an empty store: everything it shows came from the instance.
     await openInstanceBoard(second, ORIGIN, BOARD, MAYA)
 
-    await second.getByRole('button', { name: 'Board settings' }).click()
+    await chooseBoardAction(second, 'Board settings')
     const settings = second.locator('[data-board-settings]')
     await settings.getByRole('tab', { name: 'Cards', exact: true }).click()
     await expect(settings.getByText('Probe Type').first()).toBeVisible()
@@ -250,7 +250,7 @@ test('a viewer is offered nothing that writes, and the server refuses it anyway'
     await expect(viewer.getByText('This workspace is empty')).toHaveCount(0)
     await viewer.getByRole('button', { name: BOARD, exact: true }).first().click()
     await expect(viewer.locator('[data-workflow="cards"]')).toBeVisible()
-    await expect(viewer.getByRole('button', { name: 'Board settings' })).toHaveCount(0)
+    await expect(viewer.locator('[data-board-menu-trigger]')).toHaveCount(0)
 
     // A portfolio's direct mapping controls require objective.write; a Viewer is offered none.
     await viewer.goto(`${ORIGIN}/app?view=boards`)

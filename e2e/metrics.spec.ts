@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { chooseBoardView, openBoardViews } from './support'
 import { readFile } from 'node:fs/promises'
 
 /**
@@ -16,7 +17,7 @@ test('a program board offers Flow across its linked workflows, and a portfolio h
   // portfolio has only its strategy map and no Flow tab.
   await page.goto('/app?board=b-lob')
   await expect(page.getByRole('button', { name: 'Delivery', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Flow', exact: true }).click()
+  await chooseBoardView(page, 'Flow')
   const overview = page.locator('[data-program-flow-view]')
   await expect(overview).toBeVisible()
   await expect(overview.getByRole('heading', { name: 'Initiatives workflows' })).toBeVisible()
@@ -24,11 +25,14 @@ test('a program board offers Flow across its linked workflows, and a portfolio h
 
   await page.goto('/app?board=b-strategy')
   await expect(page.getByRole('button', { name: 'Delivery', exact: true })).toHaveCount(0)
+  await expect(page.locator('[data-board-views-trigger]')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Flow', exact: true })).toHaveCount(0)
 
-  // A team board still reads its own flow.
+  // A team board still reads its own flow from the Views menu.
   await page.goto('/app?board=b-atlas')
-  await expect(page.getByRole('button', { name: 'Flow', exact: true })).toBeVisible()
+  const views = await openBoardViews(page)
+  await expect(views.getByRole('menuitemradio', { name: /^Flow/ })).toBeVisible()
+  await page.keyboard.press('Escape')
 
   // A Flow link on a portfolio is not an empty report: it lands on the strategy map and the URL is
   // normalised to the place actually shown.

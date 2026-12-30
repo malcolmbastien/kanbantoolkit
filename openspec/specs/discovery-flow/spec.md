@@ -106,11 +106,7 @@ Commitment SHALL change the existing placement's cell from the discovery flow to
 
 ### Requirement: A board offers Discovery, Delivery and End-to-end views
 
-A Team or Program board SHALL offer a **Discovery** working view and the existing **Delivery** board
-view in its top bar and phone view controls. In the wide top bar, Discovery and Delivery SHALL sit
-together as one segmented toggle labelled **Primary board views** before the secondary views;
-Discovery SHALL use a lightbulb glyph and Delivery a rocket. Those controls SHALL NOT list an
-**End-to-end** view; an explicit `view=end-to-end` link SHALL still open the read-only composition.
+A Team or Program board SHALL offer a **Discovery** working view and the existing **Delivery** board view in its top bar and phone view controls. In the wide top bar, Discovery and Delivery SHALL sit together as one segmented toggle labelled **Primary board views** before the **Views** menu; Discovery SHALL use a lightbulb glyph and Delivery a rocket. Those controls SHALL NOT list an **End-to-end** view; an explicit `view=end-to-end` link SHALL still open the read-only composition.
 
 #### Scenario: Switching views
 
@@ -121,8 +117,8 @@ Discovery SHALL use a lightbulb glyph and Delivery a rocket. Those controls SHAL
 #### Scenario: Primary board view toggle
 
 - **WHEN** a Team or Program board is read in the wide top bar
-- **THEN** Discovery and Delivery sit adjacent inside one segmented group labelled Primary board
-  views, ahead of Dashboard, Timeline, Planning, Flow, Work map, Archive and Search
+- **THEN** Discovery and Delivery sit adjacent inside one segmented group labelled Primary board views, ahead of the Views menu
+- **AND** the Views menu holds Dashboard, Timeline, Planning, Flow, Work map, Archive and Search
 - **AND** Discovery shows the lightbulb icon and Delivery the rocket icon
 - **AND** each segment keeps its own pressed state and accessible button name
 - **AND** a portfolio board, which has neither view, shows no toggle

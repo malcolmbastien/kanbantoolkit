@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cardsIn, dropAtEnd, lane, openBoard } from './support'
+import { cardsIn, chooseBoardAction, dropAtEnd, lane, openBoard } from './support'
 
 /**
  * The board's level-of-detail dial.
@@ -792,7 +792,7 @@ test('Compact keeps its choice through design mode', async ({ page }) => {
   await openBoard(page)
   await choose(page, 'Compact')
 
-  await page.getByRole('button', { name: 'Edit layout', exact: true }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await expect(page.getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true')
   await expect(page.locator('[data-card-id="st-signup-rebuild"]')).toHaveAttribute('data-card-detail', 'full')
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -825,7 +825,7 @@ test('design mode draws Full and disables the dial, then returns to the choice',
   await openBoard(page)
   await choose(page, 'Summary')
 
-  await page.getByRole('button', { name: 'Edit layout', exact: true }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await expect(page.getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByRole('radio', { name: 'Summary' })).toBeDisabled()
   await expect(page.locator('[data-card-id="st-signup-rebuild"]')).toHaveAttribute('data-card-detail', 'full')

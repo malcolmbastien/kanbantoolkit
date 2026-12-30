@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openOverviewDetails } from './support'
+import { chooseBoardAction, openOverviewDetails } from './support'
 
 /**
  * A portfolio's risk reading.
@@ -686,7 +686,7 @@ test('a portfolio draws no connection strings between the initiatives it renders
 
 test('a portfolio board offers only General settings and no linked workflows', async ({ page }) => {
   await page.goto('/app?board=b-strategy')
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
 

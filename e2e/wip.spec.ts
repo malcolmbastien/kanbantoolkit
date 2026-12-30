@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cardsIn, dropAbove, dropAtEnd, laneRegion, openBoard } from './support'
+import { cardsIn, chooseBoardAction, dropAbove, dropAtEnd, laneRegion, openBoard } from './support'
 
 /**
  * The justify policy, and the case that once broke while every unit test passed: the drop wrote
@@ -8,7 +8,7 @@ import { cardsIn, dropAbove, dropAtEnd, laneRegion, openBoard } from './support'
 
 /** Make the board ask for a reason before a move that would exceed a lane's limit. */
 async function askForReasons(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Board settings' }).click()
+  await chooseBoardAction(page, 'Board settings')
   const settings = page.locator('[data-board-settings]')
   // Board settings opens on General, where the WIP policy sits beside the board's identity.
   await page.locator('#board-wip').selectOption('justify')
@@ -46,7 +46,7 @@ test('a breach wears the alarm; a full column only says so quietly', async ({ pa
 
   // Bring Done to its own count. Meeting the limit is normal: the column keeps its stage
   // colours, loses the tape and gets one quiet line saying the next card would exceed it.
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await laneRegion(page, 'Done')
     .getByRole('button', { name: 'Column properties' })
     .click()
@@ -133,7 +133,7 @@ test('an initiative section warns from its own rollup, and never holds a card', 
   const section = page.locator(`[data-workflow="initiatives"] [data-section-id="${sectionId}"]`).first()
 
   const setLimit = async (value: string) => {
-    await page.getByRole('button', { name: 'Edit layout' }).click()
+    await chooseBoardAction(page, 'Edit layout')
     await header.getByRole('button', { name: 'Column properties' }).click()
     await page.locator('#lane-wip').fill(value)
     await page.locator('#lane-wip').press('Enter')

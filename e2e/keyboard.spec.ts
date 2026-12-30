@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardsIn, dragCardTo, lane, laneRegion, openBoard } from './support'
+import { cardsIn, chooseBoardView, dragCardTo, lane, laneRegion, openBoard } from './support'
 
 /**
  * The keyboard is a way to use the app, not a fallback.
@@ -11,9 +11,10 @@ import { cardsIn, dragCardTo, lane, laneRegion, openBoard } from './support'
 
 test('a dialog keeps the keyboard, and gives it back', async ({ page }) => {
   await openBoard(page)
-  const opener = page.getByRole('button', { name: 'Board settings', exact: true })
+  const opener = page.locator('[data-board-toolbar] [data-board-menu-trigger]')
   await opener.focus()
   await opener.press('Enter')
+  await page.getByRole('menu', { name: 'Board' }).getByRole('menuitem', { name: 'Board settings', exact: true }).press('Enter')
 
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
@@ -61,7 +62,7 @@ test('the activity drawer is opened and read with the keyboard, and a card opens
 
 test('the board search takes the slash key and opens a result with the keyboard', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   await expect(view).toBeVisible()
 

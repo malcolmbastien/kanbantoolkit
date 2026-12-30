@@ -62,10 +62,13 @@ test('the appearance button sits with the top bar actions, not the board seconda
   const appearanceBox = (await toggle(page).boundingBox())!
   expect(appearanceBox.x).toBeGreaterThan(shortcutBox.x + shortcutBox.width)
 
-  // Board settings moved to the board's secondary bar, so the top bar no longer carries it.
+  // Board settings lives in the board toolbar's Board menu, not in the top bar.
   await expect(bar.getByRole('button', { name: 'Board settings', exact: true })).toHaveCount(0)
-  const settings = page.locator('[data-board-toolbar]').getByRole('button', { name: 'Board settings', exact: true })
-  await expect(settings).toBeVisible()
+  const boardMenu = page.locator('[data-board-toolbar] [data-board-menu-trigger]')
+  await expect(boardMenu).toBeVisible()
+  await boardMenu.click()
+  await expect(page.getByRole('menu', { name: 'Board' }).getByRole('menuitem', { name: 'Board settings', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
 })
 
 test('the control steps System, Light, Dark and says what the next press does', async ({ page }) => {

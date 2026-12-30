@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, Check, ChevronDown, Pencil, Plus, Settings, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { CalendarDays, Check, ChevronDown, MoreHorizontal, Pencil, Plus, Settings, X } from 'lucide-react'
 import { canAddInitiative, canDesignBoard, isAggregating } from '@/domain/board'
 import { useMay } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
@@ -279,10 +280,92 @@ export function BoardDesignActions({
   const board = useStore((s) => s.boards.find((b) => b.id === s.boardId))
   const inEditMode = editMode && mayDesign
   const mayDesignThisBoard = mayDesign && canDesignBoard(board)
-  if (!inEditMode && !mayDesignThisBoard && !maySettings) return null
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState<{ left: number; top?: number; bottom?: number; width: number } | null>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    const onScroll = (event: Event) => {
+      if (menuRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+    }
+    const onResize = () => setOpen(false)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+        buttonRef.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onResize)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onResize)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const close = (refocus = false) => {
+    setOpen(false)
+    if (refocus) buttonRef.current?.focus()
+  }
+
+  const openMenu = () => {
+    const trigger = buttonRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const width = Math.min(224, window.innerWidth - 16)
+    const left = Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8)
+    const room = 144
+    const below = window.innerHeight - rect.bottom
+    const above = rect.top
+    setAt(
+      below < room && above > below
+        ? { left, width, bottom: window.innerHeight - rect.top + 4 }
+        : { left, width, top: rect.bottom + 4 },
+    )
+    setOpen(true)
+  }
 
   const quiet =
     'tap flex h-6 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-meta font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900'
+  const actions = [
+    ...(mayDesignThisBoard
+      ? [
+          {
+            key: 'edit-layout',
+            label: 'Edit layout',
+            title: 'Edit layout — split, add and rename lanes',
+            icon: Pencil,
+            run: onEditBoard,
+          },
+        ]
+      : []),
+    ...(maySettings
+      ? [
+          {
+            key: 'board-settings',
+            label: 'Board settings',
+            title: 'Board settings — title, card types, initiative categories, tags, WIP',
+            icon: Settings,
+            run: onOpenBoardSettings,
+          },
+        ]
+      : []),
+  ]
+
+  if (!inEditMode && actions.length === 0) return null
 
   return (
     <>
@@ -298,28 +381,60 @@ export function BoardDesignActions({
         />
       ) : (
         <>
-          {mayDesignThisBoard && (
-            <button
-              type="button"
-              onClick={onEditBoard}
-              title="Edit layout — split, add and rename lanes"
-              aria-label="Edit layout"
-              className={quiet}
-            >
-              <Pencil size={13} aria-hidden /> {showLabels && <span>Edit layout</span>}
-            </button>
-          )}
-          {maySettings && (
-            <button
-              type="button"
-              onClick={onOpenBoardSettings}
-              title="Board settings — title, card types, initiative categories, tags, WIP"
-              aria-label="Board settings"
-              className={quiet}
-            >
-              <Settings size={13} aria-hidden /> {showLabels && <span>Board settings</span>}
-            </button>
-          )}
+          <button
+            ref={buttonRef}
+            type="button"
+            data-board-menu-trigger
+            aria-label="Board"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            title="Board — edit layout and board settings"
+            onClick={() => (open ? close(true) : openMenu())}
+            disabled={editMode}
+            className={cn(quiet, open && 'border-slate-300 bg-slate-50 text-slate-900')}
+          >
+            <MoreHorizontal size={13} aria-hidden />
+            {showLabels && <span>Board</span>}
+            <ChevronDown size={11} aria-hidden className={cn('text-slate-400 transition', open && 'rotate-180')} />
+          </button>
+          {open &&
+            at &&
+            createPortal(
+              <div
+                ref={menuRef}
+                data-board-menu
+                role="menu"
+                aria-label="Board"
+                className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-surface p-1 shadow-xl"
+                style={{
+                  left: at.left,
+                  width: at.width,
+                  ...(at.top !== undefined ? { top: at.top } : { bottom: at.bottom }),
+                }}
+              >
+                {actions.map((action) => {
+                  const ActionIcon = action.icon
+                  return (
+                    <button
+                      key={action.key}
+                      type="button"
+                      role="menuitem"
+                      title={action.title}
+                      onClick={() => {
+                        close()
+                        buttonRef.current?.focus()
+                        action.run()
+                      }}
+                      className="tap flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-meta font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <ActionIcon size={13} aria-hidden className="shrink-0 text-slate-500" />
+                      {action.label}
+                    </button>
+                  )
+                })}
+              </div>,
+              document.body,
+            )}
         </>
       )}
     </>

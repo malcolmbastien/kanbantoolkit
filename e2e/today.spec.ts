@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { dropAtEnd, openBoard } from './support'
+import { chooseBoardView, dropAtEnd, openBoard } from './support'
 
 /**
  * Today: the workspace's daily reading. It is derived from the demo's cards, watches and local
@@ -140,7 +140,7 @@ test('Today and Files are reachable from the workspace dashboard, not the top ba
   await expect(page.locator('[data-workspace-nav]')).toHaveCount(0)
 
   // A board's Dashboard is not the door: Workspace Home is.
-  await page.getByRole('button', { name: 'Dashboard' }).click()
+  await chooseBoardView(page, 'Dashboard')
   await expect(page.locator('[data-dashboard-view]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
   await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()

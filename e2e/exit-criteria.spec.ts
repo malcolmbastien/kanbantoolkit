@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardsIn, dropAtEnd, lane, laneRegion, openBoard } from './support'
+import { cardsIn, chooseBoardAction, dropAtEnd, lane, laneRegion, openBoard } from './support'
 
 test('a cell can list exit criteria, blocks a move while one is open, and a card ticks it', async ({ page }) => {
   await openBoard(page)
@@ -16,7 +16,7 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
   await expect(panel).toHaveCount(0)
 
   // Add a criterion in the cell's lane settings and save the design.
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await backlog.getByRole('button', { name: 'Column properties' }).click()
   const settings = page.locator('[data-lane-settings]')
   await expect(settings.getByText('Items must complete these steps before moving forward.')).toBeVisible()
@@ -175,7 +175,7 @@ test('a cell can list exit criteria, blocks a move while one is open, and a card
 test('shift-clicking an exit criterion selects its card instead of ticking it', async ({ page }) => {
   await openBoard(page)
   const backlog = laneRegion(page, 'Committed')
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await backlog.getByRole('button', { name: 'Column properties' }).click()
   const settings = page.locator('[data-lane-settings]')
   await settings.getByLabel('New exit criterion').fill('Ready for review')
@@ -199,7 +199,7 @@ test('shift-clicking an exit criterion selects its card instead of ticking it', 
 test("a cell's info tooltip shows its exit criteria below its policy", async ({ page }) => {
   await openBoard(page)
   const notStarted = laneRegion(page, 'Committed')
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await notStarted.getByRole('button', { name: 'Column properties' }).click()
   const settings = page.locator('[data-lane-settings]')
   await settings.getByLabel('New exit criterion').fill('Owner confirmed')
@@ -225,7 +225,7 @@ test("a cell's info tooltip shows its exit criteria below its policy", async ({ 
 test("a parent lane's exit criteria are inherited by its child cells", async ({ page }) => {
   await openBoard(page)
   const cards = page.locator('[data-workflow="cards"]').first()
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   const parentHeader = cards.locator('[data-lane-header]').filter({ hasText: 'In Progress' }).first()
   await parentHeader.getByRole('button', { name: 'Column properties' }).click()
   const settings = page.locator('[data-lane-settings]')
@@ -260,7 +260,7 @@ test("a parent lane's exit criteria are inherited by its child cells", async ({ 
 
 test('unticked exit criteria do not block moving a card backwards', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   const inProgress = page
     .locator('[data-workflow="cards"] [data-lane-header]')
     .filter({ hasText: 'In Progress' })

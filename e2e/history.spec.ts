@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addCardTo, laneRegion, openInstanceBoard, signInOnInstance } from './support'
+import { addCardTo, chooseBoardView, laneRegion, openInstanceBoard, signInOnInstance } from './support'
 
 /**
  * A card's history, read where it is read (task 192).
@@ -120,7 +120,7 @@ test('a browser that never held the history still reads it', async ({ browser })
   // And the flow reading rebuilds the move this browser never held: the card the writer moved to
   // Done is delivered in the reading, not absent because this browser had no local move log.
   await myWork.getByRole('button', { name: 'Close My work' }).click()
-  await page.getByRole('button', { name: 'Flow', exact: true }).click()
+  await chooseBoardView(page, 'Flow')
   const flow = page.locator('[data-flow-view]')
   await expect(flow).toBeVisible()
   await expect(flow.locator('[data-flow-stat="Delivered"] [data-flow-stat-value]')).toHaveText('1', {

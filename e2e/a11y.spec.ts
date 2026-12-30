@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
+import { chooseBoardAction } from './support'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -78,7 +79,7 @@ test('the board has no barrier with connections on', async ({ page }) => {
 
 test('board settings has no barrier a machine can find', async ({ page }) => {
   await page.goto('/app?board=b-atlas')
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   await expect(page.locator('[data-board-settings]')).toBeVisible()
   // The board sits behind the dialog, so its tree keeps the exception it has in every other scan.
   expect(await barriers(page, { nestedInteractive: true })).toEqual([])
@@ -93,7 +94,7 @@ test('the Flow view has no barrier a machine can find', async ({ page }) => {
 test('the Program Flow overview has no barrier a machine can find', async ({ page }) => {
   await page.goto('/app?board=b-delivery&view=flow')
   await expect(page.locator('[data-program-flow-view]')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Flow', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-board-views-trigger] [data-bar-label]')).toHaveText('Flow')
   expect(await barriers(page)).toEqual([])
 })
 
@@ -101,7 +102,7 @@ test('the Planning view has no barrier a machine can find', async ({ page }) => 
   await page.goto('/app?board=b-atlas&view=planning')
   await expect(page.locator('[data-planning-view]')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Planning', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Planning', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-board-views-trigger] [data-bar-label]')).toHaveText('Planning')
   expect(await barriers(page)).toEqual([])
 })
 
@@ -117,7 +118,7 @@ test('the Work map has no barrier a machine can find', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=workmap')
   const workmap = page.locator('[data-workmap]')
   await expect(workmap).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Work map', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-board-views-trigger] [data-bar-label]')).toHaveText('Work map')
   expect(await barriers(page)).toEqual([])
 
   // The list is the equivalent reading and has no barrier of its own.

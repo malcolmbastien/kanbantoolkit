@@ -212,12 +212,12 @@ task-master list            # terminal 2
 - **An initiative card has its own identity, distinct from a card.** A wide initiative card wears
   a rounded surface with a pale stacked sheet peeking below it, an uppercase **Initiative** label
   with a target glyph and a `done/total cards` pill with a layers glyph, then its title, parent
-  lineage, progress pips, progress bar and percentage, tags and avatar cluster. When it has a category, the category's soft-tint band sits above that row;
+  lineage, progress pips, a discrete progress bar with one dash per delivery item and percentage, tags and avatar cluster. When it has a category, the category's soft-tint band sits above that row;
   with no category no type strip is drawn. Blocked keeps the rose surface and stack; Compact
   always wears an initiative accent slice — the category tint and icon when set, otherwise
   reserved indigo with a Target glyph — with a bottom stack cue; Mini keeps a 24×24 hit area with
   a smaller stacked tile and Target glyph (category-coloured when set) and its status dot
-  top-right; Summary keeps the label, cards pill, title, progress bar, percentage and
+  top-right; Summary keeps the label, cards pill, title, discrete progress bar, percentage and
   bottom stack.
 - **A card's type is a 3px cap over a soft-tinted header strip.** `cardTypeColors` turns a type or
   category colour into a saturated `3px` cap, a pale tinted strip background, a `1px` hairline,
@@ -577,30 +577,35 @@ task-master list            # terminal 2
   rows with the chosen label columns and escaped cells; **Copy link** copies the canonical
   complete reading URL. Timeline is offered on Team and Program boards only, not Portfolio.
 - **Board actions live in the board's secondary bar.** On wide windows, **New card**, **New
-  initiative**, **Edit layout**, **Board settings**, and **Save**/**Cancel** during Edit layout
-  sit in the board's secondary bar (`BoardActions.tsx`, inside `BoardView`), keeping their visible
-  words. The top bar holds the board switcher, view tabs and global tools — inbox, workspace
-  search, shortcuts, appearance and account — so `useBarWords` sheds only view labels when the row
-  is tight. On a Team or Program board, **Discovery** and **Delivery** sit together inside one
-  segmented toggle (the Primary board views group) ahead of the secondary views, so the board's
-  two working surfaces read as a related pair. A short-wide window keeps the same board actions in its one-row secondary bar; the
-  phone top bar keeps **New** and **More**, including Board settings and Edit board. Appearance
-  stays in the top bar among its right-hand actions, after Keyboard shortcuts where shown. The
-  secondary bar never wraps: when a side drawer narrows the board, Detail (on a board that has the
-  dial) becomes a button and the reading/design controls fall back to icons with their tooltips and
-  names, while the create buttons keep their words. The **Card** and **Initiative** create actions lead with a prominent
-  `14px` plus at a `2.5` stroke as the add cue; the words **Card** and **Initiative** name what is
-  being added, with no separate subject glyph.
-  Create and design actions share the same 24px height as Activity, Connections and Filters. A
-  program board keeps the team secondary-bar order — Detail and
+  initiative** and a **Board** menu holding **Edit layout** then **Board settings** (with
+  **Save**/**Cancel** in place of the menu during Edit layout) sit in the board's secondary bar
+  (`BoardActions.tsx`, inside `BoardView`), keeping their visible words. The top bar holds the
+  board switcher, the segmented **Discovery**/**Delivery** toggle, a **Views** menu for the
+  secondary views (Analyze: Dashboard, Timeline, Planning, Flow; Explore: Work map, Archive,
+  Search; a single secondary view such as portfolio Search stays direct) and global tools — inbox,
+  workspace search, shortcuts, appearance and account — so `useBarWords` sheds only view labels
+  when the row is tight. The Views trigger names the active secondary view (or **Views**), opens a
+  `Board views` menu of `menuitemradio` items, closes on Escape, outside press, scroll or resize,
+  and supports arrow-key focus. On a Team or Program board, **Discovery** and **Delivery** sit
+  together inside one segmented toggle (the Primary board views group) ahead of **Views**, so the
+  board's two working surfaces read as a related pair. A short-wide window keeps the same board
+  actions in its one-row secondary bar; the phone top bar keeps **New** and **More**, including
+  Board settings and Edit board. Appearance stays in the top bar among its right-hand actions,
+  after Keyboard shortcuts where shown. The secondary bar never wraps: when a side drawer narrows
+  the board, Detail (on a board that has the dial) becomes a button and the reading/design
+  controls fall back to icons with their tooltips and names, while the create buttons keep their
+  words. The **Card** and **Initiative** create actions lead with a prominent `14px` plus at a
+  `2.5` stroke as the add cue; the words **Card** and **Initiative** name what is being added,
+  with no separate subject glyph. Create and design actions share the same 24px height as Activity,
+  Connections and Filters. A program board keeps the team secondary-bar order — Detail and
   Connections first, then design actions at the right. A portfolio board omits **Connections**
   everywhere (bar, handheld actions and card drawer), draws no connections between initiatives,
   and omits the **Detail** dial and its compact button on every width — its objective inspector has
-  one fixed reading — keeping **Edit objectives** where offered and **Board settings** in that
-  order. On team and program boards that compact Detail button opens an anchored popover menu on a
-  wide window and the existing sheet on a phone. There is no bulk Archive done control on any board or
-  sheet: finished work files automatically or an item is archived, cancelled or discarded from its
-  own menu.
+  one fixed reading — keeping **Edit objectives**, **Periods** where offered and the **Board**
+  menu in that order. On team and program boards that compact Detail button opens an anchored
+  popover menu on a wide window and the existing sheet on a phone. There is no bulk Archive done
+  control on any board or sheet: finished work files automatically or an item is archived,
+  cancelled or discarded from its own menu.
   When a card filter is active on a team board and the filter drawer is closed, a floating notice
   over the board reads **Filters active**, states how many cards are shown out of the board's live
   cards (and how many are dimmed in Dim mode), and offers **Clear filters** — the same count as the
@@ -726,8 +731,12 @@ task-master list            # terminal 2
   there. *Initiative* is, because an initiative is what such a board is read for. A board has a
   **type** (`band: 'team' | 'program' | 'portfolio'`) that picks its lens: a
   **team** board renders work, while a **program** board aggregates other boards — its own
-  initiatives plus a band per `linkedBoardIds`. Bands are
-  lenses, not depths: the aggregation graph may be any depth and mix teams with other
+  initiatives plus a band per linked workflow. On a program board the board's own **Initiatives
+  workflow** is the primary band: a sky-tinted shell and larger sticky heading. Its linked
+  workflows — linked initiatives and cards alike — sit beneath a quiet **Linked workflows**
+  heading in an inset slate group with compact, non-sticky shelves and the lighter cards-flow
+  stage columns; only a board's own initiatives flow keeps the deeper initiative stage tint. Bands
+  are lenses, not depths: the aggregation graph may be any depth and mix teams with other
   program boards, so long as it stays **acyclic** (`canLinkBoard`). A **portfolio** board links no
   workflows and stores no `linkedWorkflows`: `canLinkWorkflow`, `linkableWorkflows` and the store
   refuse them, a portfolio source offers no workflow to link, and local/service reads drop stale
@@ -922,8 +931,11 @@ task-master list            # terminal 2
   active one (`portfolioBoardFor`) — and scrolls to that objective; with no portfolio it stays
   disabled. An initiative card's hierarchy/connections badge scopes the Connections lens without
   opening the drawer; a card's dependency badge still opens Relationships. At **Summary**, an
-  initiative's progress bar and percentage show without an item-count line; the title shares its
-  row with the top-right marks and the percentage sits beside the bar, keeping the face compact.
+  initiative's discrete progress dashes and percentage show without an item-count line; the title
+  shares its row with the top-right marks and the percentage sits beside the bar, keeping the face
+  compact. The card faces at Full and Summary draw one separated dash per delivery item, grouped
+  Done → In Progress → Committed (and legacy Backlog) in the unified stage palette; the drawer's
+  **Progress below** keeps the continuous stage-share bar over the same counts and accessible text.
 - **A key result is a statement, not a measurement.** It is an id, an objective and a line of
   text — what the objective means, in the words of the people who set it — and nothing else. The
   focused objective fields in Edit objectives edit the list, and the focused read detail lists the

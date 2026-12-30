@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dropAtEnd, flowBand, laneRegion, openBoard, openOverviewDetails } from './support'
+import { chooseBoardAction, chooseBoardView, dropAtEnd, flowBand, laneRegion, openBoard, openOverviewDetails } from './support'
 
 /**
  * Each Team and Program board owns a Discovery flow with three fixed stages, a commitment gate
@@ -21,7 +21,7 @@ async function openCardMenu(page: Page, cardId: string) {
 }
 
 async function addReadyCriterion(page: Page, text = 'Ready for review'): Promise<void> {
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await laneRegion(page, 'Ready to commit', 'Discovery')
     .getByRole('button', { name: 'Column properties' })
     .click()
@@ -163,7 +163,7 @@ test('switching between Discovery and Delivery slides the entering board in', as
   await expect(page.locator('[data-discovery-view]')).toBeVisible()
 
   // Moving to another view is not a Discovery/Delivery swap and arrives without the slide class.
-  await page.getByRole('button', { name: 'Flow', exact: true }).click()
+  await chooseBoardView(page, 'Flow')
   await expect(page.locator('[data-flow-view]')).toBeVisible()
   await expect(page.locator('[data-view-transition]')).toHaveCount(0)
 })
@@ -414,9 +414,13 @@ test('Discovery offers the board reading controls and narrows its options', asyn
   await activity.locator('[data-board-activity-close]').click()
   await expect(activity).toHaveCount(0)
 
-  // Edit layout and settings stay with the rest of the board controls.
-  await expect(bar.getByRole('button', { name: 'Edit layout' })).toBeVisible()
-  await expect(bar.getByRole('button', { name: 'Board settings' })).toBeVisible()
+  // Edit layout and settings stay with the rest of the board controls, inside one Board menu.
+  await expect(bar.locator('[data-board-menu-trigger]')).toBeVisible()
+  await bar.locator('[data-board-menu-trigger]').click()
+  const boardMenu = page.getByRole('menu', { name: 'Board' })
+  await expect(boardMenu.getByRole('menuitem', { name: 'Edit layout', exact: true })).toBeVisible()
+  await expect(boardMenu.getByRole('menuitem', { name: 'Board settings', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
 })
 
 test('discovery options keep date-driven warnings and never delivery aging or ownership', async ({ page }) => {
@@ -483,7 +487,7 @@ test('discovery options keep date-driven warnings and never delivery aging or ow
 
 test('a discovery lane splits and has WIP and policy controls but no Queue/Active mark', async ({ page }) => {
   await page.goto(ATLAS_DISCOVERY)
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await laneRegion(page, 'Explore', 'Discovery').getByRole('button', { name: 'Layout options' }).click()
   await page.getByRole('menuitem', { name: 'Split into columns', exact: true }).click()
   await expect(laneRegion(page, 'Column 1', 'Discovery')).toBeVisible()
@@ -656,7 +660,7 @@ test('End-to-end composes discovery, the gate and delivery as a read-only readin
   // No edit, create, commit or drag controls exist, and End-to-end is no longer listed in the
   // board navigation — only an explicit link opens it.
   await expect(view.getByRole('button', { name: 'Option', exact: true })).toHaveCount(0)
-  await expect(view.getByRole('button', { name: 'Edit layout' })).toHaveCount(0)
+  await expect(view.locator('[data-board-menu-trigger]')).toHaveCount(0)
   await expect(view.locator('[data-card-id]')).toHaveCount(0)
   await expect(page.locator('[data-board-nav]').getByRole('button', { name: 'End-to-end', exact: true })).toHaveCount(0)
 
@@ -718,7 +722,7 @@ test('discarding an option files it as Discarded and restoring returns it to its
   await confirm.getByRole('button', { name: 'Discard', exact: true }).click()
   await expect(page.locator(`[data-card-id="${id}"]`)).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Archive', exact: true }).click()
+  await chooseBoardView(page, 'Archive')
   const row = page.locator('tr', { hasText: 'Instrument the trial funnel' })
   await expect(row).toBeVisible()
   await expect(row.getByText('Discarded')).toBeVisible()

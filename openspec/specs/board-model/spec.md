@@ -118,11 +118,11 @@ A card type SHALL be a label, a colour and MAY carry one icon from the curated s
 
 ### Requirement: The board bar offers Edit layout before Board settings
 
-The board bar SHALL offer **Edit layout** before **Board settings**, in the bar and in the narrow-window menu alike, and the command palette's action SHALL use the same words. **Edit layout** SHALL open the lane and flow editor; **Board settings** SHALL open the settings dialog. Their permissions SHALL NOT change.
+The **Board** menu in the board bar SHALL offer **Edit layout** before **Board settings**, in the wide bar and narrow-window menu alike, and the command palette's action SHALL use the same words. **Edit layout** SHALL open the lane and flow editor; **Board settings** SHALL open the settings dialog. Their permissions SHALL NOT change.
 
 #### Scenario: The pair, in order
 
-- **WHEN** a person reads the board bar on a board they may design and set up
+- **WHEN** a person opens the Board menu on a board they may design and set up
 - **THEN** **Edit layout** stands before **Board settings**
 
 #### Scenario: The narrow window
@@ -1382,23 +1382,18 @@ item-count line.
 
 ### Requirement: Board actions live in the board's secondary bar
 
-On a wide window, **New card**, **New initiative**, **Edit layout** and **Board settings** SHALL
-sit in the board's secondary bar, not the top bar; **Save** and **Cancel** replace the design
-actions there during **Edit layout**. Create buttons SHALL keep visible words, with permissions and
-disabled states unchanged. A short-wide window SHALL keep the actions in its one-row secondary
-bar; a phone SHALL keep its top-bar **New** and **More**.
+On a wide window, **New card**, **New initiative** and a **Board** menu holding **Edit layout** then **Board settings** SHALL sit in the board's secondary bar, not the top bar; **Save** and **Cancel** replace the Board menu there during **Edit layout**. Create buttons SHALL keep visible words, with permissions and disabled states unchanged. A short-wide window SHALL keep the actions in its one-row secondary bar; a phone SHALL keep its top-bar **New** and **More**.
 
 #### Scenario: A board on a wide window
 
 - **WHEN** a person opens a team board on a wide window
 - **THEN** the top bar has no **Card**, **Initiative**, **Edit layout** or **Board settings** button
-- **AND** the secondary bar shows those actions with their words
-- **AND** **Edit layout** stands before **Board settings**
+- **AND** the secondary bar shows New card, New initiative and a Board menu with **Edit layout** before **Board settings**
 
 #### Scenario: Editing a layout
 
 - **WHEN** the person enters **Edit layout**
-- **THEN** **Save** and **Cancel** appear in the secondary bar and **Save** starts disabled
+- **THEN** **Save** and **Cancel** appear in the secondary bar in place of the Board menu and **Save** starts disabled
 - **AND** the top bar carries no **Save** or **Cancel** button
 
 #### Scenario: Boards that make only some work
@@ -3582,11 +3577,7 @@ Every Team or Program board SHALL have one discovery flow with the three fixed s
 
 ### Requirement: Initiatives workflow columns wear a slightly darker tint
 
-On a Team or Program board, the top-level columns of every initiatives workflow SHALL wear a
-slightly darker stage tint on header and background than the same stage columns in cards flows, in
-both themes. This covers a program board's own initiatives flow and linked initiatives bands. The
-workflow header shelf SHALL stay neutral; counts, controls, placements, filters, rollups and
-metrics SHALL be unchanged.
+A board's own initiatives workflow SHALL wear a slightly darker stage tint on header and background than the cards flows, in both themes. On a program board, its linked workflows — linked initiatives and linked cards alike — SHALL keep the lighter cards-flow stage columns. The own workflow header shelf stays neutral; counts, controls, placements, filters, rollups and metrics SHALL be unchanged.
 
 #### Scenario: In Progress columns read apart
 

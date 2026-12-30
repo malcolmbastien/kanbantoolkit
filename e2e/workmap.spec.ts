@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBoard } from './support'
+import { chooseBoardView, openBoard, openBoardViews } from './support'
 
 /**
  * The Work map: a read-only reading of a team board's live initiatives and the people on their
@@ -10,29 +10,28 @@ import { openBoard } from './support'
 test('Work map sits between Flow and Archive on team boards only', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await openBoard(page)
-  const nav = page.locator('[data-board-nav]')
-  const order = await nav
-    .getByRole('button')
-    .evaluateAll((buttons) => buttons.map((button) => button.textContent?.trim() ?? ''))
+  const menu = await openBoardViews(page)
+  const order = await menu
+    .getByRole('menuitemradio')
+    .evaluateAll((items) => items.map((item) => item.querySelector('span span')?.textContent?.trim() ?? ''))
   const flow = order.indexOf('Flow')
   const workmap = order.indexOf('Work map')
   const archive = order.indexOf('Archive')
   expect(flow).toBeGreaterThanOrEqual(0)
   expect(workmap).toBe(flow + 1)
   expect(archive).toBe(workmap + 1)
-
-  const tab = nav.getByRole('button', { name: 'Work map', exact: true })
-  await expect(tab).toHaveAttribute('aria-pressed', 'false')
+  const tab = menu.getByRole('menuitemradio', { name: /^Work map/ })
+  await expect(tab).toHaveAttribute('aria-checked', 'false')
   await tab.click()
   await expect(page).toHaveURL(/board=b-atlas&view=workmap/)
-  await expect(tab).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-board-views-trigger] [data-bar-label]')).toHaveText('Work map')
   await expect(page).toHaveTitle('Team Atlas · Work map · Kanban Toolkit')
   await expect(page.getByRole('heading', { name: 'Who’s working on what?' })).toBeVisible()
 
   // Canonical reload and history round trip.
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Who’s working on what?' })).toBeVisible()
-  await nav.getByRole('button', { name: 'Archive', exact: true }).click()
+  await chooseBoardView(page, 'Archive')
   await expect(page).toHaveURL(/view=archive/)
   await page.goBack()
   await expect(page).toHaveURL(/view=workmap/)
@@ -42,7 +41,11 @@ test('Work map sits between Flow and Archive on team boards only', async ({ page
   for (const board of ['b-lob', 'b-strategy']) {
     await page.goto(`/app?board=${board}`)
     await expect(page.locator('[data-board-nav]')).toBeVisible()
-    await expect(page.locator('[data-board-nav]').getByRole('button', { name: 'Work map', exact: true })).toHaveCount(0)
+    if ((await page.locator('[data-board-views-trigger]').count()) > 0) {
+      const choices = await openBoardViews(page)
+      await expect(choices.getByRole('menuitemradio', { name: /^Work map/ })).toHaveCount(0)
+      await page.keyboard.press('Escape')
+    }
     await page.goto(`/app?board=${board}&view=workmap`)
     await expect(page.locator('[data-workmap]')).toHaveCount(0)
     await expect(page).not.toHaveURL(/view=workmap/)

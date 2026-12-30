@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBoard, openOverviewDetails } from './support'
+import { chooseBoardAction, openBoard, openOverviewDetails } from './support'
 
 /**
  * A board's CSV export belongs with the board's settings, not among the controls a reader uses to
@@ -9,7 +9,7 @@ test('a board exports its cards from Board settings, not the working toolbar', a
   await openBoard(page)
   await expect(page.getByRole('button', { name: 'Export CSV' })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
   await dialog.getByRole('tab', { name: 'Export', exact: true }).click()
@@ -55,7 +55,7 @@ test('a card type’s icon stands beside its name on the card and in the type me
 
 test('a type’s icon is chosen and cleared in Board settings, under Cards', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Cards' }).click()
 
@@ -124,7 +124,7 @@ test('an initiative category’s icon is chosen in Board settings and shows on i
   await expect(card.locator('[data-card-header] [data-type-icon]')).toHaveCount(1)
   await expect(card.locator('[data-card-header] [data-type-icon] svg')).toHaveClass(/lucide-rocket/)
 
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
   const panel = dialog.locator('#board-settings-panel-initiatives')
@@ -174,7 +174,7 @@ test('an initiative category’s icon is chosen in Board settings and shows on i
   await itemPanel.getByRole('button', { name: 'Close' }).click()
 
   // Clearing the custom icon returns the category to its default rocket glyph.
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
   const clearTrigger = panel.getByRole('button', { name: 'Edit Workstream category appearance' })
   await clearTrigger.click()
@@ -187,7 +187,7 @@ test('an initiative category’s icon is chosen in Board settings and shows on i
 
 test('a new initiative category takes an icon from the creation row', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Initiatives', exact: true }).click()
   const panel = dialog.locator('#board-settings-panel-initiatives')
@@ -226,7 +226,7 @@ test('a tag’s icon stands beside its name, and is picked in Board settings', a
 
   // Editing a tag works like editing a type: behind the pencil, committed only on Save.
   // A rename abandoned with Cancel never reaches the card.
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Tags' }).click()
   // The read row already shows the shield in the tag's rose, with no colour dot.
@@ -255,7 +255,7 @@ test('a tag’s icon stands beside its name, and is picked in Board settings', a
   await expect(securityChip).toContainText('security')
 
   // Picking a glyph puts one back beside the name.
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   await dialog.getByRole('tab', { name: 'Tags' }).click()
   await dialog.getByTitle('Edit security').click()
   await dialog.getByRole('button', { name: 'Edit security tag appearance' }).click()
@@ -271,7 +271,7 @@ test('a tag in use can be deleted from Board settings, and leaves every card', a
   const securityChip = page.locator('[data-card-id="st-enterprise-sso"] [title="Tag: security"]')
   await expect(securityChip).toBeVisible()
 
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Tags' }).click()
   await dialog.getByTitle('Remove security').click()
@@ -294,7 +294,7 @@ test('a tag in use can be deleted from Board settings, and leaves every card', a
 
 test('a new tag is created from behind the New tag button', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Tags' }).click()
 

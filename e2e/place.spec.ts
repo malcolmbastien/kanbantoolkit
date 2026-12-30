@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardsIn, openBoard } from './support'
+import { cardsIn, chooseBoardView, openBoard } from './support'
 
 /** The place a tab is: what the title says, and what a crawler reads without running the app. */
 test('the title follows the place, and going back returns it', async ({ page }) => {
@@ -10,7 +10,7 @@ test('the title follows the place, and going back returns it', async ({ page }) 
 
   // A journey is a step in history — a view — so back returns to the board. The board leads the
   // name and the view follows it, because the board is the page and the view is a surface of it.
-  await page.getByRole('button', { name: 'Dashboard' }).click()
+  await chooseBoardView(page, 'Dashboard')
   await expect.poll(() => page.title()).toBe('Team Atlas · Dashboard · Kanban Toolkit')
 
   await page.goBack()
@@ -64,6 +64,6 @@ test('a screen is downloaded when it is first opened, not before', async ({ page
     expect([...atBoard].some((url) => url.includes(`/${screen}-`)), screen).toBe(false)
   }
 
-  await page.getByRole('button', { name: 'Dashboard' }).click()
+  await chooseBoardView(page, 'Dashboard')
   await expect.poll(() => scripts.filter((url) => !atBoard.has(url)).length).toBeGreaterThan(0)
 })

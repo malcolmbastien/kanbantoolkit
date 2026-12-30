@@ -43,22 +43,23 @@ WIP readings as Delivery, and a **Send to Delivery →** arrow action to the rig
 the **Ready to commit** column. The Discovery bulk bar moves options within discovery and offers
 **Send to Delivery** when every selected option is in Ready to commit; it does not offer roll-up or
 moving discovery options to another board. Discovery's sub-nav offers the same reading controls as Delivery — level of
-detail, Connections, Activity, Filters (narrowing the options), Edit layout and Board settings —
-with the same handheld sheet; Activity and Filters keep the standard slate and indigo control
-chrome used by the rest of the bar rather than the warm Discovery fill. Delivery keeps its flat
-operational ground and solid column frames.
+detail, Connections, Activity, Filters (narrowing the options) and the Board menu's Edit layout
+and Board settings — with the same handheld sheet; Activity and Filters keep the standard slate
+and indigo control chrome used by the rest of the bar rather than the warm Discovery fill. Delivery
+keeps its flat operational ground and solid column frames.
 
 A column can be **split** into named cells, arranged in columns or rows. Every cell stays in the
 stage of the column it came from. The top-level columns themselves are not added, removed or reordered,
 and each flow keeps its family's fixed stages.
 Every top-level column header wears its stage tint, whether it is a leaf or a split container. A
 container at any depth — top-level or a cell holding a nested split — shares that stage tint and a
-columns or rows layout glyph, while a nested leaf cell keeps the solid cell header. On a team
-or program board every initiatives workflow’s top-level columns — including a program board’s own
-flow and its linked initiatives bands — wear a slightly deeper stage tint on both header and
-background than the cards flows, so strategic work reads apart; the workflow header shelf stays
-neutral. Only leaf cells take cards: a container header shows the no-drop cursor and offers
-no gap, while a card lands in any leaf cell at any nesting depth.
+columns or rows layout glyph, while a nested leaf cell keeps the solid cell header. A board's
+own initiatives workflow wears a slightly deeper stage tint on both header and background than
+the cards flows, so strategic work reads apart; on a program board this is the primary sky-tinted
+band, while its linked workflows — linked initiatives and cards alike — sit under a quieter
+**Linked workflows** heading in an inset slate group with compact, non-sticky headers and the
+lighter cards-flow stage columns. Only leaf cells take cards: a container header shows the no-drop
+cursor and offers no gap, while a card lands in any leaf cell at any nesting depth.
 
 A column's share of the row follows how many leaf columns sit **side by side** in it: a split into
 columns adds its cells together, while a split into rows takes its widest row, because the rows
@@ -74,8 +75,8 @@ restores the share. At Mini the top-level stage columns keep their equal shares.
 ## Level of detail
 
 Every board except a portfolio has a **Detail** dial in its secondary bar, beside **New card**,
-**New initiative**, **Edit layout**, **Board settings**, **Activity** and **Filters**: **Mini**,
-**Compact**, **Summary** and **Full**. A portfolio's objective inspector keeps its own fixed
+**New initiative**, the **Board** menu's **Edit layout** and **Board settings**, **Activity** and
+**Filters**: **Mini**, **Compact**, **Summary** and **Full**. A portfolio's objective inspector keeps its own fixed
 reading, so no Detail control is drawn there on any width. The bar stays on one row when a side drawer narrows the board: the dial
 becomes a button naming the current level, and the reading and design controls fall back to their
 icons with the same tooltip and accessible name; the create buttons keep their words. The **Card**
@@ -640,10 +641,9 @@ sentence, and a deleted card is never named.*
 An initiative is the outcome above the cards. It has no status field and no estimate of its own:
 its status is read from the work below it, and its size is the number of items below it.
 
-<img src="img/guide/initiative-rollup.webp" alt="An initiative card for Signup redesign showing three child pips, a segmented progress bar in done and in-progress colours, and the people on it" width="640">
+<img src="img/guide/initiative-rollup.webp" alt="An initiative card for Signup redesign showing three child pips, a row of discrete item progress bars in done and in-progress colours, and the people on it" width="640">
 
-*An initiative card: the pips are its direct children, the percentage is the share of the work below that is done,
-and the roll-up label says what it rolls up to.*
+*An initiative card: the pips are its direct children, the discrete bars are its delivery items by stage, the percentage is the share of the work below that is done, and the roll-up label says what it rolls up to.*
 
 ### Card pips
 
@@ -678,20 +678,22 @@ the same order as the progress bar below them: **Done** (green), **In Progress**
 ### The progress bar
 
 The percentage and the bar beside the pips are the same number: the share of the **delivery items
-below** the initiative that are done. The bar itself keeps the whole answer, not only the
-finished share: its segments are **Done**, **In Progress** and **Committed**, in the order a reader
-moves through the work, and every segment is the delivery items in that stage. Every item
-counts once — however many levels of decomposition sit above it — and an archived item that was
-completed still counts, so filing away finished work does not lower a parent's progress.
-**Cancelled** delivery items and **discarded** discovery options are not in the counts at all —
-dropped without claiming the work was finished — so they cannot flatter the bar or the percentage. The bar's title and accessible name carry every
-count. The same bar, in the same order and the unified stage palette, is drawn on the card face,
-at **Summary**, and under the drawer's **Relationships** tab: green for Done, indigo for In
-Progress and slate for Committed — the same three families as the **Cumulative Flow** diagram in
-the Flow view and the Delivery columns themselves, in lighter progress segment tones. The child
-pips beside it use the same palette.
-At **Summary** the bar and percentage stand without an item-count line; the count
-stays in the bar's accessible name and in the drawer's reading.
+below** the initiative that are done. On the card face at **Full** and **Summary**, the bar is a
+row of equal, separated dashes — **one dash per delivery item**, in the order **Done**, **In
+Progress**, **Committed** (and legacy **Backlog** when present). The increments show the
+initiative's size at a glance as well as what is finished, rather than collapsing the plan into a
+single fill. Every item counts once — however many levels of decomposition sit above it — and an
+archived item that was completed still counts, so filing away finished work does not lower a
+parent's progress. **Cancelled** delivery items and **discarded** discovery options are not in the
+counts at all — dropped without claiming the work was finished — so they cannot flatter the dashes
+or the percentage. The bar's title and accessible name carry every count. The dashes use the
+unified stage palette in lighter progress segment tones: green for Done, indigo for In Progress and
+slate for Committed — the same three families as the **Cumulative Flow** diagram in the Flow view
+and the Delivery columns themselves. The child pips beside it use the same palette.
+At **Summary** the dashes and percentage stand without an item-count line; the count stays in the
+bar's accessible name and in the drawer's reading. Under the drawer's **Relationships** tab,
+**Progress below** keeps the continuous stage-share bar over the same counts, in the same order and
+palette.
 
 On an initiative the due date, **Done** stamp, tags and people sit in the footer band, with a
 saved external link at the right beside the people; a regular Full card keeps its tags and

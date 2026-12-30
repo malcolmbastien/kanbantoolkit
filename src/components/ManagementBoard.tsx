@@ -133,11 +133,24 @@ export function ManagementBoard({
     tone: 'band' | 'slate' = 'slate',
     description?: React.ReactNode,
     appearance?: { color?: string; icon?: string; mark?: React.ReactNode },
+    options?: {
+      surface?: string
+      className?: string
+      compact?: boolean
+      emphasis?: boolean
+      sticky?: boolean
+      primary?: boolean
+    },
   ) => {
     const isCollapsed = collapsed[key]
     const color = appearance?.color ?? (tone === 'band' ? FLOW_DEFAULT_COLORS[board.band] : '#94a3b8')
     return (
-      <section key={key} className="space-y-2">
+      <section
+        key={key}
+        data-flow-section={key}
+        data-program-primary-workflow={options?.primary ? '' : undefined}
+        className={cn('space-y-2', options?.className)}
+      >
         <StripScope>
         <WorkflowHeader
           name={name}
@@ -149,9 +162,12 @@ export function ManagementBoard({
           title={name}
           description={description}
           right={right}
+          surface={options?.surface}
+          compact={options?.compact}
+          emphasis={options?.emphasis}
           // A band section is a workflow and stays in view; a slate grouping ("Linked workflows")
           // is a label over other bands, so it scrolls away with them.
-          sticky={tone === 'band'}
+          sticky={options?.sticky ?? tone === 'band'}
         />
         {!isCollapsed && <div>{body}</div>}
         </StripScope>
@@ -326,6 +342,13 @@ export function ManagementBoard({
                   ) : undefined,
               }
             })(),
+            {
+              surface: 'border-sky-300 bg-sky-100/80 shadow-xs',
+              className: 'rounded-xl border border-sky-300/80 bg-sky-50/50 p-2',
+              emphasis: true,
+              sticky: true,
+              primary: true,
+            },
           )
         )}
 
@@ -335,104 +358,109 @@ export function ManagementBoard({
             different reading of the same work. The links themselves stay in the model (a
             programme beneath it still rolls up), so this is a decision about one surface and not
             about the data. */}
-        {!portfolio && section(
-          `${board.id}-linked`,
-          'Linked workflows',
-          <div className="space-y-3 p-2">
-            {linked.length === 0 && (
-              <div className="rounded-lg border border-dashed border-slate-300 bg-surface p-6 text-center text-meta text-slate-600">
-                Nothing linked yet. Link a team workflow — its initiatives flow or a cards flow — or another coordination board’s initiatives flow to read it here.
-              </div>
-            )}
-            {linked.map(({ board: source, flow }) => {
-              const collapsedKey = `linked-${flow.id}`
-              const isCollapsed = collapsed[`${collapsedKey}`]
-              const flowLabel = linkedFlowLabel(flow)
-              return (
-                <div
-                  key={`${source.id}:${flow.id}`}
-                  data-linked-board={source.id}
-                  data-linked-workflow={flow.id}
-                  className="space-y-2"
-                >
-                  {/* Each band is a flow of its own, with its own strip. */}
-                  <StripScope>
-                  <WorkflowHeader
-                    name={source.name}
-                    collapsed={isCollapsed ?? false}
-                    onToggle={() => setCollapsed((c) => ({ ...c, [`${collapsedKey}`]: !c[`${collapsedKey}`] }))}
-                    color={flowColor(flow, source.band)}
-                    icon={flowIconKey(flow)}
-                    mark={
-                      editMode && editable ? <FlowAppearancePicker flow={flow} band={source.band} /> : undefined
-                    }
-                    title={
-                      <>
-                        <BandBadge band={source.band} />
-                        <span className="min-w-0 truncate px-1">{source.name}</span>
-                        <span aria-hidden className="shrink-0 px-0.5 font-normal text-slate-400">
-                          ·
-                        </span>
-                        <span
-                          data-linked-workflow-label
-                          className="min-w-0 truncate font-medium text-slate-600"
-                          title={
-                            flow.kind === 'cards'
-                              ? `Viewing ${source.name}’s ${flowLabel.toLowerCase()} from its own board. Cards move, open and edit here; its lanes are designed in Edit layout.`
-                              : `Viewing ${source.name}’s ${flowLabel.toLowerCase()} from its own board. Cards open and edit here; open the board to move them.`
-                          }
-                        >
-                          {flowLabel}
-                        </span>
-                      </>
-                    }
-                    right={
-                      <>
-                        <button
-                          onClick={() => selectBoard(source.id)}
-                          className="tap flex items-center gap-1 rounded-md border border-slate-200 bg-surface px-1.5 py-0.5 text-micro font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
-                          title={`Open ${source.name} in its own board`}
-                        >
-                          <ExternalLink size={10} /> Open board
-                        </button>
-                        {/* Unlinking is a change to the board's design, so it belongs with the other
-                            design actions in Edit layout — a reader is never offered a control that
-                            would silently take a band away. */}
-                        {editMode && (
-                          <button
-                            onClick={() => removeLinkedWorkflow(board.id, source.id, flow.id)}
-                            className="tap grid place-items-center rounded-md p-0.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                            title="Unlink this workflow"
-                          >
-                            <X size={12} />
-                          </button>
-                        )}
-                      </>
-                    }
-                  />
-                  {!isCollapsed &&
-                    (flow.kind === 'initiatives' ? (
-                      <BoardSummary boardId={source.id} viewedBoardId={board.id} variant="initiatives" />
-                    ) : (
-                      <BoardCanvas
-                        boardId={source.id}
-                        flowId={flow.id}
-                        viewedBoardId={board.id}
-                        interactive={editable}
-                        onMove={requestMove}
-                      />
-                    ))}
-                  </StripScope>
+        {!portfolio && (
+          <section data-program-linked-workflows="" className="space-y-2 pt-1">
+            <div data-linked-workflows-heading="" className="flex flex-wrap items-baseline gap-x-2 px-1">
+              <h2 className="text-micro font-semibold uppercase tracking-wide text-slate-500">
+                Linked workflows
+              </h2>
+              <span className="text-micro text-slate-500">
+                {linked.length} workflow{linked.length === 1 ? '' : 's'} roll up here
+              </span>
+            </div>
+            <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-2">
+              {linked.length === 0 && (
+                <div className="rounded-lg border border-dashed border-slate-300 bg-surface p-6 text-center text-meta text-slate-600">
+                  Nothing linked yet. Link a team workflow — its initiatives flow or a cards flow — or another coordination board’s initiatives flow to read it here.
                 </div>
-              )
-            })}
-          </div>,
-          undefined,
-          false,
-          'slate',
-          <span className="text-micro text-slate-600">
-            {linked.length} workflow{linked.length === 1 ? '' : 's'} roll up here
-          </span>,
+              )}
+              {linked.map(({ board: source, flow }) => {
+                const collapsedKey = `linked-${flow.id}`
+                const isCollapsed = collapsed[`${collapsedKey}`]
+                const flowLabel = linkedFlowLabel(flow)
+                return (
+                  <div
+                    key={`${source.id}:${flow.id}`}
+                    data-linked-board={source.id}
+                    data-linked-workflow={flow.id}
+                    className="space-y-2"
+                  >
+                    {/* Each band is a flow of its own, with its own strip. */}
+                    <StripScope>
+                    <WorkflowHeader
+                      name={source.name}
+                      collapsed={isCollapsed ?? false}
+                      onToggle={() => setCollapsed((c) => ({ ...c, [`${collapsedKey}`]: !c[`${collapsedKey}`] }))}
+                      color={flowColor(flow, source.band)}
+                      icon={flowIconKey(flow)}
+                      mark={
+                        editMode && editable ? <FlowAppearancePicker flow={flow} band={source.band} /> : undefined
+                      }
+                      title={
+                        <>
+                          <BandBadge band={source.band} />
+                          <span className="min-w-0 truncate px-1">{source.name}</span>
+                          <span aria-hidden className="shrink-0 px-0.5 font-normal text-slate-400">
+                            ·
+                          </span>
+                          <span
+                            data-linked-workflow-label
+                            className="min-w-0 truncate font-medium text-slate-600"
+                            title={
+                              flow.kind === 'cards'
+                                ? `Viewing ${source.name}’s ${flowLabel.toLowerCase()} from its own board. Cards move, open and edit here; its lanes are designed in Edit layout.`
+                                : `Viewing ${source.name}’s ${flowLabel.toLowerCase()} from its own board. Cards open and edit here; open the board to move them.`
+                            }
+                          >
+                            {flowLabel}
+                          </span>
+                        </>
+                      }
+                      right={
+                        <>
+                          <button
+                            onClick={() => selectBoard(source.id)}
+                            className="tap flex items-center gap-1 rounded-md border border-slate-200/80 bg-surface/80 px-1.5 py-0.5 text-micro font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+                            title={`Open ${source.name} in its own board`}
+                          >
+                            <ExternalLink size={10} /> Open board
+                          </button>
+                          {/* Unlinking is a change to the board's design, so it belongs with the other
+                              design actions in Edit layout — a reader is never offered a control that
+                              would silently take a band away. */}
+                          {editMode && (
+                            <button
+                              onClick={() => removeLinkedWorkflow(board.id, source.id, flow.id)}
+                              className="tap grid place-items-center rounded-md p-0.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                              title="Unlink this workflow"
+                            >
+                              <X size={12} />
+                            </button>
+                          )}
+                        </>
+                      }
+                      surface="border-slate-200/70 bg-white/70"
+                      compact
+                      sticky={false}
+                    />
+                    {!isCollapsed &&
+                      (flow.kind === 'initiatives' ? (
+                        <BoardSummary boardId={source.id} viewedBoardId={board.id} variant="initiatives" />
+                      ) : (
+                        <BoardCanvas
+                          boardId={source.id}
+                          flowId={flow.id}
+                          viewedBoardId={board.id}
+                          interactive={editable}
+                          onMove={requestMove}
+                        />
+                      ))}
+                    </StripScope>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
         )}
 
         {/* A link is part of the board's design, so it is made in Edit layout — at the foot of the

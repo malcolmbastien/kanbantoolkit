@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { board, pageOverflow, smallFields, smallTargets } from './support'
+import { openBoardViews } from '../support'
 
 /**
  * The shell in a narrow window: one row on top that names the board, the views at the foot of the
@@ -279,8 +280,13 @@ test('a wide window has no view bar', async ({ page }) => {
   await openAtlas(page)
   await expect(page.locator('[data-view-bar]')).toHaveCount(0)
   const nav = page.getByRole('navigation', { name: 'Board navigation' })
-  for (const name of ['Discovery', 'Delivery', 'Dashboard', 'Timeline', 'Planning', 'Flow', 'Work map', 'Archive', 'Search']) {
+  for (const name of ['Discovery', 'Delivery']) {
     await expect(nav.getByRole('button', { name, exact: true })).toBeVisible()
   }
+  const views = await openBoardViews(page)
+  for (const name of ['Dashboard', 'Timeline', 'Planning', 'Flow', 'Work map', 'Archive', 'Search']) {
+    await expect(views.getByRole('menuitemradio', { name: new RegExp(`^${name}(?:\\s|$)`) })).toBeVisible()
+  }
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('textbox', { name: 'Search the workspace' })).toBeVisible()
 })

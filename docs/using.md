@@ -325,22 +325,23 @@ its navigation is **Board** alone, because the dashboard, timeline and archive r
 portfolio does not hold itself.
 
 The top bar is **one line at every window width**, so the board never loses height to its own
-navigation. It carries the board switcher, the views, the inbox and search, and the appearance and
-account controls. It measures its own row: the views keep their **names** for as long as the row
-has room for them, and only when the names themselves no longer fit does each fall back to its
-icon — with the same words in its tooltip and its accessible name. **Keyboard shortcuts** and
-appearance step into a **More actions** menu on a narrow window. Where the views still cannot fit,
-that part of the bar scrolls sideways rather than wrapping, and it keeps the board switcher at its
-head.
+navigation. It carries the board switcher, the **Discovery** / **Delivery** segmented toggle, a
+**Views** menu for the board's other views, the inbox and search, and the appearance and account
+controls. The **Views** menu groups Dashboard, Timeline, Planning and Flow under **Analyze** and
+Work map, Archive and Search under **Explore**; its trigger names the active view, and a single
+secondary view such as a portfolio's Search stays a direct button. **Keyboard shortcuts** and
+appearance step into a **More actions** menu on a narrow window. It measures its own row: labels
+stay visible while the row has room for them, and when the row is tight they fall back to icons
+with the same words in their tooltips and accessible names.
 
 The board's own actions live just below, in its **secondary bar**: **New card** (with its workflow
-chooser when the board has more than one cards flow), **New initiative**, **Edit layout** and
-**Board settings** sit beside **Detail**, **Connections**, **Activity** and **Filters** (a
-portfolio board omits **Connections**). In
-**Edit layout**, **Save** and **Cancel** replace them there. The create buttons keep their words
-instead of shrinking to icons and lead with a prominent plus icon as the add cue, with **Card**
-and **Initiative** naming what is added. Every action shares
-the same height as **Activity**, **Connections** and **Filters**. The bar never wraps, even when a side drawer takes part of the
+chooser when the board has more than one cards flow), **New initiative** and the **Board** menu
+holding **Edit layout** and **Board settings** sit beside **Detail**, **Connections**, **Activity**
+and **Filters** (a portfolio board omits **Connections**). In **Edit layout**, **Save** and
+**Cancel** replace the **Board** menu there. The create buttons keep their words instead of
+shrinking to icons and lead with a prominent plus icon as the add cue, with **Card** and
+**Initiative** naming what is added. Every action shares the same height as **Activity**,
+**Connections** and **Filters**. The bar never wraps, even when a side drawer takes part of the
 width: the **Detail** dial steps down to its named button, and the reading and design controls
 fall back to their icons while keeping their tooltips and accessible names. On a wide window that
 **Detail** button opens a small anchored menu of the four levels; on a phone it opens the detail
@@ -356,8 +357,12 @@ down, and removed — but only while it is empty and another cards flow remains,
 drops to none and work is never thrown away with a column set. On a **team** board the initiatives
 flow can be renamed in its header too; its three typed delivery sections and their order stay fixed. **Copy** keeps the flow's columns and
 description under a name ending in “Copy”; its cards stay where they are. A program board aggregates other
-boards and has no cards flow of its own; a portfolio links no workflows and reads the initiatives mapped to its objectives. While **Edit layout** is open the board switcher is disabled;
-the workspace-home link asks before leaving, because leaving would discard the unsaved design.
+boards and has no cards flow of its own: its own **Initiatives workflow** is the primary band, in a
+sky-tinted shell with a larger heading, while linked workflows (initiatives or cards) sit beneath
+a quiet **Linked workflows** heading in a slate inset group with compact, non-sticky headers and
+the lighter cards-flow column colours. A portfolio links no workflows and reads the initiatives
+mapped to its objectives. While **Edit layout** is open the board switcher is disabled; the
+workspace-home link asks before leaving, because leaving would discard the unsaved design.
 
 Folding is a view
 choice, not an edit.

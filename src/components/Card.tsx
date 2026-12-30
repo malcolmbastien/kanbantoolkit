@@ -1094,7 +1094,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
 
         {summaryStages && (
           <div data-summary-progress className="flex items-center gap-2 px-1.5 pt-1">
-            <StageProgressBar counts={summaryStages} className="min-w-0 flex-1" />
+            <StageProgressBar counts={summaryStages} discrete className="min-w-0 flex-1" />
             {summaryPercent !== undefined && (
               <span
                 className="shrink-0 text-meta font-bold leading-4 tabular-nums text-slate-600 data-[percent-tone=done]:text-emerald-700 data-[percent-tone=moving]:text-indigo-700"
@@ -1712,7 +1712,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                 )}
               </div>
             )}
-            {stages && <StageProgressBar counts={stages} />}
+            {stages && <StageProgressBar counts={stages} discrete />}
 
             {summary.checklist && summary.checklist.total > 0 && (
               <div className="flex items-center gap-1.5">

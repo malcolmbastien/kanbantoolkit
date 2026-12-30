@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardsIn, dragCardTo, laneRegion } from './support'
+import { cardsIn, chooseBoardView, dragCardTo, laneRegion } from './support'
 
 /**
  * The first run, on a deployment with no accounts at all (task 154.4).
@@ -224,7 +224,7 @@ test('a Viewer reads the board, and is offered nothing that would refuse', async
     await expect(grace.locator('[data-workflow="cards"] [data-card-id]').first()).toBeVisible()
 
     // A Viewer reads the board's search and opens a result; the view offers nothing that writes.
-    await grace.getByRole('button', { name: 'Search', exact: true }).click()
+    await chooseBoardView(grace, 'Search')
     await expect(grace.locator('[data-board-search]')).toBeVisible()
     await grace.locator('[data-board-search-input]').fill('New card')
     await expect(grace.locator('[data-search-row]').first()).toBeVisible()

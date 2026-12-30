@@ -219,10 +219,12 @@ export function BoardSummary({
 
   // The board the person is actually reading — the band's host when this is a band.
   const readBoard = boards.find((b) => b.id === (viewedBoardId ?? boardId))
-  // Every initiatives workflow (a team board's own, a program board's own and its linked
-  // initiatives bands) wears a slightly deeper stage tint than the cards columns, so strategic
-  // work reads apart from delivery flows.
-  const deeperColumns = variant === 'initiatives'
+  // A board's own initiatives workflow wears a slightly deeper stage tint than the cards
+  // columns, so strategic work reads apart from delivery flows. A linked initiatives band on a
+  // program board is a secondary reading and keeps the lighter cards-flow stage columns, the
+  // same tint a linked cards band already wears.
+  const linkedBand = viewedBoardId !== undefined && viewedBoardId !== boardId
+  const deeperColumns = variant === 'initiatives' && !linkedBand
   // A management board reads outcomes, not working links: a programme keeps the connections door
   // on its own initiatives flow and drops it from linked bands; a portfolio drops it everywhere.
   const showConnections =

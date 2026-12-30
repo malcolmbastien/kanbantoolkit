@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addExtraPeople, openBoard } from './support'
+import { addExtraPeople, chooseBoardView, openBoard } from './support'
 
 /** Match one option by its label, ignoring the matching-item count appended for readers. */
 function optionName(label: string): RegExp {
@@ -25,7 +25,7 @@ async function pickFilter(page: Page, field: string, option: string) {
 
 test('the board search reads the work, its metadata and the filters', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
 
   const view = page.locator('[data-board-search]')
   await expect(view).toBeVisible()
@@ -84,7 +84,7 @@ test('the board search reads the work, its metadata and the filters', async ({ p
 
 test('the Search results table splits Type and Name so titles align', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   const table = view.getByRole('table', { name: /Live items/ })
   await expect(table.getByRole('columnheader')).toHaveText([
@@ -133,7 +133,7 @@ test('the Search results table splits Type and Name so titles align', async ({ p
 
 test('Search results keep Due to due dates and Blocked in the Status column', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   await expect(view.locator('tbody')).not.toContainText(/in lane/)
 
@@ -200,7 +200,7 @@ test('the Search filter block uses the same saved views as the Card filters draw
   await expect(drawer.locator('[data-saved-filter]').filter({ hasText: 'Bug work' })).toHaveAttribute('data-saved-filter-active', '')
   await page.getByTitle('Close filters').click()
 
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
   await view.locator('[data-board-search-input]').fill('signup')
@@ -254,7 +254,7 @@ test('the Search filter block uses the same saved views as the Card filters draw
 
 test('deleting the active saved view clears Search filters, stage and query', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
   const input = view.locator('[data-board-search-input]')
@@ -305,7 +305,7 @@ test('deleting the active saved view clears Search filters, stage and query', as
 
 test('a saved view keeps the Search text alongside the property filters', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
   const input = view.locator('[data-board-search-input]')
@@ -362,7 +362,7 @@ test('a saved view keeps the Search text alongside the property filters', async 
 
 test('a saved view can be updated from the Search view', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
   const input = view.locator('[data-board-search-input]')
@@ -397,7 +397,7 @@ test('a saved view can be updated from the Search view', async ({ page }) => {
 
 test('the search filters are grouped, aligned and clear from their header', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const filters = page.locator('#board-search-filters')
   await expect(filters).toBeVisible()
   const heading = filters.getByRole('heading', { name: 'Filters' })
@@ -486,7 +486,7 @@ test('the search filters are grouped, aligned and clear from their header', asyn
 
 test('the Search filter options wear their card, initiative, priority and tag styling', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const filters = page.locator('#board-search-filters')
 
   // Card types carry their vocabulary colour/icon (None keeps the bare minus).
@@ -544,7 +544,7 @@ test('the Search filter options wear their card, initiative, priority and tag st
 
 test('Search filter dropdowns show how many matching items each choice holds', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
   const rows = view.locator('tbody tr')
@@ -636,7 +636,7 @@ test('Search filter dropdowns show how many matching items each choice holds', a
 
 test('saved views show how many live items they match in Search', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
   const input = view.locator('[data-board-search-input]')
@@ -717,7 +717,7 @@ test('navigating between board views clears active filters and the Search query'
   await page.getByTitle('Close filters').click()
 
   // Board filters and text do not follow into Search.
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   const searchFilters = page.locator('#board-search-filters')
   const input = view.locator('[data-board-search-input]')
@@ -740,13 +740,13 @@ test('navigating between board views clears active filters and the Search query'
   await page.getByTitle('Close filters').click()
 
   // Moving through another top-nav section clears filters and the Search query too.
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   await expect(input).toHaveValue('')
   await expect(searchFilters).toContainText('No filters')
   await input.fill('signup')
-  await page.getByRole('button', { name: 'Dashboard' }).click()
-  await expect(page.getByRole('button', { name: 'Dashboard' })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Dashboard')
+  await expect(page.locator('[data-board-views-trigger] [data-bar-label]')).toHaveText('Dashboard')
+  await chooseBoardView(page, 'Search')
   await expect(input).toHaveValue('')
   await expect(searchFilters).toContainText('No filters')
 
@@ -789,7 +789,7 @@ test('no query lists live work without a summary, and no matches or archived wor
 test('the Search layout does not shift when the vertical scrollbar appears', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   const input = view.locator('[data-board-search-input]')
   const card = view.locator('#board-search-filters')
@@ -845,7 +845,7 @@ test('quick filters work alongside Search filters and the shared Search view res
   const ORIGIN = 'http://localhost:4173'
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN })
   await openBoard(page)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await chooseBoardView(page, 'Search')
   const view = page.locator('[data-board-search]')
   const filters = page.locator('#board-search-filters')
   const quick = filters.getByRole('group', { name: 'Quick filters' })

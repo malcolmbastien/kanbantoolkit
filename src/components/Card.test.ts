@@ -540,6 +540,8 @@ describe('card face — Summary progress', () => {
     const html = draw()
     expect(html).toContain('data-card-detail="summary"')
     expect(html).toContain('data-stage-progress')
+    expect(html).toContain('data-stage-progress-discrete')
+    expect(html.match(/data-stage-segment=/g)).toHaveLength(2)
     expect(html).toContain('50%')
     expect(html).not.toContain('items below')
     expect(html).not.toContain('item below')

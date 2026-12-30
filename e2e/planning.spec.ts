@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBoard } from './support'
+import { chooseBoardView, openBoard } from './support'
 
 /**
  * Initiative planning: the board's historical initiative delivery and the two Monte Carlo
@@ -11,7 +11,7 @@ const PLANNING = '/app?board=b-atlas&view=planning'
 
 test('a team board offers Planning, with its historical delivery and open scope', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Planning', exact: true }).click()
+  await chooseBoardView(page, 'Planning')
   await expect(page).toHaveURL(/view=planning/)
 
   const view = page.locator('[data-planning-view]')

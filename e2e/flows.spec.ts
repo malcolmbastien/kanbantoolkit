@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cardsIn, flowBand, lane, openBoard } from './support'
+import { cardsIn, chooseBoardAction, chooseBoardView, flowBand, lane, openBoard } from './support'
 
 /**
  * A board's cards flows.
@@ -10,7 +10,7 @@ import { cardsIn, flowBand, lane, openBoard } from './support'
  * between two visible trees.
  */
 
-const editBoard = (page: Page) => page.getByRole('button', { name: 'Edit layout' }).click()
+const editBoard = (page: Page) => chooseBoardAction(page, 'Edit layout')
 const saveBoard = (page: Page) => page.getByRole('button', { name: 'Save' }).click()
 const bands = (page: Page) => page.locator('[data-flow-band]')
 const band = (page: Page, name: string) => flowBand(page, name)
@@ -112,14 +112,19 @@ test('a team board tints its initiatives columns darker than its cards columns',
   await check()
 })
 
-test('a program board uses the same deeper initiatives column tint', async ({ page }) => {
+test('a program board keeps its own initiatives deeper and linked workflows lighter', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
-  const flows = page.locator('[data-workflow="initiatives"]')
-  await expect(flows).toHaveCount(3)
-  for (const flow of await flows.all()) {
+  const own = page.locator('[data-program-primary-workflow] [data-workflow="initiatives"]')
+  const ownColumn = own.locator(':scope > [data-section-id]').filter({ hasText: /In Progress/i }).first()
+  await expect(ownColumn).toHaveClass(/bg-initiative-inprogress-surface/)
+  await expect(ownColumn.locator('[data-lane-header]').first()).toHaveClass(/bg-initiative-inprogress-header/)
+
+  const linked = page.locator('[data-linked-workflow] [data-workflow="initiatives"]')
+  await expect(linked).toHaveCount(2)
+  for (const flow of await linked.all()) {
     const column = flow.locator(':scope > [data-section-id]').filter({ hasText: /In Progress/i }).first()
-    await expect(column).toHaveClass(/bg-initiative-inprogress-surface/)
-    await expect(column.locator('[data-lane-header]').first()).toHaveClass(/bg-initiative-inprogress-header/)
+    await expect(column).toHaveClass(/bg-indigo-50\/60/)
+    await expect(column.locator('[data-lane-header]').first()).toHaveClass(/bg-indigo-200/)
   }
 })
 
@@ -449,7 +454,7 @@ test('the dashboard reads every flow, one group at a time', async ({ page }) => 
   await rename(page, 'Cards Workflow 2', 'Escalations')
   await saveBoard(page)
 
-  await page.getByRole('button', { name: 'Dashboard' }).click()
+  await chooseBoardView(page, 'Dashboard')
   // "Time in column" is per flow: the same column names would otherwise be identical answers.
   const section = page.locator('section').filter({ hasText: 'Time in column' })
   for (const name of ['Cards', 'Support', 'Escalations']) {

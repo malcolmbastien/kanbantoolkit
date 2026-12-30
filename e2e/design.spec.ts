@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { cardsIn, dropAtEnd, lane, laneRegion, openBoard } from './support'
+import { cardsIn, chooseBoardAction, dropAtEnd, lane, laneRegion, openBoard } from './support'
 
 /**
  * Board design: the work is done in edit mode, and the draft only becomes the board on Save. So
@@ -8,7 +8,7 @@ import { cardsIn, dropAtEnd, lane, laneRegion, openBoard } from './support'
 
 const STORE_KEY = 'kanbantoolkit-state-v3'
 
-const editBoard = (page: Page) => page.getByRole('button', { name: 'Edit layout' }).click()
+const editBoard = (page: Page) => chooseBoardAction(page, 'Edit layout')
 const saveBoard = (page: Page) => page.getByRole('button', { name: 'Save' }).click()
 const cardsHeader = (page: Page, name: string) =>
   page.locator('[data-workflow="cards"] [data-lane-header]').filter({ hasText: name }).first()
@@ -72,7 +72,7 @@ test('Save waits for a real change, and for the way back', async ({ page }) => {
   await expect(save).toBeDisabled()
 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Edit layout' })).toBeVisible()
+  await expect(page.locator('[data-board-toolbar] [data-board-menu-trigger]')).toBeVisible()
 })
 
 test('a column header is a shelf over its lane, and a split’s cells stand apart', async ({ page }) => {
@@ -787,7 +787,7 @@ test('the design controls are not on the working board', async ({ page }) => {
 
 test('Board settings keeps one size across tabs and keeps Cards and Initiatives apart', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('tab')).toHaveText(['General', 'Cards', 'Initiatives', 'Tags', 'Export'])
@@ -819,7 +819,7 @@ test('Board settings keeps one size across tabs and keeps Cards and Initiatives 
 
 test('board settings is a tabbed modal, and its tabs work from the keyboard', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
 
@@ -893,7 +893,7 @@ test('a new type and category start from colours the vocabulary is not using', a
     }
   })
 
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Cards', exact: true }).click()
 
@@ -913,7 +913,7 @@ test('a new type and category start from colours the vocabulary is not using', a
 
   // Categories are per board: the Growth value stream defines Workstream and Enabler.
   await page.goto('/app?board=b-portfolio')
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const categories = page.locator('[data-board-settings]')
   await categories.getByRole('tab', { name: 'Initiatives', exact: true }).click()
   await categories.getByRole('button', { name: 'New initiative category' }).click()
@@ -924,7 +924,7 @@ test('a new type and category start from colours the vocabulary is not using', a
 
 test('a vocabulary colour is a preset, named for the reader', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Cards', exact: true }).click()
   await dialog.getByRole('button', { name: 'New card type' }).click()
@@ -993,7 +993,7 @@ test('a workflow can carry an optional sub-header, written in edit mode', async 
 
 test('a board type is named, never offered as a setting', async ({ page }) => {
   await openBoard(page)
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBoard } from './support'
+import { chooseBoardAction, openBoard, openBoardViews } from './support'
 
 /**
  * The top bar is the one piece of chrome every surface shares: the board switcher, the views,
@@ -55,18 +55,38 @@ test('Discovery and Delivery sit together as the board-mode toggle', async ({ pa
   await expect(discovery.locator('svg')).toHaveClass(/lucide-lightbulb/)
   await expect(delivery.locator('svg')).toHaveClass(/lucide-rocket/)
 
-  // The pair shares one track and reads ahead of the secondary views.
+  // The pair shares one track and reads ahead of the single Views menu trigger.
   const discoveryBox = (await discovery.boundingBox())!
   const deliveryBox = (await delivery.boundingBox())!
   const toggleBox = (await toggle.boundingBox())!
-  const dashboardBox = (await page.getByRole('button', { name: 'Dashboard', exact: true }).boundingBox())!
+  const viewTrigger = page.locator('[data-board-views-trigger]')
+  const viewTriggerBox = (await viewTrigger.boundingBox())!
   expect(Math.abs(discoveryBox.y - deliveryBox.y)).toBeLessThanOrEqual(1)
   expect(deliveryBox.x - (discoveryBox.x + discoveryBox.width)).toBeGreaterThanOrEqual(0)
   expect(deliveryBox.x - (discoveryBox.x + discoveryBox.width)).toBeLessThanOrEqual(3)
   expect(toggleBox.x).toBeLessThanOrEqual(discoveryBox.x)
   expect(toggleBox.x + toggleBox.width).toBeGreaterThanOrEqual(deliveryBox.x + deliveryBox.width)
-  expect(deliveryBox.x + deliveryBox.width).toBeLessThan(dashboardBox.x)
+  expect(deliveryBox.x + deliveryBox.width).toBeLessThan(viewTriggerBox.x)
 
+  // Secondary views live in one menu, grouped into readings and exploration places.
+  const views = await openBoardViews(page)
+  await expect(views).toHaveAttribute('role', 'menu')
+  await expect(views.getByRole('menuitemradio')).toHaveCount(7)
+  await expect(views.getByText('Analyze', { exact: true })).toBeVisible()
+  await expect(views.getByText('Explore', { exact: true })).toBeVisible()
+  await expect(views.getByRole('menuitemradio', { name: /^Dashboard/ })).toContainText('Initiatives at a glance')
+  await views.getByRole('menuitemradio', { name: /^Work map/ }).click()
+  await expect(page).toHaveURL(/view=workmap/)
+  await expect(viewTrigger.locator('[data-bar-label]')).toHaveText('Work map')
+  await expect(viewTrigger.locator('svg').first()).toHaveClass(/lucide-waypoints/)
+  const reopened = await openBoardViews(page)
+  await expect(reopened.getByRole('menuitemradio', { name: /^Work map/ })).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu', { name: 'Board views' })).toHaveCount(0)
+  await expect(viewTrigger).toHaveAttribute('aria-expanded', 'false')
+
+  await delivery.click()
+  await expect(delivery).toHaveAttribute('aria-pressed', 'true')
   await discovery.click()
   await expect(discovery).toHaveAttribute('aria-pressed', 'true')
   await expect(delivery).toHaveAttribute('aria-pressed', 'false')
@@ -126,23 +146,25 @@ test('board actions live in the secondary bar and keep their words', async ({ pa
   await expect(card).not.toHaveAccessibleName(/initiative/i)
   await expect(initiative).toHaveAccessibleName(/initiative/i)
 
-  // Design actions sit together in the same bar, in order; entering Edit layout replaces them
+  // Design actions sit together behind one Board menu; entering Edit layout replaces the menu
   // with Save and Cancel there rather than moving the controls back to the top bar.
-  const edit = toolbar.getByRole('button', { name: 'Edit layout', exact: true })
-  const settings = toolbar.getByRole('button', { name: 'Board settings', exact: true })
-  await expect(edit).toBeVisible()
-  await expect(settings).toBeVisible()
-  expect((await edit.boundingBox())!.x + (await edit.boundingBox())!.width).toBeLessThanOrEqual(
-    (await settings.boundingBox())!.x,
-  )
-  await edit.click()
+  const boardMenu = toolbar.locator('[data-board-menu-trigger]')
+  await expect(boardMenu).toBeVisible()
+  await expect(boardMenu).toContainText('Board')
+  await expect(toolbar.getByRole('button', { name: 'Edit layout', exact: true })).toHaveCount(0)
+  await expect(toolbar.getByRole('button', { name: 'Board settings', exact: true })).toHaveCount(0)
+  await boardMenu.click()
+  const boardActions = page.getByRole('menu', { name: 'Board' })
+  await expect(boardActions.getByRole('menuitem', { name: 'Edit layout', exact: true })).toBeVisible()
+  await expect(boardActions.getByRole('menuitem', { name: 'Board settings', exact: true })).toBeVisible()
+  await boardActions.getByRole('menuitem', { name: 'Edit layout', exact: true }).click()
   const save = toolbar.getByRole('button', { name: 'Save', exact: true })
   await expect(save).toBeVisible()
   await expect(save).toBeDisabled()
   await expect(toolbar.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
   await expect(bar.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
   await toolbar.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(edit).toBeVisible()
+  await expect(boardMenu).toBeVisible()
 })
 
 test('the secondary bar actions share the height of its reading controls', async ({ page }) => {
@@ -150,7 +172,7 @@ test('the secondary bar actions share the height of its reading controls', async
   await openBoard(page)
   const bar = page.locator('[data-board-toolbar]')
   const heightOf = async (locator: import('@playwright/test').Locator) => Math.round((await locator.boundingBox())!.height)
-  const names = ['Connections', 'Activity', 'Filters', 'Edit layout', 'Board settings']
+  const names = ['Connections', 'Activity', 'Filters', 'Board']
   for (const name of names) {
     const box = await bar.getByRole('button', { name, exact: true }).boundingBox()
     expect(box, `${name} is on the wide bar`).not.toBeNull()
@@ -166,7 +188,7 @@ test('the secondary bar actions share the height of its reading controls', async
   ]
   for (const control of controls) expect(await heightOf(control), 'one control height on the bar').toBe(expected)
 
-  await bar.getByRole('button', { name: 'Edit layout', exact: true }).click()
+  await chooseBoardAction(page, 'Edit layout')
   for (const name of ['Save', 'Cancel']) {
     expect(await heightOf(bar.getByRole('button', { name, exact: true })), `${name} matches the bar`).toBe(expected)
   }
@@ -195,7 +217,7 @@ test('the create actions lead with a prominent plus', async ({ page }) => {
 test('edit mode reads edit mode on a centred badge and keeps the bar one row', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1000 })
   await openBoard(page)
-  await page.getByRole('button', { name: 'Edit layout', exact: true }).click()
+  await chooseBoardAction(page, 'Edit layout')
   const bar = page.locator('[data-board-toolbar]')
   const badge = bar.locator('[data-edit-mode-badge]')
   await expect(badge).toHaveText('edit mode')
@@ -238,19 +260,19 @@ test('program and portfolio boards follow the team board secondary-bar order', a
   }
 
   await openBoard(page)
-  expect(await ordered(['Connections', 'Edit layout', 'Board settings']), 'team baseline').toBe(true)
+  expect(await ordered(['Connections', 'Board']), 'team baseline').toBe(true)
 
   for (const id of ['b-delivery', 'b-lob']) {
     await page.goto(`/app?board=${id}`)
     await expect(toolbar).toBeVisible()
-    expect(await ordered(['Connections', 'Edit layout', 'Board settings']), `${id} follows the team order`).toBe(true)
+    expect(await ordered(['Connections', 'Board']), `${id} follows the team order`).toBe(true)
   }
 
   await page.goto('/app?board=b-strategy')
   await expect(toolbar).toBeVisible()
   await expect(toolbar.getByRole('button', { name: 'Connections', exact: true })).toHaveCount(0)
   await expect(toolbar.locator('[data-detail-dial]')).toHaveCount(0)
-  expect(await ordered(['Edit objectives', 'Board settings'], false), 'portfolio keeps its design order without Detail').toBe(true)
+  expect(await ordered(['Edit objectives', 'Periods', 'Board'], false), 'portfolio keeps its design order without Detail').toBe(true)
 })
 
 test('the secondary bar stays one row when the side drawer narrows the board', async ({ page }) => {
@@ -278,7 +300,7 @@ test('the secondary bar stays one row when the side drawer narrows the board', a
   }
 
   // Compacting never removes an action; each stays reachable by its name and tooltip.
-  for (const name of ['Card', 'Initiative', 'Connections', 'Activity', 'Filters', 'Edit layout', 'Board settings']) {
+  for (const name of ['Card', 'Initiative', 'Connections', 'Activity', 'Filters', 'Board']) {
     await expect(bar.getByRole('button', { name, exact: true })).toBeVisible()
   }
 
@@ -336,31 +358,28 @@ test('the board switcher opens its menu below the bar, not inside its scroller',
 })
 
 /**
- * A breakpoint is a guess about the room a row has. The bar measures the room instead: the same
- * window shows the views by name when the board, the account and the actions leave space for them,
- * and the words come back when a resize frees that space again.
+ * A breakpoint is a guess about the room a row has. The bar measures the room instead: the views
+ * keep their words while they fit and fold the word into the accessible name when the row is tight.
  */
 test('the views keep their words while the row has room for them', async ({ page }) => {
-  // 1440 leaves well over a hundred pixels of slack: the assertion is about measuring the row,
-  // not about a boundary the browser's font metrics can tip either way.
   await page.setViewportSize({ width: 1920, height: 1000 })
   await openBoard(page)
 
   const bar = page.locator('[data-top-bar]')
-  const dashboard = page.getByRole('button', { name: 'Dashboard' })
+  const viewTrigger = page.locator('[data-board-views-trigger]')
+  const label = viewTrigger.locator('[data-bar-label]')
   await expect.poll(async () => bar.getAttribute('data-bar-words')).toBe('all')
-  await expect(dashboard.locator(':scope > span')).toHaveCSS('position', 'static')
+  await expect(label).toHaveCSS('position', 'static')
+  await expect(viewTrigger).toHaveAttribute('title', /^Views/)
 
-  // Narrower than the words need: the icon keeps the place and the name stays in the accessible
-  // name — but the *row* decides that, not a fixed width.
-  await page.setViewportSize({ width: 900, height: 1000 })
+  await page.setViewportSize({ width: 640, height: 1000 })
   await expect.poll(async () => bar.getAttribute('data-bar-words')).toBe('none')
-  await expect(dashboard.locator(':scope > span')).toHaveCSS('position', 'absolute')
-  await expect(dashboard).toHaveAttribute('title', /Dashboard/)
+  await expect(label).toHaveCSS('position', 'absolute')
+  await expect(viewTrigger).toHaveAttribute('title', /^Views/)
 
   await page.setViewportSize({ width: 1920, height: 1000 })
   await expect.poll(async () => bar.getAttribute('data-bar-words')).toBe('all')
-  await expect(dashboard.locator(':scope > span')).toHaveCSS('position', 'static')
+  await expect(label).toHaveCSS('position', 'static')
 })
 
 /**
@@ -390,19 +409,25 @@ test('a narrow bar keeps every view reachable, by name and by click', async ({ p
   await page.setViewportSize({ width: 640, height: 1000 })
   await openBoard(page)
 
-  const dashboard = page.getByRole('button', { name: 'Dashboard' })
-  const label = dashboard.locator(':scope > span')
-  // Collapsed, not removed: the word is 1px and read out, and the button says what it does.
+  const viewTrigger = page.locator('[data-board-views-trigger]')
+  const label = viewTrigger.locator('[data-bar-label]')
+  // Collapsed, not removed: the word is 1px and read out, and the trigger says what it does.
   await expect(label).toHaveCSS('position', 'absolute')
   expect((await label.boundingBox())!.width).toBeLessThanOrEqual(1)
-  await expect(dashboard).toHaveAttribute('title', /Dashboard/)
+  await expect(viewTrigger).toHaveAttribute('title', /^Views/)
 
   // The navigation scrolls rather than wrapping; Playwright scrolls it like a person would.
-  await dashboard.click()
-  await expect(dashboard).toHaveAttribute('aria-pressed', 'true')
+  await viewTrigger.click()
+  const views = page.getByRole('menu', { name: 'Board views' })
+  await views.getByRole('menuitemradio', { name: /^Dashboard/ }).click()
+  await expect(page).toHaveURL(/view=dashboard/)
+  await expect(label).toHaveText('Dashboard')
+  await expect(viewTrigger).toHaveAttribute('title', /^Dashboard/)
 
-  await page.getByRole('button', { name: 'Archive' }).click()
-  await expect(page.getByRole('button', { name: 'Archive' })).toHaveAttribute('aria-pressed', 'true')
+  const archiveMenu = await openBoardViews(page)
+  await archiveMenu.getByRole('menuitemradio', { name: /^Archive/ }).click()
+  await expect(page).toHaveURL(/view=archive/)
+  await expect(label).toHaveText('Archive')
 
   await page.getByRole('button', { name: 'Delivery', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Delivery', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -418,8 +443,8 @@ test('a narrow bar keeps every view reachable, by name and by click', async ({ p
   await page.keyboard.press('Escape')
 
   const toolbar = page.locator('[data-board-toolbar]')
-  await expect(toolbar.getByRole('button', { name: 'Edit layout', exact: true })).toBeVisible()
-  await toolbar.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await expect(toolbar.locator('[data-board-menu-trigger]')).toBeVisible()
+  await chooseBoardAction(page, 'Board settings')
   await expect(page.locator('[data-board-settings]')).toBeVisible()
   await page.getByRole('button', { name: 'Close board settings' }).click()
 

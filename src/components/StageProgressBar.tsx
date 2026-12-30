@@ -64,13 +64,16 @@ export const PROGRESS_STAGE_ORDER: Stage[] = ['done', 'inProgress', 'committed',
 export function StageProgressBar({
   counts,
   className,
-  height = 'h-2',
+  height,
+  discrete = false,
 }: {
   counts: StageCounts
   className?: string
   /** The bar's thickness. The default is a little heavier than a checklist's, so it reads as the
    * initiative's own summary rather than as one more row of detail. */
   height?: string
+  /** Draw one separated dash per delivery item instead of one continuous stage-share bar. */
+  discrete?: boolean
 }) {
   if (counts.total <= 0) return null
   const segments = SEGMENTS.filter((segment) => segment.stage !== 'backlog' || (counts.backlog ?? 0) > 0)
@@ -80,24 +83,43 @@ export function StageProgressBar({
     return stage === 'committed' ? counts.committed : counts[stage]
   }
   const parts = segments.filter((segment) => countOf(segment.stage) > 0)
+  const items = discrete
+    ? segments.flatMap((segment) => Array.from({ length: countOf(segment.stage) }, () => segment))
+    : []
   const summary = segments.map((segment) => `${countOf(segment.stage)} ${STAGE_LABELS[segment.stage].toLowerCase()}`).join(', ')
   const noun = counts.total === 1 ? 'item' : 'items'
+  const barHeight = height ?? (discrete ? 'h-1.5' : 'h-2')
   return (
     <div
       data-stage-progress
+      data-stage-progress-discrete={discrete ? '' : undefined}
       role="img"
       aria-label={`${counts.done} of ${counts.total} ${noun} done — ${summary}`}
       title={`${counts.done} of ${counts.total} done · ${summary}`}
-      className={cn('flex w-full overflow-hidden rounded-full bg-chart-track', height, className)}
+      className={cn(
+        'flex w-full overflow-hidden',
+        discrete ? 'gap-0.5' : 'rounded-full bg-chart-track',
+        barHeight,
+        className,
+      )}
     >
-      {parts.map((segment) => (
-        <span
-          key={segment.stage}
-          data-stage-segment={segment.stage}
-          style={{ width: `${(countOf(segment.stage) / counts.total) * 100}%`, backgroundColor: segment.color }}
-          className="h-full shrink-0 transition-all"
-        />
-      ))}
+      {discrete
+        ? items.map((segment, index) => (
+            <span
+              key={`${segment.stage}-${index}`}
+              data-stage-segment={segment.stage}
+              style={{ backgroundColor: segment.color }}
+              className="h-full min-w-0 flex-1 rounded-full transition-all"
+            />
+          ))
+        : parts.map((segment) => (
+            <span
+              key={segment.stage}
+              data-stage-segment={segment.stage}
+              style={{ width: `${(countOf(segment.stage) / counts.total) * 100}%`, backgroundColor: segment.color }}
+              className="h-full shrink-0 transition-all"
+            />
+          ))}
     </div>
   )
 }

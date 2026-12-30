@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBoard } from './support'
+import { chooseBoardAction, openBoard } from './support'
 
 /**
  * Filing work away has two words and one behaviour.
@@ -189,7 +189,7 @@ test('auto-archive has no setting anywhere: finished work is filed after a week'
   // page nor Board settings offers a number to change.
   await expect(page.getByLabel('Auto-archive Done after')).toHaveCount(0)
   await openBoard(page)
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('Auto-archive Done after')).toHaveCount(0)

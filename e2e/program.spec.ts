@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dragCardTo } from './support'
+import { chooseBoardAction, dragCardTo } from './support'
 
 /** Link Team Atlas's Support cards workflow into the delivery program from Board settings. */
 async function linkSupport(page: Page) {
   await page.goto('/app?board=b-delivery')
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Boards', exact: true }).click()
   await dialog.locator('[data-settings-workflow="flow-b-atlas-support"] input').check()
@@ -38,6 +38,40 @@ test('a programme board names each linked band as another board’s initiatives 
   // The way to change a linked band's work is its own board, named by the action.
   await page.getByRole('button', { name: 'Open board' }).first().click()
   await expect(page.getByRole('button', { name: /^Team / })).toBeVisible()
+})
+
+test('the programme’s own initiatives workflow is the primary band over linked workflows', async ({ page }) => {
+  await page.goto('/app?board=b-delivery')
+  const own = page.locator('[data-program-primary-workflow]')
+  await expect(own).toBeVisible()
+  await expect(own.locator('[data-flow-header]')).toHaveClass(/bg-sky-100/)
+  const linked = page.locator('[data-program-linked-workflows]')
+  await expect(linked).toBeVisible()
+  await expect(linked.locator('[data-linked-workflow]')).toHaveCount(2)
+
+  const ownHeading = own.locator('[data-flow-header] h2')
+  const linkedHeader = linked.locator('[data-flow-header]').first()
+  await expect(linkedHeader).toHaveClass(/min-h-7/)
+  await expect(linkedHeader).toHaveCSS('position', 'static')
+  const ownSize = await ownHeading.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
+  const linkedSize = await linkedHeader
+    .locator('h2')
+    .evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
+  expect(ownSize).toBeGreaterThan(linkedSize)
+
+  // The program's own initiatives columns keep their deeper stage tint; linked bands keep the
+  // lighter cards-flow columns, so a linked initiatives workflow reads as a secondary reading.
+  const ownInProgress = own.locator('[data-lane-header]').filter({ hasText: 'IN PROGRESS' }).first()
+  await expect(ownInProgress).toHaveClass(/bg-initiative-inprogress-header/)
+  const linkedInProgress = linked
+    .locator('[data-linked-workflow="flow-b-atlas-initiatives"] [data-lane-header]')
+    .filter({ hasText: 'IN PROGRESS' })
+    .first()
+  await expect(linkedInProgress).toHaveClass(/bg-indigo-200/)
+
+  // A linked cards workflow wears the same quiet band as a linked initiatives workflow.
+  const cardBand = await linkSupport(page)
+  await expect(cardBand.locator('[data-flow-header]')).toHaveClass(/min-h-7/)
 })
 
 test('a programme keeps the connections door on its own flow and drops it from linked bands', async ({ page }) => {
@@ -103,7 +137,7 @@ test('a programme board links a workflow from the foot of the board, in edit mod
   // action, so it is offered with the others, at the foot of the board.
   await expect(page.getByRole('button', { name: 'Link a workflow' })).toHaveCount(0)
   await expect(page.getByTitle('Unlink this workflow')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   const trigger = page.getByRole('button', { name: 'Link a workflow' })
   await expect(trigger).toBeVisible()
   // Unlinking is the other half of the design, so it appears with it — one per linked band.
@@ -187,7 +221,7 @@ test('a linked cards workflow is editable from the program board', async ({ page
 
 test('a linked cards workflow’s lanes are editable in Edit layout and save to its board', async ({ page }) => {
   const band = await linkSupport(page)
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await band.scrollIntoViewIfNeeded()
   await page.waitForTimeout(100)
 
@@ -208,7 +242,7 @@ test('a linked cards workflow’s lanes are editable in Edit layout and save to 
 
 test('the link picker searches boards first, then scopes workflows to the chosen board, and can go back', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await page.getByRole('button', { name: 'Link a workflow' }).click()
   const dialog = page.locator('[data-link-board-dialog]')
   await expect(dialog).toBeVisible()
@@ -235,7 +269,7 @@ test('the link picker searches boards first, then scopes workflows to the chosen
 
 test('a programme links a team cards workflow and edits it from the band', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await page.getByRole('button', { name: 'Link a workflow' }).click()
   const dialog = page.locator('[data-link-board-dialog]')
   await expect(dialog).toBeVisible()
@@ -271,7 +305,7 @@ test('a programme links a team cards workflow and edits it from the band', async
   await panel.getByRole('button', { name: 'Close' }).click()
 
   // Unlinking removes only that workflow's band.
-  await page.getByRole('button', { name: 'Edit layout' }).click()
+  await chooseBoardAction(page, 'Edit layout')
   await band.getByTitle('Unlink this workflow').click()
   await expect(page.locator('[data-linked-workflow="flow-b-atlas-support"]')).toHaveCount(0)
   await expect(page.locator('[data-linked-workflow="flow-b-atlas-initiatives"]')).toHaveCount(1)
@@ -281,7 +315,7 @@ test('a programme links a team cards workflow and edits it from the band', async
 
 test('Board settings on a program board omits WIP limit enforcement', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('tab', { name: 'General', exact: true })).toHaveAttribute('aria-selected', 'true')
@@ -297,7 +331,7 @@ test('Board settings on a program board omits WIP limit enforcement', async ({ p
 
 test('Board settings lists and toggles linked workflows without disturbing the others', async ({ page }) => {
   await page.goto('/app?board=b-delivery')
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   let dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Boards', exact: true }).click()
   let panel = dialog.locator('#board-settings-panel-boards')
@@ -315,7 +349,7 @@ test('Board settings lists and toggles linked workflows without disturbing the o
   await expect(page.locator('[data-linked-workflow="flow-b-atlas-support"]')).toHaveCount(1)
 
   // Unchecking the initiatives workflow leaves the cards workflow and the other board linked.
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click()
+  await chooseBoardAction(page, 'Board settings')
   dialog = page.locator('[data-board-settings]')
   await dialog.getByRole('tab', { name: 'Boards', exact: true }).click()
   panel = dialog.locator('#board-settings-panel-boards')

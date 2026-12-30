@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Keyboard, MoreHorizontal } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Check, ChevronDown, Keyboard, LayoutGrid, MoreHorizontal } from 'lucide-react'
 import { GlobalSearch } from './GlobalSearch'
 import { InboxBell } from './InboxBell'
 import { AccountMenu } from './AccountMenu'
@@ -127,17 +128,240 @@ function useBarWords(barRef: RefObject<HTMLElement | null>, navRef: RefObject<HT
  * How each view is drawn in the wide bar: its tooltip and the colour it is lit in. Which views a
  * board has, their order and which is current come from `boardViews`.
  */
-const WIDE_VIEW: Record<BoardViewId, { title: string; lit: string }> = {
+const WIDE_VIEW: Record<
+  BoardViewId,
+  { title: string; lit: string; group?: 'Analyze' | 'Explore'; description?: string }
+> = {
   board: { title: 'Delivery — this board’s delivery flows', lit: 'border-indigo-300 bg-indigo-50 text-indigo-700' },
   discovery: { title: 'Discovery — this board’s discovery flow', lit: 'border-amber-300 bg-amber-50 text-amber-800' },
   'end-to-end': { title: 'End-to-end — this board’s discovery and delivery, read-only', lit: 'border-emerald-300 bg-emerald-50 text-emerald-700' },
-  dashboard: { title: "Dashboard — this board's initiatives at a glance", lit: 'border-violet-300 bg-violet-50 text-violet-700' },
-  timeline: { title: "Timeline — this board's initiatives over time", lit: 'border-teal-300 bg-teal-50 text-teal-700' },
-  planning: { title: "Planning — initiative delivery history and forecasts", lit: 'border-fuchsia-300 bg-fuchsia-50 text-fuchsia-700' },
-  flow: { title: 'Flow — delivery readings from recorded history', lit: 'border-sky-300 bg-sky-50 text-sky-700' },
-  workmap: { title: "Work map — who's working on what across this team", lit: 'border-cyan-300 bg-cyan-50 text-cyan-700' },
-  archive: { title: 'Archive — filed-away items, still searchable', lit: 'border-amber-300 bg-amber-50 text-amber-700' },
-  search: { title: "Search — this board's live work", lit: 'border-indigo-300 bg-indigo-50 text-indigo-700' },
+  dashboard: {
+    title: "Dashboard — this board's initiatives at a glance",
+    lit: 'border-violet-300 bg-violet-50 text-violet-700',
+    group: 'Analyze',
+    description: 'Initiatives at a glance',
+  },
+  timeline: {
+    title: "Timeline — this board's initiatives over time",
+    lit: 'border-teal-300 bg-teal-50 text-teal-700',
+    group: 'Analyze',
+    description: 'Initiatives over time',
+  },
+  planning: {
+    title: 'Planning — initiative delivery history and forecasts',
+    lit: 'border-fuchsia-300 bg-fuchsia-50 text-fuchsia-700',
+    group: 'Analyze',
+    description: 'Delivery history and forecasts',
+  },
+  flow: {
+    title: 'Flow — delivery readings from recorded history',
+    lit: 'border-sky-300 bg-sky-50 text-sky-700',
+    group: 'Analyze',
+    description: 'Delivery readings from recorded history',
+  },
+  workmap: {
+    title: "Work map — who's working on what across this team",
+    lit: 'border-cyan-300 bg-cyan-50 text-cyan-700',
+    group: 'Explore',
+    description: "Who's working on what across this team",
+  },
+  archive: {
+    title: 'Archive — filed-away items, still searchable',
+    lit: 'border-amber-300 bg-amber-50 text-amber-700',
+    group: 'Explore',
+    description: 'Filed-away items, still searchable',
+  },
+  search: {
+    title: "Search — this board's live work",
+    lit: 'border-indigo-300 bg-indigo-50 text-indigo-700',
+    group: 'Explore',
+    description: "This board's live work",
+  },
+}
+
+type ViewsMenuPosition = { left: number; top: number }
+
+/**
+ * The wide bar's secondary views, gathered under one quiet Views button instead of a row of
+ * tabs. The active view still names itself on the trigger; the menu groups the readings
+ * (Analyze) apart from the places for exploring the board (Explore).
+ */
+function ViewsMenu({ views, editMode }: { views: BoardViewEntry[]; editMode: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState<ViewsMenuPosition | null>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const active = views.find((view) => view.active)
+  const Icon = active?.icon ?? LayoutGrid
+  const style = active ? WIDE_VIEW[active.id] : undefined
+  const title = active
+    ? `${WIDE_VIEW[active.id].title} — open the views menu`
+    : `Views — ${views.map((view) => view.label).join(', ')}`
+  const groups = (['Analyze', 'Explore'] as const)
+    .map((label) => ({
+      label,
+      views: views.filter((view) => WIDE_VIEW[view.id].group === label),
+    }))
+    .filter((group) => group.views.length > 0)
+
+  const close = (refocus = false) => {
+    setOpen(false)
+    if (refocus) buttonRef.current?.focus()
+  }
+
+  const openMenu = () => {
+    const trigger = buttonRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const width = Math.min(320, window.innerWidth - 16)
+    const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8)
+    const room = 360
+    const below = window.innerHeight - rect.bottom
+    const above = rect.top
+    setAt(
+      below < room && above > below
+        ? { left, top: Math.max(8, rect.top - Math.min(room, above) - 4) }
+        : { left, top: rect.bottom + 4 },
+    )
+    setOpen(true)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    const onScroll = (event: Event) => {
+      if (menuRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+    }
+    const onResize = () => setOpen(false)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        close(true)
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onResize)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onResize)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const frame = requestAnimationFrame(() => {
+      menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"]')?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open])
+
+  const moveFocus = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [])]
+    if (items.length === 0) return
+    event.preventDefault()
+    const current = items.indexOf(document.activeElement as HTMLElement)
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    items[(current + step + items.length) % items.length]?.focus()
+  }
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        data-board-views-trigger
+        data-active={active ? '' : undefined}
+        onClick={() => (open ? close(true) : openMenu())}
+        disabled={editMode}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={
+          'tap flex shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-meta font-medium transition disabled:pointer-events-none disabled:opacity-40 ' +
+          (active
+            ? `${style?.lit} shadow-sm`
+            : open
+              ? 'border-slate-300 bg-slate-50 text-slate-900'
+              : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900')
+        }
+        title={title}
+      >
+        <Icon size={12} aria-hidden /> <BarLabel>{active?.label ?? 'Views'}</BarLabel>
+        <ChevronDown size={11} aria-hidden className={cn('shrink-0 text-slate-400 transition', open && 'rotate-180')} />
+      </button>
+      {open &&
+        at &&
+        createPortal(
+          <div
+            ref={menuRef}
+            data-board-views-menu
+            role="menu"
+            aria-label="Board views"
+            onKeyDown={moveFocus}
+            className="fixed z-[60] max-h-[min(70vh,28rem)] overflow-y-auto rounded-lg border border-slate-200 bg-surface p-1 shadow-xl"
+            style={{ left: at.left, top: at.top, width: Math.min(320, window.innerWidth - 16) }}
+          >
+            {groups.map((group) => (
+              <div key={group.label} role="presentation" className="py-0.5">
+                <p className="px-2 pb-1 pt-1.5 text-micro font-semibold uppercase tracking-wide text-slate-500">
+                  {group.label}
+                </p>
+                {group.views.map((view) => {
+                  const ViewIcon = view.icon
+                  return (
+                    <button
+                      key={view.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={view.active}
+                      onClick={() => {
+                        setOpen(false)
+                        buttonRef.current?.focus()
+                        view.onSelect()
+                      }}
+                      className={cn(
+                        'tap flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition',
+                        view.active ? 'bg-indigo-50' : 'hover:bg-slate-50',
+                      )}
+                    >
+                      <ViewIcon
+                        size={14}
+                        aria-hidden
+                        className={cn('mt-0.5 shrink-0', view.active ? 'text-indigo-600' : 'text-slate-500')}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={cn(
+                            'block text-meta font-medium',
+                            view.active ? 'text-indigo-700' : 'text-slate-800',
+                          )}
+                        >
+                          {view.label}
+                        </span>
+                        <span className="mt-0.5 block text-micro leading-snug text-slate-500">
+                          {WIDE_VIEW[view.id].description}
+                        </span>
+                      </span>
+                      {view.active && <Check size={13} aria-hidden className="mt-0.5 shrink-0 text-indigo-600" />}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  )
 }
 
 /**
@@ -286,7 +510,11 @@ function WideTopBar(props: TopBarProps) {
           ) : (
             primaryViews.map((view) => viewButtonFor(view))
           )}
-          {secondaryViews.map((view) => viewButtonFor(view))}
+          {secondaryViews.length > 1 ? (
+            <ViewsMenu key={boardId} views={secondaryViews} editMode={editMode} />
+          ) : (
+            secondaryViews.map((view) => viewButtonFor(view))
+          )}
         </nav>
       )}
 

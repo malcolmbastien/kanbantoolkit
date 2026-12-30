@@ -68,9 +68,15 @@ test('the progress bar is the children by stage, not a single fill', async ({ pa
     'aria-label',
     '0 of 4 items done — 0 done, 2 in progress, 2 committed',
   )
-  await expect(bar.locator('[data-stage-segment="committed"]')).toHaveAttribute('style', /width: 50%/)
-  await expect(bar.locator('[data-stage-segment="inProgress"]')).toHaveAttribute('style', /width: 50%/)
+  await expect(bar).toHaveAttribute('data-stage-progress-discrete', '')
+  await expect(bar.locator('[data-stage-segment="committed"]')).toHaveCount(2)
+  await expect(bar.locator('[data-stage-segment="inProgress"]')).toHaveCount(2)
   await expect(bar.locator('[data-stage-segment="done"]')).toHaveCount(0)
+  expect(
+    await bar.locator('[data-stage-segment]').evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute('data-stage-segment')),
+    ),
+  ).toEqual(['inProgress', 'inProgress', 'committed', 'committed'])
   // Aggregate health flags are not badges on an initiative's face: with five children they would
   // crowd the title. The child pips carry the warnings instead — the late child wears the warning
   // marker, and the blocked child wears the blocked marker.
@@ -90,8 +96,8 @@ test('the progress bar is the children by stage, not a single fill', async ({ pa
   // A finished item is the first segment, and the rest of the work is still its own share.
   const signup = page.locator('[data-card-id="init-signup-redesign"]')
   const signupBar = signup.locator('[data-stage-progress]')
-  await expect(signupBar.locator('[data-stage-segment="done"]')).toBeVisible()
-  await expect(signupBar.locator('[data-stage-segment="inProgress"]')).toBeVisible()
+  await expect(signupBar.locator('[data-stage-segment="done"]')).toHaveCount(1)
+  await expect(signupBar.locator('[data-stage-segment="inProgress"]')).toHaveCount(2)
   await expect(signupBar).toHaveAttribute('aria-label', /1 of 3 items done/)
 })
 
