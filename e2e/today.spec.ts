@@ -8,7 +8,14 @@ import { chooseBoardView, dropAtEnd, openBoard } from './support'
 test('Today shows the personal pulse, my work, watched updates and recent boards', async ({ page }) => {
   await page.goto('/app?view=today')
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await expect(page.locator('[data-title-icon="today"] svg')).toHaveClass(/lucide-calendar-check/)
   await expect(page).toHaveURL(/view=today/)
+  const rail = page.locator('[data-home-rail]')
+  await expect(rail).toBeVisible()
+  await expect(rail.getByRole('navigation', { name: 'Workspace home sections' }).getByRole('button', { name: 'Today' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
   await expect(page.locator('[data-today-stat="open"]')).toContainText(/\d+/)
   await expect(page.locator('[data-today-stat="overdue"]')).toBeVisible()
   await expect(page.locator('[data-today-stat="blocked"]')).toBeVisible()
@@ -39,6 +46,12 @@ test('Today shows the personal pulse, my work, watched updates and recent boards
   await expect(page.getByRole('tablist', { name: 'My work groups' })).toHaveCount(0)
   await expect(page.locator('[data-today-item]')).not.toHaveCount(0)
   const openCount = await page.locator('[data-today-item]').count()
+  await expect(rail.locator('[data-today-rail-all]')).toHaveText(String(openCount))
+  const urgentCount = await page.locator('[data-today-item]').evaluateAll(
+    (rows) => rows.filter((row) => row.querySelector('[data-today-signal="overdue"], [data-today-signal="blocked"]')).length,
+  )
+  if (urgentCount > 0) await expect(rail.locator('[data-today-rail-urgent]')).toHaveText(String(urgentCount))
+  else await expect(rail.locator('[data-today-rail-urgent]')).toHaveCount(0)
   // Type badges reserve no empty icon slot: labels without an icon sit flush after the badge pad.
   await expect(page.locator('[data-today-view] [data-type-icon-slot]')).toHaveCount(0)
   const allIssues = page.locator('[data-today-stat="all"]')
@@ -144,14 +157,13 @@ test('Today and Files are reachable from the workspace dashboard, not the top ba
   await expect(page.locator('[data-dashboard-view]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
   await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
-  const views = page.locator('[data-workspace-views]')
-  await expect(views.getByRole('heading', { name: 'Workspace views' })).toBeVisible()
-  await expect(page.locator('[data-home-actions] [data-workspace-view]')).toHaveCount(0)
-  const todayLink = views.locator('[data-workspace-view="today"]')
-  const filesLink = views.locator('[data-workspace-view="files"]')
+  const views = page.locator('[data-home-rail]').getByRole('navigation', { name: 'Workspace home sections' })
+  await expect(views).toBeVisible()
+  await expect(page.locator('[data-home-actions]').getByRole('button', { name: /^(Today|Files)/ })).toHaveCount(0)
+  const todayLink = views.getByRole('button', { name: 'Today' })
+  const filesLink = views.getByRole('button', { name: 'Files' })
   await expect(todayLink).toBeVisible()
   await expect(filesLink).toBeVisible()
-  await expect(filesLink).toContainText('Every attachment uploaded to a card')
   await todayLink.click()
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
   await expect(page.locator('[data-workspace-nav]')).toHaveCount(0)
@@ -162,13 +174,14 @@ test('Today and Files are reachable from the workspace dashboard, not the top ba
   await expect(page.getByRole('heading', { name: 'Files', exact: true })).toBeVisible()
   await expect(page.locator('[data-workspace-nav]')).toHaveCount(0)
 
-  // The command palette no longer offers either workspace view.
+  // The command palette no longer offers either workspace view; the rail does.
   await page.keyboard.press('Control+k')
-  const query = page.getByLabel('Command palette query')
+  const palette = page.getByRole('dialog', { name: 'Command palette' })
+  const query = palette.getByLabel('Command palette query')
   await query.fill('Today')
-  await expect(page.getByRole('button', { name: /^Today/ })).toHaveCount(0)
+  await expect(palette.getByRole('button', { name: /^Today/ })).toHaveCount(0)
   await query.fill('Files')
-  await expect(page.getByRole('button', { name: /^Files/ })).toHaveCount(0)
+  await expect(palette.getByRole('button', { name: /^Files/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
 })
 
@@ -195,7 +208,7 @@ test('a watched card is managed in the watched table, and its activity feed row 
   await dropAtEnd(page, id, 'Done')
   await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
   await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
-  await page.locator('[data-workspace-view="today"]').click()
+  await page.locator('[data-home-rail]').getByRole('button', { name: 'Today' }).click()
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
 
   // The watched cards table lists the card plainly so the list can be seen and managed.
@@ -272,6 +285,7 @@ test('recent boards open from Today and are absent from Workspace Home', async (
   await page.goto('/app?view=today')
   const recent = page.locator('[data-today-recent-board="b-atlas"]')
   await expect(recent).toBeVisible()
+  await expect(recent.locator('[data-board-kind="team"]')).toContainText('Team')
   const recentBox = (await recent.boundingBox())!
   const myWorkBox = (await page.locator('#today-my-work-title').boundingBox())!
   expect(recentBox.y).toBeLessThan(myWorkBox.y)

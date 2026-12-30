@@ -30,12 +30,12 @@ Windshift's admin is a small access-control system with three axes.
 | --- | --- | --- |
 | Applies to | The whole instance | One workspace |
 | Controls | Creating workspaces, the user directory, public boards, cross-workspace actions | Work inside a workspace: view, create, edit, delete, administer |
-| Granted in | Admin → Users & Access → Global Permissions | Workspace member settings |
+| Granted in | Workspace settings → Users & Access → Global Permissions | Workspace member settings |
 | Granted by | System administrators | Workspace administrators |
 
 A user needs both for different jobs. `workspace.create` lets someone make a workspace; it does not
 let them edit a card in it. `system.admin` is itself a global permission and **bypasses every
-check**, global and workspace, and is the only key that opens the Admin panel.
+check**, global and workspace, and is the only key that opens the Workspace settings panel.
 
 The admin panel is not a separate user class: it is one permission, the widest.
 
@@ -106,7 +106,7 @@ security page has credentials (FIDO2 security key, TOTP authenticator, SSH key),
 
 ### 1.6 The admin surface
 
-The Admin panel separates:
+The Workspace settings panel separates:
 
 - **Users & Access** — users, groups, global permissions, workspace roles;
 - **Security** — sign-in policy, feature switches, agent limits, user statistics;
@@ -141,7 +141,7 @@ What exists:
 | Sign-in routes | `server/auth/routes.ts` | providers, start, callback, session, signout, dev |
 | Session handling | `server/auth/session.ts` | issue, read, revoke; no listing, no last seen |
 | Account menu | `src/components/AccountMenu.tsx` | name, email, role label, sign out |
-| Admin screen | `src/components/AdminView.tsx` | an instance's workspace and administration panels; the demo shows only its Workspace data and snapshots, and its reset sits on the workspace home |
+| Workspace settings screen | `src/components/AdminView.tsx` | an instance's workspace and administration panels; the demo shows only its Workspace data and snapshots, and its reset sits on the workspace home |
 
 Four findings:
 
@@ -334,7 +334,7 @@ instance's.
 
 ### 3.7 Webhooks
 
-**Admin → Webhooks** is the workspace's outbound event seam. A workspace administrator adds a URL,
+**Workspace settings → Webhooks** is the workspace's outbound event seam. A workspace administrator adds a URL,
 chooses events (none means all), and receives the signing secret exactly once. The screen lists the
 endpoints, lets them be paused, tested and deleted, and shows the delivery log with the status, try
 count, answer and error for each attempt; a failed delivery can be retried by hand.
@@ -346,7 +346,7 @@ fail. The full event catalogue, envelope and signature verification are in
 
 ### 3.8 Health
 
-**Admin → Health** is the instance administrator's reading of the deployment. It is read-only and
+**Workspace settings → Health** is the instance administrator's reading of the deployment. It is read-only and
 instance-scoped: a workspace administrator or an editor does not see the tab, and the routes refuse
 them anyway.
 
@@ -529,7 +529,7 @@ appear only when the instance has accounts and the viewer is an instance adminis
 tier keeps exactly the snapshots it has today.
 
 ```
-Admin
+Workspace settings
 ├── Workspace         its name
 ├── People            search, filters, table, row menu, bulk actions, invite, roles
 ├── Invitations       pending / accepted / expired / revoked, copy link, revoke
@@ -592,11 +592,11 @@ forwarding the link; deactivating them ends their sessions immediately.
 
 ### P1 — the surface (122)
 
-8. Admin → People list and drawer; edit, role change, deactivate, delete.
-9. Admin → Invitations; copy link, revoke, resend.
+8. Workspace settings → People list and drawer; edit, role change, deactivate, delete.
+9. Workspace settings → Invitations; copy link, revoke, resend.
 10. Account menu → Profile; name, avatar, timezone, language.
 11. Audit table and the events the P0 routes write.
-12. Admin → Workspace members and roles.
+12. Workspace settings → Workspace members and roles.
 
 **Ends with:** an administrator can run the instance from the product, and every change is
 attributable.
@@ -606,7 +606,7 @@ attributable.
 13. Session list and sign-out-everywhere.
 14. Allowed email domains as an alternative to invitations.
 15. Bulk actions on the people table; CSV export.
-16. Error inbox on Admin → Health. *Built.*
+16. Error inbox on Workspace settings → Health. *Built.*
 17. Delete vs erase, with the request flow from 126.
 18. Board share links (123) under the Administrator role.
 

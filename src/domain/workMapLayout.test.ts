@@ -82,7 +82,9 @@ describe('layoutWorkMap', () => {
           id: discoveryId,
           kind: 'discovery',
           title: 'Discovery',
-          optionIds: ['opt-a'],
+          options: [
+            { itemId: 'opt-a', title: 'Option A', stage: 'ideas', personNodeIds: ['person:maya'] },
+          ],
           personNodeIds: ['person:maya'],
         },
       ],

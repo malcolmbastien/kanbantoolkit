@@ -90,7 +90,7 @@ A route that needs a scope your token does not have answers `403 scope_required`
 | `GET /objectives` | `boards:read` | objectives with their completeness and key results, one cursor page at a time (`limit`, `cursor`); `{ data, nextCursor }` |
 | `POST /objectives/{objectiveId}/initiatives/{itemId}` | `items:write` | map a top-level initiative to an objective; one objective per initiative, so this moves it |
 | `DELETE /objectives/{objectiveId}/initiatives/{itemId}` | `items:write` | unmap it |
-| `GET /vocabulary` | `boards:read` | issue types, board templates, objectives and key results, with `rev` |
+| `GET /vocabulary` | `boards:read` | issue types, board templates, board categories, board labels, objectives and key results, with `rev` |
 | `PUT /vocabulary` | `boards:read`, then per list | replace the whole vocabulary; requires `rev`, and a list the token's scopes or the role do not allow refuses the document |
 | `GET /people` | `people:read` | names and ids, so an assignment names a person, one cursor page at a time (`limit`, `cursor`); `{ data, nextCursor }` |
 | `GET /search?q=` | `items:read` | the app's own search over titles, descriptions and notes, not a query language; each result carries the clipped matching line |

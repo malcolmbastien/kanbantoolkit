@@ -2,7 +2,7 @@ import { boardInitiatives } from './board'
 import { effectiveStage, isDeliveryWorkStage, isDiscoveryStage } from './lanes'
 import { lineageOf, rollupOf, type Graph } from './derive'
 import { initialsOf, peopleOf } from './users'
-import type { Edge, IssueType, Item, Lane, Placement, Stage, User } from './types'
+import type { DiscoveryStage, Edge, IssueType, Item, Lane, Placement, Stage, User } from './types'
 
 /**
  * The Work map's derived graph: live initiatives on one team board, one aggregated Discovery
@@ -42,10 +42,18 @@ export interface WorkMapInitiativeNode extends WorkMapWorkBase {
   stage: Stage
 }
 
+export interface WorkMapDiscoveryOption {
+  itemId: string
+  title: string
+  stage: DiscoveryStage
+  /** Person node ids assigned directly to this option. */
+  personNodeIds: string[]
+}
+
 export interface WorkMapDiscoveryNode extends WorkMapWorkBase {
   kind: 'discovery'
   /** The live discovery options assigned to this board, in placement order. */
-  optionIds: string[]
+  options: WorkMapDiscoveryOption[]
 }
 
 export type WorkMapWorkNode = WorkMapInitiativeNode | WorkMapDiscoveryNode
@@ -109,14 +117,17 @@ export function buildWorkMap(input: WorkMapInput): WorkMap {
   // stages count: legacy Backlog delivery work is not a discovery option.
   const seenOptions = new Set<string>()
   const options: Item[] = []
+  const optionStages = new Map<string, DiscoveryStage>()
   for (const placement of placements) {
     if (placement.boardId !== boardId || seenOptions.has(placement.itemId)) continue
     const item = items.find((candidate) => candidate.id === placement.itemId)
     if (!item || seenOptions.has(item.id)) continue
-    if (!isDiscoveryStage(effectiveStage(lanes, placement.laneId))) continue
+    const stage = effectiveStage(lanes, placement.laneId)
+    if (!isDiscoveryStage(stage)) continue
     seenOptions.add(item.id)
     if (item.archived || item.typeId === subtaskTypeId) continue
     options.push(item)
+    optionStages.set(item.id, stage)
   }
 
   // The board initiatives a card rolls up to, in ancestor order (root first). A card with no
@@ -190,10 +201,18 @@ export function buildWorkMap(input: WorkMapInput): WorkMap {
 
   // Discovery is one group rather than a node per option. It exists only when someone is attached
   // to a live option, so a board with no discovery contributions reads exactly as before.
+  const discoveryOptions: WorkMapDiscoveryOption[] = []
   const discoveryPersonIds: string[] = []
   const seenDiscoveryPeople = new Set<string>()
   for (const option of options) {
-    for (const personId of assigneeIds(option)) {
+    const personIds = assigneeIds(option)
+    discoveryOptions.push({
+      itemId: option.id,
+      title: option.title,
+      stage: optionStages.get(option.id)!,
+      personNodeIds: personIds.map(personNodeId),
+    })
+    for (const personId of personIds) {
       if (seenDiscoveryPeople.has(personId)) continue
       seenDiscoveryPeople.add(personId)
       discoveryPersonIds.push(personId)
@@ -205,7 +224,7 @@ export function buildWorkMap(input: WorkMapInput): WorkMap {
       id: workId,
       kind: 'discovery',
       title: 'Discovery',
-      optionIds: options.map((option) => option.id),
+      options: discoveryOptions,
       personNodeIds: discoveryPersonIds.map(personNodeId),
     }
     workNodes.push(node)

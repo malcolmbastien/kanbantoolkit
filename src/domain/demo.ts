@@ -1,6 +1,6 @@
 import { NONE_TYPE } from './board'
 import { withInitiatives } from './template'
-import type { Board, BoardFlow, BoardTemplate, IssueType, Lane, TemplateFlow, TemplateLane, User } from './types'
+import type { Board, BoardCategory, BoardFlow, BoardLabel, BoardTemplate, IssueType, Lane, TemplateFlow, TemplateLane, User } from './types'
 
 /**
  * The fixed part of the demo workspace: who works here, what a card can be, the six boards and
@@ -36,17 +36,40 @@ const users: User[] = [
   { id: 'u-jt', name: 'Jonah Tran' },
 ]
 
+/** Workspace categories are org-structure groups; Unfiled is virtual and never stored. */
+const boardCategories: BoardCategory[] = [
+  { id: 'cat-engineering', name: 'Engineering' },
+  { id: 'cat-product', name: 'Product' },
+  { id: 'cat-design', name: 'Design' },
+  { id: 'cat-customer-success', name: 'Customer Success' },
+  { id: 'cat-sales-marketing', name: 'Sales & Marketing' },
+  { id: 'cat-finance-operations', name: 'Finance & Operations' },
+]
+
+/** Workspace labels add cross-team context and a palette colour. */
+const boardLabels: BoardLabel[] = [
+  { id: 'label-customer-facing', name: 'Customer-facing', color: '#0ea5e9' },
+  { id: 'label-internal', name: 'Internal', color: '#64748b' },
+  { id: 'label-q4-planning', name: 'Q4 planning', color: '#f59e0b' },
+  { id: 'label-experimental', name: 'Experimental', color: '#8b5cf6' },
+  { id: 'label-compliance', name: 'Compliance', color: '#f43f5e' },
+]
+
 const boards: Board[] = [
   {
     id: 'b-strategy',
     name: 'Company Strategy',
     band: 'portfolio',
+    boardCategoryId: 'cat-finance-operations',
+    labelIds: ['label-compliance'],
     description: 'Where objectives and their coverage live — a strategic lens, not a workflow: the whole organisation reads it.',
   },
   {
     id: 'b-lob',
     name: 'Digital line of business',
     band: 'program',
+    boardCategoryId: 'cat-product',
+    labelIds: ['label-internal'],
     description: 'The digital line of business — its initiatives aggregate the boards beneath.',
     linkedWorkflows: [{ boardId: 'b-portfolio', flowId: 'flow-b-portfolio-initiatives' }],
   },
@@ -55,6 +78,8 @@ const boards: Board[] = [
     id: 'b-delivery',
     name: 'Product Delivery',
     band: 'program',
+    boardCategoryId: 'cat-product',
+    labelIds: ['label-q4-planning'],
     description: 'The delivery bridge: the two team boards’ initiatives, rolled up for management.',
     linkedWorkflows: [
       { boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' },
@@ -65,14 +90,15 @@ const boards: Board[] = [
     id: 'b-portfolio',
     name: 'Growth value stream',
     band: 'program',
+    labelIds: ['label-internal'],
     description: 'A coordination board over Team Atlas and Team Nova — it shows work, it does not hold it.',
     linkedWorkflows: [
       { boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' },
       { boardId: 'b-nova', flowId: 'flow-b-nova-initiatives' },
     ],
   },
-  { id: 'b-atlas', name: 'Team Atlas', band: 'team', description: 'Team Atlas’s own flow, as the team designed it — everything below the typed columns is theirs to rework.', defaultCardTypeId: 't-story' },
-  { id: 'b-nova', name: 'Team Nova', band: 'team', description: 'Team Nova’s own flow — its lanes, limits and policies are what the board does.', defaultCardTypeId: 't-story' },
+  { id: 'b-atlas', name: 'Team Atlas', band: 'team', boardCategoryId: 'cat-engineering', labelIds: ['label-customer-facing', 'label-q4-planning'], description: 'Team Atlas’s own flow, as the team designed it — everything below the typed columns is theirs to rework.', defaultCardTypeId: 't-story' },
+  { id: 'b-nova', name: 'Team Nova', band: 'team', boardCategoryId: 'cat-engineering', labelIds: ['label-internal'], description: 'Team Nova’s own flow — its lanes, limits and policies are what the board does.', defaultCardTypeId: 't-story' },
 ]
 /**
  * The lanes a dataset places work into. `dev` and `test` only exist on the boards whose In
@@ -520,6 +546,8 @@ export interface DemoWorkspace {
   flows: BoardFlow[]
   lanes: Lane[]
   boardTemplates: BoardTemplate[]
+  boardCategories: BoardCategory[]
+  boardLabels: BoardLabel[]
   /** The lane handles a dataset places work with, one per board. */
   st: WorkflowLanes
   lob: WorkflowLanes
@@ -537,9 +565,17 @@ export interface DemoWorkspace {
  * types and the board templates are the app's, not the demo's, and a board made on a fresh instance
  * needs a type to make a card with. Empty means "nothing of yours yet", not "nothing at all".
  */
-export const workspaceVocabulary = (): { issueTypes: IssueType[]; boardTemplates: BoardTemplate[] } => ({
+export const workspaceVocabulary = (): {
+  issueTypes: IssueType[]
+  boardTemplates: BoardTemplate[]
+  boardCategories: BoardCategory[]
+  boardLabels: BoardLabel[]
+} => ({
   issueTypes: structuredClone(issueTypes),
   boardTemplates: structuredClone(BUILT_IN_TEMPLATES),
+  // A fresh workspace has no categories or labels yet: every board it makes is Unfiled.
+  boardCategories: [],
+  boardLabels: [],
 })
 
 export function demoWorkspace(): DemoWorkspace {
@@ -638,6 +674,8 @@ a.test!.description =
     flows,
     lanes,
     boardTemplates: structuredClone(BUILT_IN_TEMPLATES),
+    boardCategories: structuredClone(boardCategories),
+    boardLabels: structuredClone(boardLabels),
     st,
     lob,
     del,

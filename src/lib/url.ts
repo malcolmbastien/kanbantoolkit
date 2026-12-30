@@ -138,6 +138,10 @@ export interface Place {
   timelineColumns?: TimelineColumn[]
   /** Which workspace-home list a `view=boards` link names. */
   tab?: 'boards' | 'templates'
+  /** Workspace Home reading choices: type, category and a single label. */
+  homeBand?: 'team' | 'program' | 'portfolio'
+  homeCategoryId?: string | null
+  homeLabelIds?: string[]
 }
 
 /**
@@ -228,7 +232,12 @@ export function urlQuery(place: Place): string {
   // The Search view's query is part of the place: a link that found something must open on the
   // same words. A blank query is the view's empty state, so it is not written.
   if (place.view === 'search' && place.q?.trim()) params.set('q', place.q.trim())
-  if (place.view === 'boards' && place.tab === 'templates') params.set('tab', 'templates')
+  if (place.view === 'boards') {
+    if (place.tab === 'templates') params.set('tab', 'templates')
+    if (place.homeBand) params.set('band', place.homeBand)
+    if (place.homeCategoryId) params.set('category', place.homeCategoryId)
+    for (const label of place.homeLabelIds ?? []) params.append('label', label)
+  }
   if (place.itemId) params.set('item', place.itemId)
   const query = params.toString()
   return query ? `?${query}` : ''
@@ -379,6 +388,14 @@ export function placeFromQuery(search: string): Partial<Place> {
     const q = params.get('q')
     if (q) place.q = q
   }
-  if (view === 'boards' && params.get('tab') === 'templates') place.tab = 'templates'
+  if (view === 'boards') {
+    if (params.get('tab') === 'templates') place.tab = 'templates'
+    const band = params.get('band')
+    if (band === 'team' || band === 'program' || band === 'portfolio') place.homeBand = band
+    const category = params.get('category')
+    if (category) place.homeCategoryId = category
+    const labels = [...new Set(params.getAll('label').filter((id) => id.length > 0 && id.length <= 100))]
+    if (labels.length > 0) place.homeLabelIds = labels
+  }
   return place
 }

@@ -1,6 +1,6 @@
 # Operator runbook
 
-The first stop for "something is wrong" is **Admin → Health**. It reads the instance database and
+The first stop for "something is wrong" is **Workspace settings → Health**. It reads the instance database and
 shows the schema, the directory counts, the last run of each periodic job, the webhook queue, the
 database size and the newest file backup. Nothing on the page leaves the instance.
 
@@ -8,7 +8,7 @@ database size and the newest file backup. Nothing on the page leaves the instanc
 
 The health page says `Database behind` and names the schema it has against the one this build needs.
 
-1. Take a backup first: **Admin → Backups → Take a copy**, or `npm run backup`.
+1. Take a backup first: **Workspace settings → Backups → Take a copy**, or `npm run backup`.
 2. Restart the instance. The Node entry applies migrations before it binds a port, and refuses to
    serve a schema it does not understand.
 3. If it still says behind, the image and the volume disagree — check that the container is the

@@ -28,7 +28,7 @@
 
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import type { BoardTemplate, IssueType, KeyResult, Objective, Period } from '@/domain/types'
+import type { BoardCategory, BoardLabel, BoardTemplate, IssueType, KeyResult, Objective, Period } from '@/domain/types'
 import { useStore } from '@/store'
 import { useAuth } from './auth'
 import { reflectAccount } from './workspaceSync'
@@ -51,6 +51,8 @@ export const useVocabulary = create<VocabularyState>(() => ({ rev: null }))
 export interface VocabularyDocument {
   issueTypes: IssueType[]
   boardTemplates: BoardTemplate[]
+  boardCategories: BoardCategory[]
+  boardLabels: BoardLabel[]
   /** The windows objectives are committed for — a period is a record, so it travels with the words. */
   periods: Period[]
   objectives: Objective[]
@@ -67,6 +69,8 @@ export function vocabularyDocument(): VocabularyDocument {
   return {
     issueTypes: state.issueTypes,
     boardTemplates: state.boardTemplates,
+    boardCategories: state.boardCategories,
+    boardLabels: state.boardLabels,
     periods: state.periods,
     objectives: state.objectives,
     keyResults: state.keyResults,
@@ -92,7 +96,7 @@ function storage(): Storage | undefined {
 function isVocabularyDocument(value: unknown): value is VocabularyDocument {
   if (!value || typeof value !== 'object') return false
   const document = value as Record<string, unknown>
-  return ['issueTypes', 'boardTemplates', 'periods', 'objectives', 'keyResults'].every((key) =>
+  return ['issueTypes', 'boardTemplates', 'boardCategories', 'boardLabels', 'periods', 'objectives', 'keyResults'].every((key) =>
     Array.isArray(document[key]),
   )
 }
@@ -348,6 +352,8 @@ export function useVocabularySync(): void {
   const rev = useVocabulary((s) => s.rev)
   const issueTypes = useStore((s) => s.issueTypes)
   const boardTemplates = useStore((s) => s.boardTemplates)
+  const boardCategories = useStore((s) => s.boardCategories)
+  const boardLabels = useStore((s) => s.boardLabels)
   const periods = useStore((s) => s.periods)
   const objectives = useStore((s) => s.objectives)
   const keyResults = useStore((s) => s.keyResults)
@@ -360,6 +366,8 @@ export function useVocabularySync(): void {
       if (
         state.issueTypes === previous.issueTypes &&
         state.boardTemplates === previous.boardTemplates &&
+        state.boardCategories === previous.boardCategories &&
+        state.boardLabels === previous.boardLabels &&
         state.periods === previous.periods &&
         state.objectives === previous.objectives &&
         state.keyResults === previous.keyResults
@@ -375,5 +383,5 @@ export function useVocabularySync(): void {
     // Adoption already recorded the document it read: nothing has changed since.
     if (!vocabularyChanged()) return
     scheduleVocabularyWrite()
-  }, [signedIn, rev, issueTypes, boardTemplates, periods, objectives, keyResults])
+  }, [signedIn, rev, issueTypes, boardTemplates, boardCategories, boardLabels, periods, objectives, keyResults])
 }

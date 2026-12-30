@@ -331,7 +331,7 @@ async function main(): Promise<void> {
       await save(admin, 'files-view')
 
       await admin.goto(`${accountOrigin}/app?view=boards`)
-      await admin.getByRole('button', { name: /^Admin/ }).click()
+      await admin.getByRole('button', { name: /^Workspace settings/ }).click()
       await admin.getByRole('tab', { name: 'Webhooks' }).click()
       const webhooks = admin.locator('[data-webhooks-panel]')
       await webhooks.getByLabel('Endpoint URL').fill('https://example.com/kanban/events')

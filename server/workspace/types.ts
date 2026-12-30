@@ -10,7 +10,9 @@
 import type { SavedFilter } from '../../src/domain/filters'
 import type {
   Board,
+  BoardCategory,
   BoardFlow,
+  BoardLabel,
   BoardTemplate,
   Edge,
   Item,
@@ -37,6 +39,8 @@ export interface Workspace {
   periods: Period[]
   keyResults: KeyResult[]
   boardTemplates: BoardTemplate[]
+  boardCategories?: BoardCategory[]
+  boardLabels?: BoardLabel[]
   savedFilters: SavedFilter[]
   /** Collapsed columns, remembered across reloads. */
   collapsedLanes: Record<string, boolean>
@@ -58,6 +62,8 @@ export interface Workspace {
 export interface Vocabulary {
   issueTypes: IssueType[]
   boardTemplates: BoardTemplate[]
+  boardCategories?: BoardCategory[]
+  boardLabels?: BoardLabel[]
   /** The windows objectives are committed for — a period is a record now, not a label. */
   periods: Period[]
   objectives: Objective[]

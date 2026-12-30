@@ -36,7 +36,7 @@ binding or an environment variable to a setting.
 | `WEBHOOKS` | on | Set to `0` to stop the outbound delivery timer. Events are still recorded; nothing is sent. |
 | `BACKUP_DIR` | a `backups` folder beside `DB_PATH` | Where Admin's file copies and the `backup` command write. |
 | `BACKUP_KEEP_DAYS` | `30` | How long a file copy is kept before the next copy prunes it. |
-| `RESTORE_CONFIRM` | unset | Set to `yes` on the next boot to apply a restore staged from Admin. Without it the pending file is left in place and the live database is untouched. |
+| `RESTORE_CONFIRM` | unset | Set to `yes` on the next boot to apply a restore staged from Workspace settings. Without it the pending file is left in place and the live database is untouched. |
 | `ERROR_SALT` | — **(required)** | Mixed into the hash of an address before it is stored — an error report, a sign-in attempt, a session, the audit trail — so an address cannot be recovered from its hash. **There is no default**: `change-me`, `replace-with-a-secret` and `kanbantoolkit` are values this project publishes. A Node instance running with `NODE_ENV=production` — which the image sets, and which [install.md](install.md) puts in the unit file — **refuses to start** when this is unset or is a published placeholder, and the log line names the variable. A development run still starts with a random salt for the process, so nothing published is used. Changing the value later does not corrupt anything: the hashes already recorded stop matching, a loss of rate-limit continuity and not of a record. |
 | `PROJECT_URL` | unset | Where this project's own site is, if the instance should link its terms and privacy pages. Set, the sign-in surface links them; unset, it says whose policies apply with no link. Never this instance's own address. |
 | `API_RATE_LIMIT` | `120` | Requests a minute one token may make against `/api/v1`, `/mcp` and `/scim/v2`. The window is per credential id (never the token secret), stored in the database, so a restart keeps an exhausted window; a runaway loop gets `429`. |
@@ -70,7 +70,7 @@ and by the reset link an administrator mints.
 
 ## Provisioning
 
-SCIM is not configured by environment: an administrator mints its token in **Admin → Directory
+SCIM is not configured by environment: an administrator mints its token in **Workspace settings → Directory
 provisioning**, named, with the workspace role a provisioned person gets. The endpoints, the lifecycle
 and the boundary (a group carries no authority by itself) are in [Identity](identity.md). One instance
 may have several tokens, so one can be revoked without the other.

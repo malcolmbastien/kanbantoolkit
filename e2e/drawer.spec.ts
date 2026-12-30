@@ -56,6 +56,7 @@ test('Overview opens with a structured Details summary and keeps the fields behi
   await expect(summary.getByText('Maya Blake', { exact: true }).first()).toBeVisible()
   await expect(summary.getByText('Due', { exact: true })).toHaveCount(0)
   await expect(summary.getByText('Tags', { exact: true })).toHaveCount(0)
+  await expect(summary.getByText('Created by', { exact: true })).toHaveCount(0)
 
   // The toggle keeps one width across Expand and Collapse.
   const toggle = panel.locator('[data-overview-toggle]')
@@ -69,6 +70,8 @@ test('Overview opens with a structured Details summary and keeps the fields behi
   await expect(fields).toBeVisible()
   await expect(fields.getByText('Status & column', { exact: true })).toBeVisible()
   await expect(fields.locator('[data-field="Priority"]')).toBeVisible()
+  await expect(fields.getByText('Created by', { exact: true })).toBeVisible()
+  await expect(fields.locator('[data-created-by]')).toContainText('Riley Kim')
   const open = (await toggle.boundingBox())!
   expect(Math.abs(open.width - closed.width), 'the toggle keeps one width').toBeLessThanOrEqual(0.5)
   expect(Math.abs(open.height - closed.height), 'the toggle keeps one height').toBeLessThanOrEqual(0.5)
@@ -79,6 +82,23 @@ test('Overview opens with a structured Details summary and keeps the fields behi
   await expect(details).not.toHaveAttribute('open', '')
   await expect(summaryContent).toBeVisible()
   await expect(fields).toBeHidden()
+})
+
+test('an unassigned card shows no creator name in the Details summary', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-pricing-cache"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const summary = panel.locator('[data-overview-summary]')
+  const fields = panel.locator('[data-overview-fields]')
+
+  await expect(summary.getByText('People', { exact: true })).toHaveCount(0)
+  await expect(summary.getByText('Created by', { exact: true })).toHaveCount(0)
+  await expect(summary.getByText('Riley Kim', { exact: true })).toHaveCount(0)
+
+  await summary.click()
+  await expect(fields.getByText('Created by', { exact: true })).toBeVisible()
+  await expect(fields.locator('[data-created-by]')).toContainText('Riley Kim')
+  await expect(fields.locator('[data-created-by]')).toHaveAttribute('data-created-by', 'u-rk')
 })
 
 test('the Details summary shows the absolute due date beside an overdue or due-soon chip', async ({ page }) => {

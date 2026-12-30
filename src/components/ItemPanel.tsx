@@ -2579,20 +2579,6 @@ export function ItemPanel({ itemId }: Props) {
                       </dd>
                     </div>
                   )}
-
-                  {creator && (
-                    <div className="col-span-2 min-w-0">
-                      <dt className="text-micro font-semibold tracking-wide text-slate-600 uppercase">Created by</dt>
-                      <dd className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5 text-meta text-slate-700">
-                        <PersonAvatar user={creator} small />
-                        <span className="truncate font-medium">{creator.name}</span>
-                        <span className="text-slate-400" aria-hidden>
-                          ·
-                        </span>
-                        <span className="truncate text-slate-600">{whenLabel(item.createdAt)}</span>
-                      </dd>
-                    </div>
-                  )}
                 </dl>
               </summary>
 

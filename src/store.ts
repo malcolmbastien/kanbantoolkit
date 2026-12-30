@@ -6,6 +6,7 @@ import { promoteToInitiative as promoteCard } from '@/domain/promote'
 import { commitOption as commitOptionOperation, type CommitOutcome } from '@/domain/commit'
 import { criterionTextOf, MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, openCriteria, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
 import { boardTags, canDesignBoard, canLinkWorkflow, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, initiativeCategoryById, initiativesCarryingCategory, isAggregating, isPortfolio, duplicateBoard as copyBoardDesign, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
+import { pruneBoardLabelIds, sameCategoryName, sameLabelName, UNFILED_CATEGORY, UNFILED_CATEGORY_NAME } from '@/domain/boardOrganization'
 import { canDepend, canPlaceInSection, decompositionParent, descendants, inDiscovery, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
   canRemoveFlow,
@@ -90,7 +91,7 @@ import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import { isBoardDetail, type BoardDetail } from '@/domain/boardDetail'
 import { isDemoWorkspace } from '@/lib/demo'
 import { noteVisit, pruneFavourites, pruneVisits, toggleFavourite, type BoardVisit } from '@/domain/boardShortcuts'
-import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardTemplate, Edge, ExitCriterion, FlowState, InitiativeCategory, IssueType, Item, ItemLogEntry, KeyResult, Lane, LaneKind, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
+import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardLabel, BoardTemplate, Edge, ExitCriterion, FlowState, InitiativeCategory, IssueType, Item, ItemLogEntry, KeyResult, Lane, LaneKind, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
 import { demoInboxRows, type InboxRow } from '@/domain/inbox'
 
 export interface Draft {
@@ -299,6 +300,10 @@ export interface ViewState {
   showBoards: boolean
   /** Which list the workspace home is showing. View state, named in the URL. */
   homeTab: 'boards' | 'templates'
+  /** Workspace Home's reading: type, category and single label selection. View state only. */
+  homeBand: BoardBand | 'all'
+  homeCategoryId: string | null
+  homeLabelIds: string[]
   /** Show Today — the workspace's daily reading. */
   showToday: boolean
   /** Show Files — the workspace's read-only attachment list. */
@@ -573,6 +578,11 @@ export interface Actions {
   toggleBoards: () => void
   setBoards: (v: boolean) => void
   setHomeTab: (tab: 'boards' | 'templates') => void
+  setHomeBand: (band: BoardBand | 'all') => void
+  setHomeCategory: (categoryId: string | null) => void
+  setHomeLabelIds: (labelIds: string[]) => void
+  toggleHomeLabel: (labelId: string) => void
+  clearHomeFilters: () => void
   /** Show or hide Today — the workspace's daily reading. */
   setToday: (v: boolean) => void
   /** Show or hide Files — the workspace's read-only attachment list. */
@@ -729,6 +739,15 @@ export interface Actions {
   updateIssueType: (id: string, patch: Partial<IssueType>) => void
   removeIssueType: (id: string) => void
 
+  addBoardCategory: (name: string) => string | undefined
+  renameBoardCategory: (id: string, name: string) => boolean
+  removeBoardCategory: (id: string) => void
+  setBoardCategory: (boardId: string, categoryId: string | undefined) => boolean
+  addBoardLabel: (name: string, color: string) => string | undefined
+  updateBoardLabel: (id: string, patch: Partial<Pick<BoardLabel, 'name' | 'color'>>) => boolean
+  removeBoardLabel: (id: string) => void
+  setBoardLabels: (boardId: string, labelIds: string[]) => boolean
+
   /**
    * Create a board, and return its id. `open` (the default) switches to it — in edit mode when the
    * board has a design to shape; `false` leaves the reader where they are, and the caller can open
@@ -756,6 +775,7 @@ export interface Actions {
   newBoardTemplate: (name: string, band: BoardBand) => string | undefined
   removeBoardTemplate: (id: string) => void
   renameBoardTemplate: (id: string, name: string) => void
+  duplicateBoardTemplate: (id: string) => string | undefined
   /**
    * Write a template's lanes back after an edit. The lane logic itself is pure and lives
    * in the domain (`templateSplitLane`, `templateAddLane`, …); this stores the result.
@@ -2213,6 +2233,17 @@ export const useStore = create<Store>()(
         })
       },
       setHomeTab: (homeTab) => set({ homeTab }),
+      setHomeBand: (homeBand) => set({ homeBand }),
+      setHomeCategory: (homeCategoryId) => set({ homeCategoryId }),
+      setHomeLabelIds: (homeLabelIds) => {
+        const unique = [...new Set(homeLabelIds)]
+        set({ homeLabelIds: unique.length > 0 ? [unique[unique.length - 1]] : [] })
+      },
+      toggleHomeLabel: (labelId) => {
+        const selected = get().homeLabelIds
+        set({ homeLabelIds: selected.includes(labelId) ? [] : [labelId] })
+      },
+      clearHomeFilters: () => set({ homeBand: 'all', homeCategoryId: null, homeLabelIds: [] }),
       setBoards: (v) =>
         set({
           showBoards: v,
@@ -2482,6 +2513,8 @@ export const useStore = create<Store>()(
           periods: [],
           keyResults: [],
           boardTemplates: [],
+          boardCategories: [],
+          boardLabels: [],
           boardActivity: [],
           savedFilters: [],
           collapsedLanes: {},
@@ -2558,13 +2591,15 @@ export const useStore = create<Store>()(
        * all".
        */
       startEmptyWorkspace: () => {
-        const { issueTypes, boardTemplates } = workspaceVocabulary()
+        const { issueTypes, boardTemplates, boardCategories, boardLabels } = workspaceVocabulary()
         set({
           ...initialView,
           showBoards: true,
           users: [],
           issueTypes,
           boardTemplates,
+          boardCategories,
+          boardLabels,
           boards: [],
           flows: [],
           lanes: [],
@@ -2621,6 +2656,105 @@ export const useStore = create<Store>()(
         set({ issueTypes: get().issueTypes.filter((t) => t.id !== id) })
         const boardId = boardOnScreen()
         if (before && boardId) recordBoardChange(boardId, `removed the card type “${before.name}”`)
+      },
+
+      addBoardCategory: (name) => {
+        const label = name.trim().slice(0, 80)
+        const categories = get().boardCategories
+        const reserved = label.toLowerCase() === UNFILED_CATEGORY_NAME.toLowerCase() || label.toLowerCase() === 'unfiled'
+        if (!label || reserved) return undefined
+        if (sameCategoryName(label, categories)) return undefined
+        const id = uid()
+        set({ boardCategories: [...categories, { id, name: label }] })
+        return id
+      },
+      renameBoardCategory: (id, name) => {
+        const label = name.trim().slice(0, 80)
+        const categories = get().boardCategories
+        const current = categories.find((category) => category.id === id)
+        const reserved = label.toLowerCase() === UNFILED_CATEGORY_NAME.toLowerCase() || label.toLowerCase() === 'unfiled'
+        if (!current || !label || reserved) return false
+        if (sameCategoryName(label, categories, id)) return false
+        set({ boardCategories: categories.map((category) => (category.id === id ? { ...category, name: label } : category)) })
+        return true
+      },
+      removeBoardCategory: (id) => {
+        if (!get().boardCategories.some((category) => category.id === id)) return
+        set({
+          boardCategories: get().boardCategories.filter((category) => category.id !== id),
+          boards: get().boards.map((board) => {
+            if (board.boardCategoryId !== id) return board
+            const { boardCategoryId: _removed, ...rest } = board
+            return rest
+          }),
+        })
+      },
+      setBoardCategory: (boardId, categoryId) => {
+        const state = get()
+        const board = state.boards.find((candidate) => candidate.id === boardId)
+        if (!board) return false
+        const resolved =
+          categoryId && categoryId !== UNFILED_CATEGORY && state.boardCategories.some((category) => category.id === categoryId)
+            ? categoryId
+            : undefined
+        set({
+          boards: state.boards.map((candidate) => {
+            if (candidate.id !== boardId) return candidate
+            if (resolved === undefined) {
+              const { boardCategoryId: _removed, ...rest } = candidate
+              return rest
+            }
+            return { ...candidate, boardCategoryId: resolved }
+          }),
+        })
+        return true
+      },
+
+      addBoardLabel: (name, color) => {
+        const label = name.trim().slice(0, 60)
+        const labels = get().boardLabels
+        if (!label || sameLabelName(label, labels)) return undefined
+        const id = uid()
+        set({ boardLabels: [...labels, { id, name: label, color: color || '#64748b' }] })
+        return id
+      },
+      updateBoardLabel: (id, patch) => {
+        const labels = get().boardLabels
+        const current = labels.find((label) => label.id === id)
+        if (!current) return false
+        const name = patch.name === undefined ? current.name : patch.name.trim().slice(0, 60)
+        if (!name) return false
+        if (patch.name !== undefined && sameLabelName(name, labels, id)) return false
+        const color = patch.color === undefined ? current.color : patch.color
+        set({ boardLabels: labels.map((label) => (label.id === id ? { ...label, name, color } : label)) })
+        return true
+      },
+      removeBoardLabel: (id) => {
+        if (!get().boardLabels.some((label) => label.id === id)) return
+        const labels = get().boardLabels.filter((label) => label.id !== id)
+        set({
+          boardLabels: labels,
+          boards: get().boards.map((board) =>
+            board.labelIds?.includes(id) ? { ...board, labelIds: pruneBoardLabelIds(board.labelIds, labels) } : board,
+          ),
+        })
+      },
+      setBoardLabels: (boardId, labelIds) => {
+        const state = get()
+        const board = state.boards.find((candidate) => candidate.id === boardId)
+        if (!board) return false
+        const next = pruneBoardLabelIds(labelIds, state.boardLabels)
+        set({
+          boards: state.boards.map((candidate) => {
+            if (candidate.id !== boardId) return candidate
+            if (next.length === 0) {
+              const { labelIds: _removed, ...rest } = candidate
+              return rest
+            }
+            return { ...candidate, labelIds: next }
+          }),
+        })
+        return true
       },
 
       addBoard: (name, band, open = true, templateId) => {
@@ -2724,6 +2858,19 @@ export const useStore = create<Store>()(
       removeBoardTemplate: (id) => set({ boardTemplates: get().boardTemplates.filter((t) => t.id !== id) }),
       renameBoardTemplate: (id, name) =>
         set({ boardTemplates: get().boardTemplates.map((t) => (t.id === id ? { ...t, name } : t)) }),
+      duplicateBoardTemplate: (id) => {
+        const templates = get().boardTemplates
+        const source = templates.find((template) => template.id === id)
+        if (!source) return undefined
+        const base = `${source.name} copy`
+        const names = new Set(templates.map((template) => template.name))
+        let name = base
+        let n = 2
+        while (names.has(name)) name = `${base} ${n++}`
+        const copy: BoardTemplate = { ...structuredClone(source), id: uid(), name }
+        set({ boardTemplates: [...templates, copy] })
+        return copy.id
+      },
       setTemplateLanes: (templateId, lanes) =>
         set({ boardTemplates: get().boardTemplates.map((t) => (t.id === templateId ? { ...t, lanes } : t)) }),
 

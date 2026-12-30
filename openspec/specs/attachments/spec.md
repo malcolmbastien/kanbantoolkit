@@ -160,7 +160,7 @@ When no S3-compatible bucket is configured and a file directory is, the server S
 
 ### Requirement: The workspace files view lists every attachment read-only
 
-The app SHALL offer a Files view named by `view=files`, reachable from the **Workspace views** section on **Workspace Home** apart from board actions, not the top bar, command palette or phone More. It SHALL list every workspace file with its name, size, upload time, card title and board context. Each file SHALL link to its download route, open its card and board, and offer **Copy link**. It SHALL NOT offer upload, rename, delete or other management and SHALL search by file name, card or board.
+The app SHALL offer a Files view named by `view=files` inside the shared workspace rail with Files current, not the top bar, command palette or phone More. It SHALL list every workspace file in dense rows with its name, size, upload time, kind badge, card and board context, link to its download route, open its card and board, offer **Copy link**, and search by file name, card or board. It SHALL NOT offer upload, rename, delete or other management.
 
 #### Scenario: An editor opens Files
 
@@ -189,7 +189,7 @@ The app SHALL offer a Files view named by `view=files`, reachable from the **Wor
 
 - **WHEN** a person looks for Files in the top bar, command palette or phone More sheet
 - **THEN** no Files entry is offered there
-- **AND** Workspace Home's Workspace views section offers Files, while a board Dashboard does not
+- **AND** the workspace rail offers Files while a board Dashboard does not
 
 ### Requirement: A workspace attachments list route
 
@@ -210,15 +210,22 @@ from another workspace SHALL NOT be listed.
 
 ### Requirement: The Files header stays concise
 
-The workspace **Files** view header SHALL say only **Every file uploaded to a card across the
-workspace** beneath its heading. It SHALL NOT add an instruction sentence repeating the row
-actions — reading a file, opening its card or board, or copying its link.
+The workspace **Files** view header SHALL show the heading **Files**, the subtitle **Every file
+uploaded to a card across the workspace.** and the workspace total count. It SHALL NOT add an
+instruction sentence repeating the row actions — reading a file, opening its card or board, or
+copying its link.
 
 #### Scenario: Opening the static Files view
 
 - **WHEN** a person opens Files
-- **THEN** the header states that every file uploaded to a card across the workspace is listed
+- **THEN** the header states that every file uploaded to a card across the workspace is listed and shows the total count
 - **AND** it does not repeat the row actions as instruction text
+
+#### Scenario: The footer counts files
+
+- **WHEN** Files lists a page of stored files
+- **THEN** the footer says how many files are shown of the total
+- **AND** Load more files appears when another page exists
 
 ### Requirement: Active downloads are opaque
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight, Check, Copy, ExternalLink, FolderKanban, Paperclip, RefreshCw, Search } from 'lucide-react'
-import { BandBadge } from './BandBadge'
+import { BoardKindBadge } from './HomeBoardViews'
+import { WorkspaceShell, WorkspaceTitle } from './WorkspaceShell'
 import type { Attachment, Board, Item } from '@/domain/types'
 import { attachmentHref, attachmentProblem, fetchWorkspaceAttachments, formatSize } from '@/lib/attachments'
 import { useAuth } from '@/lib/auth'
@@ -154,16 +155,18 @@ export function FilesView() {
   }
 
   return (
-    <div data-files-view className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
-      <div className="mx-auto w-full max-w-6xl space-y-3">
-        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-300 bg-surface px-4 py-3 shadow-sm">
+    <WorkspaceShell active="files">
+      <div data-files-view className="mx-auto w-full max-w-[1160px] space-y-4 p-4">
+        <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
           <div>
-            <h1 className="text-heading font-semibold text-slate-800">Files</h1>
-            <p className="mt-0.5 text-meta text-slate-600">Every file uploaded to a card across the workspace.</p>
+            <WorkspaceTitle kind="files" icon={<Paperclip size={15} />}>
+              Files
+            </WorkspaceTitle>
+            <p className="ml-9 mt-0.5 text-meta text-slate-600">Every file uploaded to a card across the workspace.</p>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {hosted && !loadError && (
-              <span className="text-meta tabular-nums text-slate-600" data-files-summary>
+              <span className="font-mono text-meta tabular-nums text-slate-600" data-files-summary>
                 {totalFiles} file{totalFiles === 1 ? '' : 's'}
                 {totalFiles > 0 ? ` · ${formatSize(totalSize)}` : ''}
               </span>
@@ -172,7 +175,7 @@ export function FilesView() {
         </header>
 
         {unavailable ? (
-          <section className="rounded-xl border border-slate-300 bg-surface p-5 shadow-sm" data-files-unavailable>
+          <section className="rounded-xl border border-slate-200 bg-surface p-5 shadow-sm" data-files-unavailable>
             <div className="mx-auto max-w-lg text-center">
               <span className="mx-auto grid h-10 w-10 place-items-center rounded-lg bg-slate-100 text-slate-600">
                 <Paperclip size={18} />
@@ -193,17 +196,17 @@ export function FilesView() {
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[14rem] flex-1">
+              <div className="relative w-full max-w-[420px] min-w-[14rem] flex-1">
                 <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   value={q}
                   onChange={(event) => setQ(event.target.value)}
                   placeholder="Search by file, card or board…"
                   aria-label="Search files"
-                  className="tap w-full rounded-md border border-slate-300 bg-surface py-1.5 pl-8 pr-2 text-meta outline-none focus:ring-2 focus:ring-indigo-300"
+                  className="tap w-full rounded-md border border-slate-200 bg-surface py-1.5 pl-8 pr-2 text-meta outline-none focus:ring-2 focus:ring-indigo-300"
                 />
               </div>
-              <span className="text-micro text-slate-500">Newest first</span>
+              <span className="ml-auto text-micro font-medium text-slate-600">Newest first</span>
             </div>
 
             {copyError && (
@@ -213,11 +216,11 @@ export function FilesView() {
             )}
 
             {loading ? (
-              <section className="rounded-xl border border-slate-300 bg-surface p-5 text-meta text-slate-600 shadow-sm">
+              <section className="rounded-xl border border-slate-200 bg-surface p-5 text-meta text-slate-600 shadow-sm">
                 Reading the workspace&apos;s files…
               </section>
             ) : query && visible.length === 0 ? (
-              <section className="rounded-xl border border-slate-300 bg-surface px-5 py-10 text-center shadow-sm" data-files-empty-search>
+              <section className="rounded-xl border border-slate-200 bg-surface px-5 py-10 text-center shadow-sm" data-files-empty-search>
                 <h2 className="text-title font-semibold text-slate-800">No files found</h2>
                 <p className="mx-auto mt-1 max-w-md text-meta text-slate-600">
                   Nothing matches “{query}”. Try the file name, its card title or its board.
@@ -231,7 +234,7 @@ export function FilesView() {
                 </button>
               </section>
             ) : files.length === 0 ? (
-              <section className="rounded-xl border border-slate-300 bg-surface px-5 py-10 text-center shadow-sm" data-files-empty>
+              <section className="rounded-xl border border-slate-200 bg-surface px-5 py-10 text-center shadow-sm" data-files-empty>
                 <span className="mx-auto grid h-10 w-10 place-items-center rounded-lg bg-slate-100 text-slate-600">
                   <Paperclip size={18} />
                 </span>
@@ -241,7 +244,7 @@ export function FilesView() {
                 </p>
               </section>
             ) : (
-              <section className="overflow-hidden rounded-xl border border-slate-300 bg-surface shadow-sm">
+              <section className="overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-sm">
                 <ul className="divide-y divide-slate-100">
                   {visible.map((context) => {
                     const { file, item, board } = context
@@ -278,7 +281,7 @@ export function FilesView() {
                         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                           {board && (
                             <span className="inline-flex items-center gap-1">
-                              <BandBadge band={board.band} />
+                              <BoardKindBadge band={board.band} />
                               <button
                                 type="button"
                                 data-file-board={board.id}
@@ -325,28 +328,28 @@ export function FilesView() {
                     )
                   })}
                 </ul>
-                {nextCursor && (
-                  <div className="border-t border-slate-100 px-3 py-2 text-center">
-                    <button
-                      type="button"
-                      onClick={() => void loadMore()}
-                      disabled={loadingMore}
-                      className="tap rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-meta font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-50"
-                    >
-                      {loadingMore ? 'Loading…' : 'Load more files'}
-                    </button>
+                {(nextCursor || query || visible.length > 0) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-3 py-2">
+                    <p className="text-micro text-slate-600" data-files-filter-count>
+                      Showing {visible.length} of {totalFiles} files.
+                    </p>
+                    {nextCursor && (
+                      <button
+                        type="button"
+                        onClick={() => void loadMore()}
+                        disabled={loadingMore}
+                        className="tap rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-meta font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-50"
+                      >
+                        {loadingMore ? 'Loading…' : 'Load more files'}
+                      </button>
+                    )}
                   </div>
-                )}
-                {query && (
-                  <p className="border-t border-slate-100 px-3 py-2 text-micro text-slate-500" data-files-filter-count>
-                    Showing {visible.length} of {totalFiles} files.
-                  </p>
                 )}
               </section>
             )}
           </>
         )}
       </div>
-    </div>
+    </WorkspaceShell>
   )
 }

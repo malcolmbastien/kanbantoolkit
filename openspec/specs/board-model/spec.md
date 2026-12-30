@@ -2951,17 +2951,22 @@ callout and warning sections SHALL stay above the Details card.
 ### Requirement: The Details summary shows populated facts only
 
 The collapsed summary SHALL show **Status & column** (or **Status** where there is no column),
-**Priority**, **Type** for a card (with the type's mark, or bare **None** when unset), **Category**
-for an initiative when set, **Parent** and **People**, and SHALL add **Tags**, **Target start**,
-**Target end**, **Due**, **External link** and **Created by** when those facts have values. Empty
-optional fields SHALL stay in the expanded properties grid rather than appearing in the summary.
+**Priority**, **Type** for a card (with its mark, or bare **None**), **Category** for an initiative
+when set, **Parent**, **People**, and **Tags**, **Target start**, **Target end**, **Due** and
+**External link** when set. It SHALL NOT show **Created by**. Empty optional fields SHALL stay in
+the expanded properties grid rather than appearing in the summary.
 
 #### Scenario: A card with summary facts
 
 - **WHEN** a card has status, priority, a type, a parent, people, tags, dates, a link or a creator
-- **THEN** each populated fact appears in the summary with its label and value
+- **THEN** each populated fact except the creator appears in the summary with its label and value
 - **WHEN** an optional fact is cleared
 - **THEN** its summary row disappears while the field remains in the expanded properties grid
+
+#### Scenario: A card with no assignees
+
+- **WHEN** an unassigned card has a recorded creator
+- **THEN** the collapsed summary shows no People row and no creator name or **Created by** row
 
 #### Scenario: A typed card and a card with no type
 
@@ -2978,14 +2983,15 @@ optional fields SHALL stay in the expanded properties grid rather than appearing
 ### Requirement: The Details control expands the existing properties in place
 
 Activating the Details summary SHALL hide the read-only summary facts and replace them with the
-editable version of the same facts and any unset optional fields. The editable fields SHALL keep
-the summary's order and labels, with **Status & column** as one field. Activating it again SHALL
-hide the fields and restore the summary facts and **Expand** control.
+editable version of the same facts, any unset optional fields and the read-only **Created by**
+record. The editable fields SHALL keep the summary's order and labels, with **Status & column** as
+one field. Activating it again SHALL hide the fields and restore the summary facts and **Expand**
+control.
 
 #### Scenario: Expanding and collapsing the fields
 
 - **WHEN** the person activates the Details summary
-- **THEN** the control reads Collapse, the read-only summary facts are hidden, and the editable fields appear in the same order and grouping
+- **THEN** the control reads Collapse, the read-only summary facts are hidden, and the editable fields appear in the same order and grouping alongside the read-only **Created by** field
 - **AND** activating it again hides the fields, restores Expand, and shows the summary facts again
 - **AND** the toggle keeps the same width and height across both labels
 
@@ -2994,6 +3000,7 @@ hide the fields and restore the summary facts and **Expand** control.
 - **WHEN** Details is expanded on a card with a parent, people, tags or dates
 - **THEN** each populated fact appears once as its editable field in the summary's order
 - **AND** unset optional fields appear once as additional editable fields
+- **AND** the read-only **Created by** record appears once in the fields grid
 - **AND** no read-only summary facts remain visible above them
 
 ### Requirement: Clicking the board dismisses any open board side drawer
@@ -3659,3 +3666,30 @@ On a program board, the board's own **Initiatives workflow** SHALL be the primar
 - **WHEN** the program links an initiatives workflow and a cards workflow
 - **THEN** both linked bands use compact, non-sticky neutral shelves and the lighter cards-flow column tints
 - **AND** each still names its board and workflow and keeps Open board
+
+### Requirement: Board categories and labels are workspace vocabulary
+
+Workspace vocabulary SHALL carry ordered `BoardCategory` (`id`, `name`) and `BoardLabel` (`id`,
+`name`, `color`) lists. A board SHALL carry optional `boardCategoryId` (at most one) and `labelIds`
+(many, deduped). A missing or unknown category SHALL read as **Uncategorized**; unknown label ids
+SHALL be ignored. Deleting a category SHALL leave its boards Uncategorized; deleting a label SHALL
+remove it from boards. Existing workspaces SHALL migrate to empty lists with every board
+Uncategorized.
+
+#### Scenario: Assigning and deleting
+
+- **WHEN** a board is placed in Engineering and two labels, then Engineering is deleted
+- **THEN** the board reads as Uncategorized while both labels remain
+- **WHEN** one of those labels is deleted
+- **THEN** the board no longer carries it and its other label remains
+
+#### Scenario: Old state, export and import
+
+- **WHEN** a workspace saved before categories and labels is loaded, exported or imported
+- **THEN** it reads with empty category and label lists and its boards under Uncategorized
+- **AND** current workspaces round-trip both lists and every board assignment
+
+#### Scenario: Stale references
+
+- **WHEN** a board names a category or label that no longer exists
+- **THEN** the category reads as Uncategorized and the unknown label is ignored rather than breaking the board

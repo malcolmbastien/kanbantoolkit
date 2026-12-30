@@ -24,6 +24,15 @@ test('the Work map is under More on a phone and opens as a read-only list', asyn
   expect(await smallTargets(page, { within: '[data-workmap]' })).toEqual([])
   expect(await smallFields(page)).toEqual([])
   await expect(page.getByRole('searchbox', { name: 'Find a person or group' })).toBeVisible()
+
+  // Selecting Discovery on the phone shows the same per-person option breakdown in the inspector.
+  await workmap.locator('[data-workmap-list-discovery] button').first().tap()
+  const inspector = workmap.locator('[data-workmap-inspector]')
+  await expect(inspector).toContainText('Add usage-based billing events')
+  await expect(inspector).toContainText('Instrument the trial funnel')
+  await expect(inspector).toContainText('Split the pricing experiment framework')
+  expect(await smallTargets(page, { within: '[data-workmap]' })).toEqual([])
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 })
 
 test('the Work map switches to the graph and keeps touch controls usable', async ({ page }) => {

@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   Bell,
   BellOff,
+  CalendarCheck,
   CalendarClock,
   CalendarDays,
   CircleAlert,
@@ -13,7 +14,7 @@ import {
   SquareArrowOutUpRight,
   UserRound,
 } from 'lucide-react'
-import { BandBadge } from './BandBadge'
+import { BoardKindBadge } from './HomeBoardViews'
 import { DueChip } from './DueChip'
 import { PersonAvatar } from './PersonAvatar'
 import { PRIORITY_META } from './PriorityBadge'
@@ -31,6 +32,7 @@ import { useAuth } from '@/lib/auth'
 import { toggleWatch } from '@/lib/watch'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
+import { WorkspaceShell, WorkspaceTitle } from './WorkspaceShell'
 import type { IssueType, Item, Stage } from '@/domain/types'
 
 type PulseFilter = 'open' | 'due' | 'overdue' | 'blocked'
@@ -97,7 +99,7 @@ function Panel({
   className?: string
 }) {
   return (
-    <section className={cn('overflow-hidden rounded-xl border border-slate-300 bg-surface shadow-sm', className)}>
+    <section className={cn('overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-sm', className)}>
       <header className="flex min-h-10 flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50/80 px-3 py-2">
         <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-slate-100 text-slate-600">{icon}</span>
         <h2 className="text-body font-semibold text-slate-800">{title}</h2>
@@ -313,11 +315,11 @@ export function TodayView() {
     month: 'long',
   })
 
-  const pulseCards: Array<{ key: PulseFilter; label: string; value: number; icon: typeof ListChecks; tone: string }> = [
-    { key: 'open', label: 'Open cards', value: reading.stats.openCards, icon: ListChecks, tone: 'text-indigo-600' },
-    { key: 'due', label: 'Due this week', value: reading.stats.dueThisWeek, icon: CalendarClock, tone: 'text-amber-700' },
-    { key: 'overdue', label: 'Overdue', value: reading.stats.overdue, icon: Clock, tone: 'text-rose-700' },
-    { key: 'blocked', label: 'Blocked', value: reading.stats.blocked, icon: CircleAlert, tone: 'text-rose-700' },
+  const pulseCards: Array<{ key: PulseFilter; label: string; value: number; icon: typeof ListChecks; tone: string; toneClass: string }> = [
+    { key: 'open', label: 'Open cards', value: reading.stats.openCards, icon: ListChecks, tone: 'text-indigo-600', toneClass: 'bg-slate-50' },
+    { key: 'due', label: 'Due this week', value: reading.stats.dueThisWeek, icon: CalendarClock, tone: 'text-amber-700', toneClass: 'bg-home-cell-waiting' },
+    { key: 'overdue', label: 'Overdue', value: reading.stats.overdue, icon: Clock, tone: 'text-rose-700', toneClass: 'bg-home-cell-blocked' },
+    { key: 'blocked', label: 'Blocked', value: reading.stats.blocked, icon: CircleAlert, tone: 'text-rose-700', toneClass: 'bg-home-cell-blocked' },
   ]
   const countLabel = (n: number) => `${n} item${n === 1 ? '' : 's'}`
   const summary = pulseFilter
@@ -325,12 +327,14 @@ export function TodayView() {
     : `All issues · ${countLabel(defaultRows.length)}`
 
   return (
-    <div data-today-view className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
-      <div className="mx-auto w-full max-w-6xl space-y-3">
-        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-300 bg-surface px-4 py-3 shadow-sm">
+    <WorkspaceShell active="today">
+      <div data-today-view className="mx-auto w-full max-w-[1160px] space-y-4 p-4">
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div>
-            <h1 className="text-heading font-semibold text-slate-800">Today</h1>
-            <p className="mt-0.5 text-meta text-slate-600">{dateLine}</p>
+            <WorkspaceTitle kind="today" icon={<CalendarCheck size={15} />}>
+              Today
+            </WorkspaceTitle>
+            <p className="ml-9 mt-0.5 text-meta text-slate-600">{dateLine}</p>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <button
@@ -357,7 +361,7 @@ export function TodayView() {
                     onClick={() => selectBoard(board.id)}
                     className="tap flex w-full items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 text-left transition hover:border-indigo-200 hover:bg-indigo-50"
                   >
-                    <BandBadge band={board.band} />
+                    <BoardKindBadge band={board.band} />
                     <span className="min-w-0 flex-1 truncate text-meta font-medium text-slate-700">{board.name}</span>
                     <ArrowUpRight size={12} className="shrink-0 text-slate-400" aria-hidden />
                   </button>
@@ -367,7 +371,7 @@ export function TodayView() {
           )}
         </Panel>
 
-        <section aria-labelledby="today-my-work-title" className="overflow-hidden rounded-xl border border-slate-300 bg-surface shadow-sm">
+        <section aria-labelledby="today-my-work-title" className="overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-sm">
           <div className="flex flex-wrap items-end gap-x-4 gap-y-2 px-4 py-3">
             <div>
               <h2 id="today-my-work-title" className="text-heading font-semibold text-slate-800">
@@ -389,7 +393,7 @@ export function TodayView() {
                     value={meUserId ?? ''}
                     onChange={(event) => setUser(event.target.value || undefined)}
                     aria-label="Whose work to show"
-                    className="rounded-md border border-slate-300 bg-surface px-1.5 py-0.5 text-meta outline-none focus:ring-2 focus:ring-indigo-300"
+                    className="tap rounded-md border border-slate-300 bg-surface px-1.5 py-0.5 text-meta outline-none focus:ring-2 focus:ring-indigo-300"
                   >
                     <option value="">— no one picked —</option>
                     {users.map((user) => (
@@ -403,7 +407,7 @@ export function TodayView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-px bg-slate-200 sm:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 border-b border-slate-100 p-3 sm:grid-cols-5">
             {/* Not a signal: every open assigned issue, and the way back from a filter. */}
             <button
               type="button"
@@ -412,14 +416,14 @@ export function TodayView() {
               title="Every open assigned issue"
               onClick={() => setPulseFilter(null)}
               className={cn(
-                'col-span-2 flex flex-col items-start gap-0.5 bg-surface px-4 py-2.5 text-left transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500 sm:col-span-1',
-                pulseFilter === null && 'bg-slate-100 ring-2 ring-inset ring-slate-400',
+                'col-span-2 flex min-w-0 flex-col items-start gap-1 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-left transition hover:border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500 sm:col-span-1',
+                pulseFilter === null && 'ring-2 ring-inset ring-slate-400',
               )}
             >
-              <span className="flex items-center gap-1.5 text-meta text-slate-600">
+              <span className="flex items-center gap-1.5 text-micro font-semibold uppercase tracking-wide text-slate-600">
                 <Inbox size={13} className="text-slate-500" /> All issues
               </span>
-              <span className="text-heading font-bold leading-none tabular-nums text-slate-800" data-today-stat-value>
+              <span className="font-mono text-title font-bold leading-none tabular-nums text-slate-800" data-today-stat-value>
                 {defaultRows.length}
               </span>
             </button>
@@ -435,16 +439,17 @@ export function TodayView() {
                   onClick={() => setPulseFilter((current) => (current === stat.key ? null : stat.key))}
                   title={`Show ${stat.label.toLowerCase()} in My work`}
                   className={cn(
-                    'flex flex-col items-start gap-0.5 bg-surface px-4 py-2.5 text-left transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500',
-                    active && 'bg-slate-100 ring-2 ring-inset ring-slate-400',
+                    'flex min-w-0 flex-col items-start gap-1 rounded-lg border border-slate-100 px-3 py-2 text-left transition hover:border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500',
+                    stat.toneClass,
+                    active && 'ring-2 ring-inset ring-slate-400',
                   )}
                 >
-                  <span className="flex items-center gap-1.5 text-meta text-slate-600">
+                  <span className="flex items-center gap-1.5 text-micro font-semibold uppercase tracking-wide text-slate-600">
                     <Icon size={13} className={stat.tone} /> {stat.label}
                   </span>
                   <span
                     className={cn(
-                      'text-heading font-bold leading-none tabular-nums',
+                      'font-mono text-title font-bold leading-none tabular-nums',
                       stat.value === 0 ? 'text-slate-400' : 'text-slate-800',
                     )}
                     data-today-stat-value
@@ -718,6 +723,6 @@ export function TodayView() {
           </div>
         </div>
       </div>
-    </div>
+    </WorkspaceShell>
   )
 }

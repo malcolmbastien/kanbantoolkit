@@ -45,6 +45,8 @@ const workspace: Workspace = {
   periods: [],
   keyResults: [],
   boardTemplates: [],
+  boardCategories: [],
+  boardLabels: [],
   savedFilters: [],
   collapsedLanes: {},
   boardId: 'b-atlas',

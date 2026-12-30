@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { History } from 'lucide-react'
+import { History, LayoutGrid, Settings } from 'lucide-react'
 import { PeoplePanel } from './PeoplePanel'
 import { MembersPanel } from './MembersPanel'
 import { InvitationsPanel } from './InvitationsPanel'
@@ -11,13 +11,16 @@ import { WorkspaceDataPanel } from './WorkspaceDataPanel'
 import { WebhooksPanel } from './WebhooksPanel'
 import { BackupsPanel } from './BackupsPanel'
 import { HealthPanel } from './HealthPanel'
+import { WorkspaceShell, WorkspaceTitle } from './WorkspaceShell'
 import { useAuth } from '@/lib/auth'
 import { listSnapshots, readSnapshot, writeSnapshot, type SnapshotMeta } from '@/lib/snapshots'
 import { PERSIST_VERSION, persistedSlice, useStore } from '@/store'
+import { isInitiativeItem } from '@/domain/board'
+import { effectiveStage, isDiscoveryStage } from '@/domain/lanes'
 import { cn } from '@/lib/utils'
 
 /**
- * Admin: the workspace without a board in front of it.
+ * Workspace settings: the workspace without a board in front of it.
  *
  * It answers a different question from every other screen — not "what is the work doing" but "who
  * is here, what may they do, and what would happen if this went away" — which is why each of those
@@ -76,16 +79,17 @@ export function AdminView() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto bg-ground p-4">
-      <div className="mx-auto flex w-full max-w-4xl min-h-0 flex-1 flex-col">
-        {/* Admin is an organisation-level place, not a screen inside a board: opening it leaves
-            the board, so it has no board to go back to. The workspace home is the logo's job. */}
-        <h1 className="text-title font-semibold tracking-tight text-slate-900">{signedIn ? 'Admin' : 'Workspace data'}</h1>
+    <WorkspaceShell active="settings">
+      <div className="mx-auto w-full max-w-[1160px] p-4">
+        <WorkspaceTitle kind="settings" icon={<Settings size={15} />}>
+          Workspace settings
+        </WorkspaceTitle>
+        <p className="ml-9 mt-0.5 text-meta text-slate-600">Manage this workspace, its people and its data.</p>
 
         <nav
           role="tablist"
-          aria-label="Admin sections"
-          className="mt-3 flex flex-wrap gap-1 border-b border-slate-300 phone:flex-nowrap phone:overflow-x-auto phone:overflow-y-hidden"
+          aria-label="Workspace settings sections"
+          className="mt-3 flex flex-wrap gap-4 border-b border-slate-300 phone:flex-nowrap phone:overflow-x-auto phone:overflow-y-hidden"
         >
           {tabs.map((entry, index) => (
             <button
@@ -98,7 +102,7 @@ export function AdminView() {
               onClick={() => setTab(entry.id)}
               onKeyDown={(event) => move(event, index)}
               className={cn(
-                'tap -mb-px shrink-0 whitespace-nowrap border-b-2 px-2.5 py-1.5 text-meta font-medium',
+                'tap -mb-px shrink-0 whitespace-nowrap border-b-2 px-1 pb-2 text-meta font-medium',
                 active === entry.id
                   ? 'border-indigo-600 text-indigo-700'
                   : 'border-transparent text-slate-600 hover:text-slate-900',
@@ -116,7 +120,7 @@ export function AdminView() {
           tabIndex={0}
           className="min-h-0 flex-1 pt-4 outline-none"
         >
-          {active === 'workspace' && <WorkspacePanel />}
+          {active === 'workspace' && <WorkspaceOverview />}
           {active === 'people' && (admin ? <PeoplePanel /> : <MembersPanel />)}
           {active === 'invitations' && <InvitationsPanel />}
           {active === 'audit' && <AuditPanel />}
@@ -129,18 +133,78 @@ export function AdminView() {
           {active === 'danger' && <DangerPanel />}
         </div>
       </div>
+    </WorkspaceShell>
+  )
+}
+
+/** The Workspace tab: its identity, its file and its copies, with the facts beside them. */
+function WorkspaceOverview() {
+  return (
+    <div data-workspace-overview className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="space-y-4">
+        <WorkspacePanel />
+        <WorkspaceDataPanel />
+      </div>
+      <div className="space-y-4">
+        <WorkspaceAtAGlance />
+        <RecentSnapshotsPanel />
+      </div>
     </div>
   )
 }
 
-/**
- * The copies this browser keeps of the workspace, and — for the demo, which has no account behind
- * it — the way back to the beginning.
- *
- * They live beside the administration because they are about the copy in this browser rather than
- * about the work: a reset is undone by the snapshot the reset itself takes.
- */
-function SnapshotsPanel() {
+/** Factual counts over the workspace, read from the same store the home and boards read. */
+function WorkspaceAtAGlance() {
+  const boards = useStore((s) => s.boards)
+  const items = useStore((s) => s.items)
+  const placements = useStore((s) => s.placements)
+  const lanes = useStore((s) => s.lanes)
+  const issueTypes = useStore((s) => s.issueTypes)
+  const users = useStore((s) => s.users)
+
+  const discoveryItems = new Set(
+    placements
+      .filter((placement) => isDiscoveryStage(effectiveStage(lanes, placement.laneId)))
+      .map((placement) => placement.itemId),
+  )
+  const activeItems = items.filter((item) => !item.archived)
+  const initiatives = activeItems.filter((item) => isInitiativeItem(item, issueTypes)).length
+  const cards = activeItems.filter((item) => !isInitiativeItem(item, issueTypes) && !discoveryItems.has(item.id)).length
+  const activeBoards = boards.filter((board) => !board.archived).length
+  const cells = [
+    { key: 'boards', label: 'Boards', value: activeBoards },
+    { key: 'cards', label: 'Cards', value: cards },
+    { key: 'initiatives', label: 'Initiatives', value: initiatives },
+    { key: 'people', label: 'People', value: users.length },
+  ]
+
+  return (
+    <section data-workspace-glance className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
+      <header className="flex items-center gap-2">
+        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-slate-100 text-slate-600">
+          <LayoutGrid size={12} />
+        </span>
+        <h2 className="text-body font-semibold text-slate-800">At a glance</h2>
+      </header>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {cells.map((cell) => (
+          <div
+            key={cell.key}
+            data-workspace-glance-stat={cell.key}
+            className="min-w-0 rounded-md bg-slate-50 px-2 py-1.5"
+            title={`${cell.label}: ${cell.value}`}
+          >
+            <div className="truncate text-micro font-semibold uppercase tracking-wide text-slate-600">{cell.label}</div>
+            <div className="font-mono text-title font-semibold leading-5 tabular-nums text-slate-800">{cell.value}</div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 border-t border-slate-100 pt-2 text-micro text-slate-600">Across every category and label.</p>
+    </section>
+  )
+}
+
+function useSnapshotRing() {
   const importWorkspace = useStore((s) => s.importWorkspace)
   const askConfirm = useStore((s) => s.askConfirm)
   const [snapshots, setSnapshots] = useState<SnapshotMeta[]>([])
@@ -171,9 +235,65 @@ function SnapshotsPanel() {
     })
   }
 
+  return { snapshots, snapshotError, restoreSnapshot }
+}
+
+/** The three newest copies, for the overview beside the workspace facts. */
+function RecentSnapshotsPanel() {
+  const { snapshots, snapshotError, restoreSnapshot } = useSnapshotRing()
+  const recent = snapshots.slice(0, 3)
+  return (
+    <section data-recent-snapshots className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
+      <header className="flex items-center gap-2">
+        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-slate-100 text-slate-600">
+          <History size={12} />
+        </span>
+        <h2 className="text-body font-semibold text-slate-800">Recent snapshots</h2>
+        <span className="ml-auto rounded-full bg-slate-100 px-1.5 py-px font-mono text-micro font-semibold tabular-nums text-slate-600">
+          {snapshots.length}
+        </span>
+      </header>
+      <p className="mt-1 text-micro text-slate-600">
+        A copy is kept every minute while you work — the last 20, in this browser.
+      </p>
+      {snapshotError && <p className="mt-1 text-meta font-medium text-rose-600">{snapshotError}</p>}
+      {recent.length === 0 ? (
+        <p className="mt-2 text-meta text-slate-600">No snapshots yet. One is written a minute after you start changing the workspace.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-slate-100">
+          {recent.map((snap) => (
+            <li key={snap.id} className="flex min-w-0 items-center gap-2 py-1.5 text-meta">
+              <span className="min-w-0 flex-1 truncate text-slate-700" title={new Date(snap.at).toLocaleString()}>
+                {when(snap.at)}
+              </span>
+              <button
+                onClick={() => void restoreSnapshot(snap)}
+                className="tap shrink-0 rounded-md border border-slate-200 px-1.5 py-0.5 font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                title={`Restore the workspace as it was at ${new Date(snap.at).toLocaleString()}`}
+              >
+                Restore
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/**
+ * The copies this browser keeps of the workspace, and — for the demo, which has no account behind
+ * it — the way back to the beginning.
+ *
+ * They live beside the administration because they are about the copy in this browser rather than
+ * about the work: a reset is undone by the snapshot the reset itself takes.
+ */
+function SnapshotsPanel() {
+  const { snapshots, snapshotError, restoreSnapshot } = useSnapshotRing()
+
   return (
     <div className="space-y-3">
-      <section data-snapshots className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
+      <section data-snapshots className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
         <div className="flex items-center gap-1.5 text-meta font-bold uppercase tracking-wide text-slate-600">
           <History size={12} /> Snapshots
         </div>
@@ -205,7 +325,6 @@ function SnapshotsPanel() {
           </ul>
         )}
       </section>
-
     </div>
   )
 }

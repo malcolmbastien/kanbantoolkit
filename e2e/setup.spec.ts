@@ -78,7 +78,7 @@ test('an invitation is where the second person chooses a password', async ({ pag
 
   // She invites a colleague as a Viewer — the role that reads and comments.
   await page.goto(`${ORIGIN}/app?view=boards`)
-  await page.getByRole('button', { name: /^Admin/ }).click()
+  await page.getByRole('button', { name: /^Workspace settings/ }).click()
   await page.getByRole('tab', { name: 'Invitations' }).click()
   await page.getByRole('button', { name: 'Invite' }).click()
   const dialog = page.getByRole('dialog', { name: 'Invite somebody' })
@@ -122,7 +122,7 @@ test('an administrator hands over a reset link, and it sets the password', async
   await expect(page.getByRole('button', { name: /Ada Lovelace/ })).toBeVisible()
 
   await page.goto(`${ORIGIN}/app?view=boards`)
-  await page.getByRole('button', { name: /^Admin/ }).click()
+  await page.getByRole('button', { name: /^Workspace settings/ }).click()
   await page.getByRole('tab', { name: 'People' }).click()
   const people = page.locator('section').filter({ has: page.getByRole('heading', { name: 'People' }) })
   await people.getByRole('button', { name: 'Open Grace Hopper' }).click()
@@ -213,9 +213,11 @@ test('a Viewer reads the board, and is offered nothing that would refuse', async
     await grace.goto(`${ORIGIN}/app?view=boards`)
     await expect(grace.getByRole('button', { name: 'Team Atlas', exact: true })).toBeVisible()
     await expect(grace.getByRole('button', { name: 'New board' })).toHaveCount(0)
-    await expect(grace.getByRole('tab', { name: /Templates/ })).toHaveCount(0)
+    await expect(grace.getByRole('button', { name: /^Templates/ })).toHaveCount(0)
     await expect(grace.getByRole('button', { name: /^New template/ })).toHaveCount(0)
     await expect(grace.getByRole('button', { name: /Import/ })).toHaveCount(0)
+    await expect(grace.getByRole('button', { name: 'New category' })).toHaveCount(0)
+    await expect(grace.getByRole('button', { name: 'New label' })).toHaveCount(0)
 
     // The board itself draws, and the lane's footer — the one way to add work — is not there.
     await grace.getByRole('button', { name: 'Team Atlas', exact: true }).click()

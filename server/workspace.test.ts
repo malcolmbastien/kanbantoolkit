@@ -198,6 +198,8 @@ const workspace: Workspace = {
     { id: 'p-q4', name: '2026-Q4', start: '2026-10-01', end: '2026-12-31' },
   ],
   keyResults: [{ id: 'kr-1', objectiveId: 'o-1', title: 'Two devices, one board' }],
+  boardCategories: [],
+  boardLabels: [],
   boardTemplates: [
     {
       id: 'bt-1',
@@ -317,6 +319,8 @@ describe('the workspace', () => {
       periods: [],
       keyResults: [],
       boardTemplates: [],
+      boardCategories: [],
+      boardLabels: [],
       boards: [],
       lanes: [],
       placements: [],

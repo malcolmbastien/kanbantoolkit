@@ -227,6 +227,23 @@ test('Discovery is one group of its people, never a node per option', async ({ p
   await expect(inspector).toContainText('Lena Moreau')
   await expect(inspector.getByRole('button', { name: 'Open initiative', exact: true })).toHaveCount(0)
 
+  // Each person carries the live options assigned to them; options nobody has taken sit under
+  // Unassigned, so the group's full option count is accounted for in the inspector only.
+  const optionIdsIn = (scope: typeof inspector) =>
+    scope
+      .locator('[data-workmap-discovery-option]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-workmap-discovery-option')))
+  const diego = inspector.locator('[data-workmap-discovery-person-group="u-ds"]')
+  const lena = inspector.locator('[data-workmap-discovery-person-group="u-lm"]')
+  expect(await optionIdsIn(diego)).toEqual(['st-usage-billing'])
+  await expect(diego).toContainText('Add usage-based billing events')
+  await expect(diego).toContainText('Ideas')
+  expect(await optionIdsIn(lena)).toEqual(['st-trial-funnel'])
+  await expect(lena).toContainText('Instrument the trial funnel')
+  const unassigned = inspector.locator('[data-workmap-discovery-unassigned]')
+  expect(await optionIdsIn(unassigned)).toEqual(['st-pricing-experiment'])
+  await expect(unassigned).toContainText('Split the pricing experiment framework')
+
   // A person chosen from the group keeps Discovery as one of their connections.
   await inspector.locator('[data-workmap-discovery-person="u-ds"]').click()
   await expect(inspector).toContainText('Selected person')

@@ -30,10 +30,13 @@ commit into one of this board's delivery flows through the card menu's nested **
 the drawer's **Commit…** action.
 
 An initiative on the same board is the outcome the work belongs to, and its progress is computed from
-the cards below it. The **Work map** reads those live initiatives and the people on their cards,
-abstracting cards into the initiative–person connections, and groups people assigned to live
-discovery options into one **Discovery** group; a programme or portfolio coordinates the work
-instead and has no Work map of its own.
+the cards below it. **Workspace Home** reads every board with a fixed kind badge — Team emerald
+Users, Program sky Network, Portfolio violet Layers — and organizes boards with org **Categories**
+(Uncategorized first) and cross-team **Labels**, plus a Templates destination. The **Work map** reads
+those live initiatives and the people on their cards, abstracting cards into the
+initiative–person connections, and groups people assigned to live discovery options into one
+**Discovery** group whose selected inspector breaks those options down by person; a programme or
+portfolio coordinates the work instead and has no Work map of its own.
 
 ## Program boards
 

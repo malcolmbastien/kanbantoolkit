@@ -1,6 +1,6 @@
 # Importing a board
 
-**Workspace Home → Import board…** (or **Admin → Workspace data**) reads a Trello board export, a
+**Workspace Home → Import board…** (or **Workspace settings → Workspace data**) reads a Trello board export, a
 Jira CSV or a plain CSV and creates **one** new board. It never replaces another board, and Cancel
 leaves the workspace exactly as it was.
 

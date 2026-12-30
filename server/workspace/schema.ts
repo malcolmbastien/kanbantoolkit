@@ -207,5 +207,8 @@ export const WORKSPACE_SCHEMA = 1
  *
  * 73 removes stored dependency links that touch a discovery option, so old workspaces match the
  * rule that discovery stays organized by type and tags.
+ *
+ * 74 adds workspace board categories and context labels plus each board's category and label
+ * assignment. A database without them would drop organization on every design or vocabulary write.
  */
-export const REQUIRED_SCHEMA = 73
+export const REQUIRED_SCHEMA = 74

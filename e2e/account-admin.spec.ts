@@ -23,7 +23,7 @@ async function signIn(page: Page) {
 
 const openAdmin = async (page: Page) => {
   await page.goto(`${ORIGIN}/app?view=boards`)
-  await page.getByRole('button', { name: /^Admin/ }).click()
+  await page.getByRole('button', { name: /^Workspace settings/ }).click()
   await expect(page.getByRole('heading', { name: 'This workspace' })).toBeVisible()
 }
 
@@ -32,6 +32,14 @@ test.describe.configure({ mode: 'serial' })
 test('the workspace has a name and an end, and no bill at all', async ({ page }) => {
   await signIn(page)
   await openAdmin(page)
+
+  await expect(page.getByRole('heading', { name: 'Workspace settings', level: 1 })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Workspace home sections' })).toBeVisible()
+  await expect(page.locator('[data-workspace-overview]')).toBeVisible()
+  await expect(page.locator('[data-workspace-data]')).toBeVisible()
+  await expect(page.locator('[data-workspace-glance-stat="boards"]')).toContainText(/\d+/)
+  await expect(page.locator('[data-workspace-glance-stat="cards"]')).toContainText(/\d+/)
+  await expect(page.locator('[data-recent-snapshots]')).toBeVisible()
 
   const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'This workspace' }) })
 

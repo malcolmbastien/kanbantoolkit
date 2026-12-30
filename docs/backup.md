@@ -33,14 +33,14 @@ Daily, from cron:
 
 ### From Admin
 
-**Admin → Backups** takes the same copy, in `BACKUP_DIR` (beside the database by default), and lists
+**Workspace settings → Backups** takes the same copy, in `BACKUP_DIR` (beside the database by default), and lists
 the files with their size and time. **Download** saves one; **Restore from a file** verifies an
 uploaded database and stages it. It does **not** replace the live file while connections are open.
 The copy, download and verification run in a worker thread, so `/api/health` and the change feed keep
 answering while a large database is being copied or checked. The screen says what was verified and
 what to do next.
 
-<img src="img/guide/backups-admin.webp" alt="Admin → Backups: restore from a file, a list of database copies with size and time, and the confirmation that a copy was taken" width="1000">
+<img src="img/guide/backups-admin.webp" alt="Workspace settings → Backups: restore from a file, a list of database copies with size and time, and the confirmation that a copy was taken" width="1000">
 
 A Worker has no filesystem. Its Backups tab says the database provider owns backup and restore, and
 points at the provider's console.
@@ -66,7 +66,7 @@ row counts, so the command says *what* it restored.
 
 Then restart the server. The migrations run on boot (`server/migrate.ts`).
 
-A restore staged from **Admin → Backups** is applied by the Node entry on the next boot when
+A restore staged from **Workspace settings → Backups** is applied by the Node entry on the next boot when
 `RESTORE_CONFIRM=yes` is set. The live database is first copied to `pre-restore-<stamp>.db` beside it.
 Without the variable the pending file stays where it is and the startup log says so.
 
@@ -89,7 +89,7 @@ export job still runs.
 
 Do this at least once a quarter, and after any change to the schema or the deployment:
 
-1. **Take an export from the app.** Sign in as the workspace's administrator and choose **Admin → Workspace
+1. **Take an export from the app.** Sign in as the workspace's administrator and choose **Workspace settings → Workspace
    data → Export**. This is the known-good answer, in the app's own vocabulary.
 2. **Restore yesterday's backup into a scratch environment** — a second database file, or a second
    branch of D1. Never over the live one.

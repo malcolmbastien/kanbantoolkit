@@ -627,7 +627,7 @@ export function v1Routes(runtime: Runtime) {
     {
       method: 'GET',
       path: '/vocabulary',
-      summary: 'The workspace\'s words: issue types, board templates, objectives and key results.',
+      summary: 'The workspace\'s words: issue types, board templates, board categories and labels, objectives and key results.',
       scope: 'boards:read',
       responses: { '200': { description: 'The document and its `rev`' } },
       handler: async (c, caller) => respond(c, ok(await readVocabulary(caller.db, caller.workspaceId))),

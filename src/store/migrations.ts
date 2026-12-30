@@ -19,7 +19,9 @@ import type { Store } from '../store'
 import type {
   Board,
   BoardBand,
+  BoardCategory,
   BoardFlow,
+  BoardLabel,
   BoardTemplate,
   BoardWorkflowLink,
   Edge,
@@ -93,8 +95,11 @@ const uid = makeUid
  *
  * 51 removes dependencies touching discovery options. Discovery is pre-commitment and keeps its
  * options organized by type and tags, so those links are dropped from old state.
+ *
+ * 52 adds workspace board categories and context labels. Old state starts with empty lists, every
+ * board reads Unfiled, and unknown or duplicate references are pruned.
  */
-export const PERSIST_VERSION = 51
+export const PERSIST_VERSION = 52
 /**
  * The oldest shape this build can migrate. Below it there is no migration, only a guess — and a
  * guess is not what a person's workspace gets.
@@ -731,6 +736,43 @@ export function migrateState(persisted: unknown): Partial<Store> {
         .map((placement) => placement.itemId),
     )
     p.links = (p.links as ItemLink[]).filter((link) => !discovery.has(link.from) && !discovery.has(link.to))
+  }
+
+  // v52: workspace categories and context labels. Old workspaces start with neither; every board
+  // reads Unfiled and unknown or duplicate references are pruned.
+  const categories: BoardCategory[] = []
+  const categoryIds = new Set<string>()
+  for (const row of Array.isArray(p.boardCategories) ? (p.boardCategories as Record<string, unknown>[]) : []) {
+    const id = typeof row.id === 'string' ? row.id.trim() : ''
+    const name = typeof row.name === 'string' ? row.name.trim().slice(0, 80) : ''
+    if (!id || id.length > 100 || !name || name.toLowerCase() === 'unfiled' || categoryIds.has(id)) continue
+    categoryIds.add(id)
+    categories.push({ id, name })
+  }
+  const labels: BoardLabel[] = []
+  const labelIds = new Set<string>()
+  for (const row of Array.isArray(p.boardLabels) ? (p.boardLabels as Record<string, unknown>[]) : []) {
+    const id = typeof row.id === 'string' ? row.id.trim() : ''
+    const name = typeof row.name === 'string' ? row.name.trim().slice(0, 60) : ''
+    if (!id || id.length > 100 || !name || labelIds.has(id)) continue
+    labelIds.add(id)
+    labels.push({ id, name, color: typeof row.color === 'string' && row.color.trim() ? row.color.trim().slice(0, 30) : '#64748b' })
+  }
+  p.boardCategories = categories
+  p.boardLabels = labels
+  if (Array.isArray(p.boards)) {
+    p.boards = (p.boards as Board[]).map((board) => {
+      const next: Board = { ...board }
+      if (next.boardCategoryId && !categoryIds.has(next.boardCategoryId)) delete next.boardCategoryId
+      if (Array.isArray(next.labelIds)) {
+        const kept = [...new Set(next.labelIds.filter((id) => typeof id === 'string' && labelIds.has(id)))]
+        if (kept.length > 0) next.labelIds = kept
+        else delete next.labelIds
+      } else {
+        delete next.labelIds
+      }
+      return next
+    })
   }
 
   // v49 templates: no Backlog root, Not Started becomes Committed; discovery flow is board

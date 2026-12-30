@@ -20,27 +20,32 @@ test('the app opens on the workspace home', async ({ page }) => {
 
   // The default place is the workspace home — every board — not a board's own flow.
   await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
-  await expect(page.getByText('Every board in the organisation')).toBeVisible()
+  await expect(page.locator('[data-home-rail]')).toBeVisible()
   await expect(page.locator('[data-workflow]')).toHaveCount(0)
   // OKRs are a portfolio board's own work, not a banner on the organisation's home.
   await expect(page.getByText('Objectives & Key Results')).toHaveCount(0)
 
-  // A portfolio is read for its objectives: no dashboard or timeline shortcuts on its card.
+  // Cards carry only star + kebab, and no per-board dashboard or timeline shortcut icons.
   const portfolioCard = page.locator('[data-board-card="b-strategy"]')
   await expect(portfolioCard).toBeVisible()
   await expect(portfolioCard.getByTitle(/Open .*'s dashboard/)).toHaveCount(0)
   await expect(portfolioCard.getByTitle(/Open .*'s timeline/)).toHaveCount(0)
-  await expect(page.locator('[data-board-card="b-atlas"]').getByTitle(/Open .*'s dashboard/)).toHaveCount(1)
+  await expect(page.locator('[data-board-card="b-atlas"]').getByTitle(/Open .*'s dashboard/)).toHaveCount(0)
 })
+
+async function openTemplates(page: Page): Promise<void> {
+  await page.locator('[data-home-rail]').getByRole('button', { name: /^Templates/ }).click()
+  await expect(page.getByRole('heading', { name: 'Board templates' })).toBeVisible()
+}
 
 test('a template opens from its card', async ({ page }) => {
   await page.goto('/app')
   await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
 
   // Templates have their own tab, so a workspace with many boards does not bury them.
-  await page.getByRole('tab', { name: /Templates/ }).click()
+  await openTemplates(page)
 
-  const card = page.getByRole('button', { name: /Feature Flow/ })
+  const card = page.getByRole('button', { name: 'Feature Flow', exact: true })
   await expect(card).toBeVisible()
   await card.click()
 
@@ -78,12 +83,15 @@ test('a template makes a board, instead of a dropdown in the new-board dialog', 
   await expect(blank).toBeVisible()
   await expect(blank.getByLabel('New board template')).toHaveCount(0)
   await blank.getByRole('button', { name: /Start from a template/ }).click()
-  await expect(page.getByRole('tab', { name: /Templates/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('[data-home-rail]').getByRole('button', { name: /^Templates/ })).toHaveAttribute('aria-current', 'page')
 
   // The collection ships with the app, and a card offers the act a template exists for.
   const card = page.locator('[data-template-card="tpl-upstream-kanban"]')
   await expect(card).toBeVisible()
-  await card.getByRole('button', { name: 'Use template' }).click()
+  await card.getByRole('button', { name: 'Open design' }).click()
+  const preview = page.getByRole('dialog', { name: 'Template: Upstream Kanban' })
+  await expect(preview).toBeVisible()
+  await preview.getByRole('button', { name: 'Use template' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'New board from template' })
   await expect(dialog).toContainText('Upstream Kanban')
@@ -101,7 +109,7 @@ test('a template makes a board, instead of a dropdown in the new-board dialog', 
 
 test('the starter collection includes non-software pipelines that make usable boards', async ({ page }) => {
   await page.goto('/app')
-  await page.getByRole('tab', { name: /Templates/ }).click()
+  await openTemplates(page)
   for (const [id, name] of [
     ['tpl-marketing', 'Marketing'],
     ['tpl-sales-pipeline', 'Sales Pipeline'],
@@ -114,7 +122,11 @@ test('the starter collection includes non-software pipelines that make usable bo
   }
 
   // Using one makes a board with its own named flow and typed stages.
-  await page.locator('[data-template-card="tpl-marketing"]').getByRole('button', { name: 'Use template' }).click()
+  const marketing = page.locator('[data-template-card="tpl-marketing"]')
+  await marketing.getByRole('button', { name: 'Open design' }).click()
+  const marketingPreview = page.getByRole('dialog', { name: 'Template: Marketing' })
+  await expect(marketingPreview).toBeVisible()
+  await marketingPreview.getByRole('button', { name: 'Use template' }).click()
   const dialog = page.getByRole('dialog', { name: 'New board from template' })
   await expect(dialog).toContainText('Marketing')
   await dialog.getByLabel('New board name').fill('Spring campaign')
@@ -127,7 +139,7 @@ test('the starter collection includes non-software pipelines that make usable bo
 
 test('New template opens the template editor, and Cancel discards it', async ({ page }) => {
   await page.goto('/app')
-  await page.getByRole('tab', { name: /Templates/ }).click()
+  await openTemplates(page)
 
   // Cancel takes the just-made template back out.
   await page.getByRole('button', { name: /New template/ }).click()
@@ -158,12 +170,12 @@ test('New template opens the template editor, and Cancel discards it', async ({ 
   await dialog.getByRole('button', { name: 'Add category' }).click()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  const card = page.getByRole('button', { name: /Probe Design/ })
+  const card = page.locator('[data-template-card]').filter({ hasText: 'Probe Design' })
   await expect(card).toBeVisible()
   await expect(card).toContainText('Program')
 
   // The category was part of the draft, so it is part of the saved design.
-  await card.click()
+  await card.getByRole('button', { name: 'Probe Design', exact: true }).click()
   const saved = page.getByRole('dialog', { name: 'Template: Probe Design' })
   await expect(saved.getByText('Initiative categories')).toBeVisible()
   await expect(saved.getByText('Bet', { exact: true })).toBeVisible()
@@ -235,9 +247,9 @@ test('the demo is reset from the workspace home, and the demo has no Admin secti
   await expect(page.locator(`[data-card-id="${renamed}"]`)).toContainText('A card the demo does not have')
 
   // The workspace home holds it now, and says what it does before it does it. The demo has no
-  // Admin section: its data screen is called Workspace data and is about this browser's copy.
+  // instance Admin section; its Workspace settings screen is about this browser's copy.
   await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
-  await expect(page.getByText('Every board in the organisation')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Admin', exact: true })).toHaveCount(0)
   const reset = page.getByRole('button', { name: 'Reset demo data' })
   await expect(reset).toBeVisible()
@@ -254,24 +266,50 @@ test('the demo is reset from the workspace home, and the demo has no Admin secti
   await expect(page.locator(`[data-card-id="${renamed}"]`)).not.toContainText('A card the demo does not have')
 })
 
-/** The workspace data panel, now in Admin: the home is for browsing boards. */
+/** The workspace data panel, now in Workspace settings: the home is for browsing boards. */
 async function openWorkspace(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
-  await expect(page.getByText('Every board in the organisation')).toBeVisible()
-  await page.getByRole('button', { name: 'Workspace data' }).click()
+  await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
+  await page.getByRole('button', { name: 'Workspace settings' }).click()
+  await expect(page).toHaveURL(/view=admin/)
+  await expect(page.getByRole('heading', { name: 'Workspace settings', level: 1 })).toBeVisible()
+  await expect(page.locator('[data-title-icon="settings"] svg')).toHaveClass(/lucide-settings/)
+  const rail = page.locator('[data-home-rail]')
+  await expect(rail.getByRole('button', { name: 'Workspace settings' })).toHaveAttribute('aria-current', 'page')
   await page.getByRole('tab', { name: 'Workspace data' }).click()
-  await expect(page.getByRole('heading', { name: 'Workspace data', level: 1 })).toBeVisible()
 }
 
-/** The workspace as the browser holds it: the board names and how many items there are. */
-async function stored(page: Page): Promise<{ boards: string[]; items: number }> {
+/** The workspace as the browser holds it: board names, organization and how many items there are. */
+async function stored(page: Page): Promise<{
+  boards: string[]
+  categories: string[]
+  labels: string[]
+  organization: Array<{ name: string; category?: string; labels?: string[] }>
+  items: number
+}> {
   return page.evaluate(() => {
     const raw = window.localStorage.getItem('kanbantoolkit-state-v3')
     const state = raw
-      ? (JSON.parse(raw) as { state?: { boards?: { name: string }[]; items?: unknown[] } }).state
+      ? (
+          JSON.parse(raw) as {
+            state?: {
+              boards?: Array<{ name: string; boardCategoryId?: string; labelIds?: string[] }>
+              boardCategories?: Array<{ name: string }>
+              boardLabels?: Array<{ name: string }>
+              items?: unknown[]
+            }
+          }
+        ).state
       : undefined
     return {
       boards: (state?.boards ?? []).map((board) => board.name),
+      categories: (state?.boardCategories ?? []).map((category) => category.name),
+      labels: (state?.boardLabels ?? []).map((label) => label.name),
+      organization: (state?.boards ?? []).map((board) => ({
+        name: board.name,
+        ...(board.boardCategoryId ? { category: board.boardCategoryId } : {}),
+        ...(board.labelIds?.length ? { labels: board.labelIds } : {}),
+      })),
       items: (state?.items ?? []).length,
     }
   })
@@ -294,11 +332,27 @@ test('the exported file is the workspace, and importing it into a clean origin r
     const backup = JSON.parse(text) as {
       app: string
       version: number
-      state: { boards: { name: string }[]; items: unknown[] }
+      state: {
+        boards: Array<{ name: string; boardCategoryId?: string; labelIds?: string[] }>
+        boardCategories?: Array<{ name: string }>
+        boardLabels?: Array<{ name: string }>
+        items: unknown[]
+      }
     }
     expect(backup.app).toBe('kanbantoolkit')
     expect(backup.state.items).toHaveLength(exported.items)
     expect(backup.state.boards.map((board) => board.name)).toEqual(exported.boards)
+    expect((backup.state.boardCategories ?? []).map((category) => category.name)).toEqual(exported.categories)
+    expect((backup.state.boardLabels ?? []).map((label) => label.name)).toEqual(exported.labels)
+    expect(
+      backup.state.boards.map((board) => ({
+        name: board.name,
+        ...(board.boardCategoryId ? { category: board.boardCategoryId } : {}),
+        ...(board.labelIds?.length ? { labels: board.labelIds } : {}),
+      })),
+    ).toEqual(exported.organization)
+    expect(exported.categories.length).toBeGreaterThan(0)
+    expect(exported.labels.length).toBeGreaterThan(0)
 
     // A clean origin: the demo, not the first context's extra card.
     const second = await browser.newContext({ baseURL })
@@ -316,7 +370,11 @@ test('the exported file is the workspace, and importing it into a clean origin r
       await b.locator('[role="dialog"]').getByRole('button', { name: 'Import' }).click()
 
       await expect.poll(async () => (await stored(b)).items).toBe(exported.items)
-      expect((await stored(b)).boards).toEqual(exported.boards)
+      const imported = await stored(b)
+      expect(imported.boards).toEqual(exported.boards)
+      expect(imported.categories).toEqual(exported.categories)
+      expect(imported.labels).toEqual(exported.labels)
+      expect(imported.organization).toEqual(exported.organization)
     } finally {
       await second.close()
     }
@@ -342,7 +400,7 @@ test('a file that is not a workspace is refused, and changes nothing', async ({ 
 
 test('a template can carry a second cards flow, and keeps it', async ({ page }) => {
   await page.goto('/app')
-  await page.getByRole('tab', { name: /Templates/ }).click()
+  await openTemplates(page)
   await page.getByRole('button', { name: /New template/ }).click()
 
   const dialog = page.locator('[data-template-editor]')
@@ -357,7 +415,7 @@ test('a template can carry a second cards flow, and keeps it', async ({ page }) 
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
 
   // Opening it again: both cards flows, named, each with its tree — and the initiatives flow.
-  await page.getByRole('button', { name: /Two flows/ }).click()
+  await page.getByRole('button', { name: 'Two flows', exact: true }).click()
   const reopened = page.getByRole('dialog', { name: 'Template: Two flows' })
   await expect(reopened.locator('[data-template-flow]')).toHaveCount(3)
   await expect(reopened.getByText('Cards', { exact: true })).toBeVisible()
@@ -367,7 +425,7 @@ test('a template can carry a second cards flow, and keeps it', async ({ page }) 
 
 test('a template lane marked Queue arrives on the board made from it', async ({ page }) => {
   await page.goto('/app')
-  await page.getByRole('tab', { name: /Templates/ }).click()
+  await openTemplates(page)
   await page.getByRole('button', { name: /New template/ }).click()
   const dialog = page.locator('[data-template-editor]')
   await dialog.getByRole('textbox', { name: 'Template name' }).fill('Queue lanes')
@@ -384,7 +442,7 @@ test('a template lane marked Queue arrives on the board made from it', async ({ 
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
 
   // Use the template: the new board's In Progress lane wears the queue mark it inherited.
-  await page.getByRole('button', { name: /Queue lanes/ }).click()
+  await page.getByRole('button', { name: 'Queue lanes', exact: true }).click()
   await page.getByRole('dialog', { name: /Template: Queue lanes/ }).getByRole('button', { name: 'Use template' }).click()
   const creator = page.getByRole('dialog', { name: 'New board from template' })
   await creator.getByLabel('New board name').fill('Queue board')

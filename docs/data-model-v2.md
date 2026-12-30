@@ -8,10 +8,12 @@
 
 ```
 IssueType  { id, name, color, icon? }                       # custom card types, editable in-app
+BoardCategory { id, name }                                  # workspace org category; Uncategorized is virtual
+BoardLabel { id, name, color }                              # workspace context label
 InitiativeCategory { id, name, color, icon? }               # a board's own initiative categories
 Tag        { id, name, color, icon? }                       # board vocabulary, optional icon
 Board      { id, name, band: team|program|portfolio, description,
-             linkedWorkflows?, initiativeCategories?, tags?, ... }
+             boardCategoryId?, labelIds?, linkedWorkflows?, initiativeCategories?, tags?, ... }
 BoardFlow  { id, boardId, kind: cards|initiatives|discovery, name, order,
              description?, color?, icon? }                  # one lane tree each
 Lane       { id, boardId, flowId, parentId, order, name,     # recursive tree, inside one flow
@@ -114,6 +116,11 @@ Attachment { id, itemId, fileName, contentType, size, sha256?, createdAt, create
     (sub-lanes inherit it); dependency state is arithmetic over two cells.
   - attribution never counts as work.
 - **Placement is explicit but many-to-many.** One placement record per board.
+- **Categories organize boards; labels add context.** `boardCategories` and `boardLabels` are
+  workspace vocabulary lists; a board has at most one `boardCategoryId` (missing or stale reads as
+  **Uncategorized**) and many deduped `labelIds` (unknown ids ignored). Deleting a category returns its
+  boards to Uncategorized; deleting a label removes it from boards. Definitions travel in the workspace
+  vocabulary document and assignments in the board design document.
 - **Templates describe cards flows.** `TemplateFlow { key, kind, name, order }` and
   `TemplateLane.flowKey`; the initiatives flow a board starts with is the standard one and is never
   captured. A template lane carries the same Queue/Active `kind?` as a board lane — unmarked lanes

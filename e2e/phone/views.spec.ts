@@ -215,7 +215,7 @@ test('home', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
   await inWindow(page.getByRole('button', { name: 'New board' }), 'New board')
   await inWindow(page.getByRole('button', { name: /Import board/ }), 'Import board')
-  await inWindow(page.getByRole('searchbox', { name: 'Search boards' }).or(page.getByRole('textbox', { name: 'Search boards' })), 'the search field')
+  await expect(page.locator('[data-home-rail]')).toBeVisible()
 
   const broken = await page.locator('[data-home-actions] button').evaluateAll((buttons) =>
     buttons
@@ -236,19 +236,53 @@ test('home', async ({ page }) => {
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 })
 
-test("a board's description by touch", async ({ page }) => {
+test('home rail, selections, favourites and templates work by touch', async ({ page }) => {
   await page.goto('/app?view=boards')
-  const trigger = page.locator('[data-board-description="b-atlas"]')
-  const text = page.getByText('Team Atlas’s own flow', { exact: false })
-  await expect(text).toBeHidden()
-  await trigger.tap()
-  await expect(text).toBeVisible()
-  await trigger.tap()
-  await expect(text).toBeHidden()
-  await trigger.tap()
-  await expect(text).toBeVisible()
-  await page.getByRole('heading', { name: 'Workspace Home' }).tap()
-  await expect(text).toBeHidden()
+  const rail = page.locator('[data-home-rail]')
+  const allBoards = page.locator('section[aria-labelledby="home-all-boards"]')
+
+  await rail.getByRole('button', { name: /^Engineering/ }).tap()
+  await expect(page).toHaveURL(/category=cat-engineering/)
+  await expect(page.locator('[data-home-title]')).toHaveText('Engineering')
+  await expect(allBoards.locator('[data-board-card="b-atlas"]')).toBeVisible()
+  await expect(allBoards.locator('[data-board-card="b-strategy"]')).toHaveCount(0)
+  expect(await smallTargets(page)).toEqual([])
+  expect(await smallFields(page)).toEqual([])
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+
+  await rail.getByRole('button', { name: /^Customer-facing/ }).tap()
+  await expect(page).toHaveURL(/label=label-customer-facing/)
+  await expect(page.locator('[data-home-title]')).toHaveText('Customer-facing')
+  await expect(allBoards.locator('[data-board-card="b-atlas"]')).toBeVisible()
+  await expect(allBoards.locator('[data-board-card="b-nova"]')).toHaveCount(0)
+  expect(await smallTargets(page)).toEqual([])
+
+  await rail.getByRole('button', { name: /^All boards/ }).tap()
+  await expect(page.locator('[data-home-title]')).toHaveText('Workspace Home')
+  await expect(allBoards.locator('[data-board-card="b-nova"]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'List', exact: true })).toHaveCount(0)
+
+  await allBoards.getByRole('button', { name: 'Add Team Atlas to favourites' }).tap()
+  await expect(page.locator('[data-favourites]')).toBeVisible()
+  expect(await smallTargets(page)).toEqual([])
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+
+  await rail.getByRole('button', { name: /^Templates/ }).tap()
+  await expect(page.getByRole('heading', { name: 'Board templates' })).toBeVisible()
+  expect(await smallTargets(page)).toEqual([])
+  expect(await smallFields(page)).toEqual([])
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  const card = page.locator('[data-template-card="tpl-upstream-kanban"]')
+  await card.getByRole('button', { name: 'Upstream Kanban', exact: true }).tap()
+  const preview = page.getByRole('dialog', { name: 'Template: Upstream Kanban' })
+  await expect(preview).toBeVisible()
+  await preview.getByRole('button', { name: 'Use template' }).tap()
+  await expect(page.getByRole('dialog', { name: 'New board from template' })).toBeVisible()
+})
+
+test("a board's description is on its card on a phone", async ({ page }) => {
+  await page.goto('/app?view=boards')
+  await expect(page.locator('[data-board-card="b-atlas"]')).toContainText('Team Atlas’s own flow')
 })
 
 test("a column's info by touch", async ({ page }) => {
@@ -406,7 +440,24 @@ const SCREENS: Screen[] = [
     name: 'home templates',
     open: async (page) => {
       await page.goto('/app?view=boards')
-      await page.getByRole('tab', { name: /Templates/ }).tap()
+      await page.locator('[data-home-rail]').getByRole('button', { name: /^Templates/ }).tap()
+      await expect(page.getByRole('heading', { name: 'Board templates' })).toBeVisible()
+    },
+  },
+  {
+    name: 'today',
+    open: async (page) => {
+      await page.goto('/app?view=today')
+      await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+      await page.waitForLoadState('networkidle')
+    },
+  },
+  {
+    name: 'files',
+    open: async (page) => {
+      await page.goto('/app?view=files')
+      await expect(page.getByRole('heading', { name: 'Files', exact: true })).toBeVisible()
+      await page.waitForLoadState('networkidle')
     },
   },
   ...['snapshots', 'data'].map((tab) => ({

@@ -256,7 +256,7 @@ describe('discovery work stays out of delivery management readings', () => {
     expect(work.personNodeIds.some((id) => id.includes(person.id))).toBe(false)
     expect(after.initiatives.some((node) => node.kind === 'initiative' && node.itemId === option.id)).toBe(false)
     const discovery = after.initiatives.find((node) => node.kind === 'discovery')!
-    expect(discovery.optionIds).toContain(option.id)
+    expect(discovery.options.some((entry) => entry.itemId === option.id)).toBe(true)
     expect(discovery.personNodeIds).toContain(`person:${person.id}`)
     expect(after.people.some((node) => node.personId === person.id)).toBe(true)
     expect(before.initiatives.some((node) => node.kind === 'initiative' && node.itemId === option.id)).toBe(false)

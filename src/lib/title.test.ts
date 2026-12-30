@@ -18,9 +18,9 @@ describe('what the document is called', () => {
 
   it('does not lead an organisation-level place with the board a person came from', () => {
     expect(titleFor({ view: 'boards', board: 'Team Atlas' })).toBe('Workspace Home · Kanban Toolkit')
-    expect(titleFor({ view: 'admin', board: 'Team Atlas' })).toBe('Admin · Kanban Toolkit')
+    expect(titleFor({ view: 'admin', board: 'Team Atlas' })).toBe('Workspace settings · Kanban Toolkit')
     expect(headingFor({ view: 'boards', board: 'Team Atlas' })).toBe('Workspace Home')
-    expect(headingFor({ view: 'admin', board: 'Team Atlas' })).toBe('Admin')
+    expect(headingFor({ view: 'admin', board: 'Team Atlas' })).toBe('Workspace settings')
   })
 
   it('says a repeated name once', () => {

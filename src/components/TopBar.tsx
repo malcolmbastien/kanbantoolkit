@@ -136,10 +136,10 @@ const WIDE_VIEW: Record<
   discovery: { title: 'Discovery — this board’s discovery flow', lit: 'border-amber-300 bg-amber-50 text-amber-800' },
   'end-to-end': { title: 'End-to-end — this board’s discovery and delivery, read-only', lit: 'border-emerald-300 bg-emerald-50 text-emerald-700' },
   dashboard: {
-    title: "Dashboard — this board's initiatives at a glance",
+    title: 'Dashboard — this board at a glance',
     lit: 'border-violet-300 bg-violet-50 text-violet-700',
     group: 'Analyze',
-    description: 'Initiatives at a glance',
+    description: 'This board at a glance',
   },
   timeline: {
     title: "Timeline — this board's initiatives over time",
@@ -151,13 +151,13 @@ const WIDE_VIEW: Record<
     title: 'Planning — initiative delivery history and forecasts',
     lit: 'border-fuchsia-300 bg-fuchsia-50 text-fuchsia-700',
     group: 'Analyze',
-    description: 'Delivery history and forecasts',
+    description: 'Initiative delivery history and forecasts',
   },
   flow: {
-    title: 'Flow — delivery readings from recorded history',
+    title: 'Flow — card flow through the board',
     lit: 'border-sky-300 bg-sky-50 text-sky-700',
     group: 'Analyze',
-    description: 'Delivery readings from recorded history',
+    description: 'Card flow through the board',
   },
   workmap: {
     title: "Work map — who's working on what across this team",
@@ -166,16 +166,16 @@ const WIDE_VIEW: Record<
     description: "Who's working on what across this team",
   },
   archive: {
-    title: 'Archive — filed-away items, still searchable',
+    title: 'Archive — filed-away items',
     lit: 'border-amber-300 bg-amber-50 text-amber-700',
     group: 'Explore',
-    description: 'Filed-away items, still searchable',
+    description: 'Filed-away items',
   },
   search: {
-    title: "Search — this board's live work",
+    title: 'Search — find work on this board',
     lit: 'border-indigo-300 bg-indigo-50 text-indigo-700',
     group: 'Explore',
-    description: "This board's live work",
+    description: 'Find work on this board',
   },
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Building2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /**
@@ -14,8 +15,9 @@ import { cn } from '@/lib/utils'
 
 const FIELD =
   'rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
-const LABEL = 'block text-micro font-semibold uppercase tracking-wide text-slate-500'
-const BUTTON = 'rounded-md border border-slate-200 px-2 py-1 text-meta font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40'
+const LABEL = 'block text-micro font-semibold uppercase tracking-wide text-slate-600'
+const BUTTON =
+  'tap rounded-md bg-solid-indigo-600 px-2.5 py-1 text-meta font-semibold text-white transition hover:bg-solid-indigo-500 disabled:opacity-40'
 
 export function WorkspacePanel() {
   const [name, setName] = useState('')
@@ -72,17 +74,26 @@ export function WorkspacePanel() {
   if (error) return null
 
   return (
-    <section className="rounded-xl bg-surface p-4 ring-1 ring-slate-200">
-      <h2 className="text-body font-semibold text-slate-900">This workspace</h2>
-      <p className="mt-0.5 text-meta text-slate-600">
+    <section data-workspace-panel className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
+      <header className="flex items-center gap-2">
+        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-indigo-50 text-indigo-700">
+          <Building2 size={12} />
+        </span>
+        <h2 className="text-body font-semibold text-slate-900">This workspace</h2>
+      </header>
+      <p className="mt-1 text-meta text-slate-600">
         Its name. An administrator of this workspace sees this; an instance administrator sees the
-        rest of Admin beside it.
+        rest of Workspace settings beside it.
       </p>
 
-      <div className="mt-2 flex flex-wrap items-end gap-2">
+      <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className={LABEL}>
           Name
-          <input value={name} onChange={(event) => setName(event.target.value)} className={cn(FIELD, 'mt-1 block w-56')} />
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className={cn(FIELD, 'mt-1 block h-8 w-64')}
+          />
         </label>
         <button onClick={() => void save()} disabled={busy || !name.trim()} className={BUTTON}>
           Save
@@ -90,7 +101,12 @@ export function WorkspacePanel() {
       </div>
 
       {message && (
-        <p className={cn('mt-3 rounded-md px-2 py-1 text-meta', message.tone === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800')}>
+        <p
+          className={cn(
+            'mt-3 rounded-md px-2 py-1 text-meta',
+            message.tone === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800',
+          )}
+        >
           {message.text}
         </p>
       )}

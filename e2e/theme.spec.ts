@@ -243,7 +243,7 @@ test('the appearance is not the workspace: a reset keeps it and an export does n
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
 
   await page.getByRole('button', { name: 'Kanban Toolkit' }).click()
-  await page.getByRole('button', { name: 'Workspace data' }).click()
+  await page.getByRole('button', { name: 'Workspace settings' }).click()
   await page.getByRole('tab', { name: 'Workspace data' }).click()
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export' }).click()

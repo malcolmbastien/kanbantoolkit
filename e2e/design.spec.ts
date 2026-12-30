@@ -44,7 +44,7 @@ test('an open board design closes the board switcher and asks before leaving for
   // Confirming discards the draft and opens the workspace home.
   await page.getByTitle('Workspace home').click()
   await dialog.getByRole('button', { name: 'Discard', exact: true }).click()
-  await expect(page.getByRole('tablist', { name: 'Workspace home sections' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Workspace home sections' })).toBeVisible()
 })
 
 test('Save waits for a real change, and for the way back', async ({ page }) => {

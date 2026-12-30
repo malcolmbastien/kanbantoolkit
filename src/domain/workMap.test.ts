@@ -139,6 +139,7 @@ describe('buildWorkMap', () => {
     const deliveryCard = item('card-one', 'Delivery card', 't-story', { assignees: ['u-riley'] })
     const optionA = item('opt-a', 'Option A', 't-story', { assignees: ['u-diego'] })
     const optionB = item('opt-b', 'Option B', 't-none', { assignees: ['u-diego', 'u-riley'] })
+    const optionC = item('opt-c', 'Option C', 't-story')
     const archivedOption = item('opt-old', 'Archived option', 't-story', { assignees: ['u-nobody'], archived: true })
     const subOption = item('opt-sub', 'Sub option', 't-subtask', { assignees: ['u-nobody'] })
     const otherOption = item('opt-other', 'Other board option', 't-story', { assignees: ['u-nobody'] })
@@ -148,13 +149,14 @@ describe('buildWorkMap', () => {
     })
     const built = buildWorkMap({
       boardId: 'b-atlas',
-      items: [initiative, deliveryCard, optionA, optionB, archivedOption, subOption, otherOption],
+      items: [initiative, deliveryCard, optionA, optionB, optionC, archivedOption, subOption, otherOption],
       edges: [edge('init-one', 'card-one'), edge('init-one', 'opt-a')],
       placements: [
         place('init-one'),
         place('card-one'),
         placeIn('opt-a', 'l-explore'),
         placeIn('opt-b', 'l-ready'),
+        placeIn('opt-c', 'l-ideas'),
         placeIn('opt-old', 'l-ideas'),
         placeIn('opt-sub', 'l-ideas'),
         placeIn('opt-other', 'l-ideas', 'b-nova'),
@@ -167,7 +169,11 @@ describe('buildWorkMap', () => {
     const discovery = discoveryWorkNode(built)!
     expect(discovery.id).toBe(discoveryWorkNodeId('b-atlas'))
     expect(discovery.title).toBe('Discovery')
-    expect(discovery.optionIds).toEqual(['opt-a', 'opt-b'])
+    expect(discovery.options).toEqual([
+      { itemId: 'opt-a', title: 'Option A', stage: 'explore', personNodeIds: ['person:u-diego'] },
+      { itemId: 'opt-b', title: 'Option B', stage: 'readyToCommit', personNodeIds: ['person:u-diego', 'person:u-riley'] },
+      { itemId: 'opt-c', title: 'Option C', stage: 'ideas', personNodeIds: [] },
+    ])
     expect(peopleOnWork(built, discovery.id).map((person) => person.personId)).toEqual(['u-diego', 'u-riley'])
     expect(new Set(discovery.personNodeIds).size).toBe(discovery.personNodeIds.length)
     // A discovery option decomposed under an initiative does not attach its people to the

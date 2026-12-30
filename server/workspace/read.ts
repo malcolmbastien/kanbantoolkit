@@ -14,7 +14,9 @@ import type { SavedFilter } from '../../src/domain/filters'
 import type {
   Board,
   BoardBand,
+  BoardCategory,
   BoardFlow,
+  BoardLabel,
   BoardTemplate,
   BoardWorkflowLink,
   ChecklistEntry,
@@ -131,7 +133,21 @@ export function boardFromRow(row: Record<string, unknown>): Board {
   if (dropLane !== undefined) board.defaultDropLaneId = dropLane
   const enforcement = maybeText(row.wip_enforcement)
   if (enforcement !== undefined) board.wipEnforcement = enforcement as Board['wipEnforcement']
+  const boardCategoryId = maybeText(row.board_category_id)
+  if (boardCategoryId !== undefined && boardCategoryId.length > 0) board.boardCategoryId = boardCategoryId
+  const labelIds = parse<string[]>(row.label_ids)
+  if (Array.isArray(labelIds) && labelIds.length > 0) board.labelIds = [...new Set(labelIds.filter((id) => typeof id === 'string'))]
   return board
+}
+
+async function readBoardCategories(db: Database, workspaceId: string): Promise<BoardCategory[]> {
+  const rows = await db.all<Row>('SELECT * FROM board_categories WHERE workspace_id = ?1 ORDER BY position, id', [workspaceId])
+  return rows.map((row) => ({ id: text(row.id), name: text(row.name) }))
+}
+
+async function readBoardLabels(db: Database, workspaceId: string): Promise<BoardLabel[]> {
+  const rows = await db.all<Row>('SELECT * FROM board_labels WHERE workspace_id = ?1 ORDER BY position, id', [workspaceId])
+  return rows.map((row) => ({ id: text(row.id), name: text(row.name), color: text(row.color) || '#64748b' }))
 }
 
 async function readFlows(db: Database, workspaceId: string): Promise<BoardFlow[]> {
@@ -616,28 +632,61 @@ export async function readWorkspace(
   workspaceId: string = WORKSPACE_ROW,
   options: ReadOptions = {},
 ): Promise<Workspace> {
-  const [settings, boards, lanes, flows, items, placements, edges, links, periods, objectives, keyResults, boardTemplates, users, issueTypes] =
-    await Promise.all([
-      readSettings(db, workspaceId),
-      readBoards(db, workspaceId),
-      readLanes(db, workspaceId),
-      readFlows(db, workspaceId),
-      readItems(db, workspaceId, options.history !== false),
-      db.all<Row>('SELECT * FROM placements WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
-      db.all<Row>('SELECT * FROM edges WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
-      db.all<Row>('SELECT * FROM links WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
-      db.all<Row>('SELECT * FROM periods WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
-      db.all<Row>('SELECT * FROM objectives WHERE workspace_id = ?1 ORDER BY position, id', [workspaceId]),
-      db.all<Row>('SELECT * FROM key_results WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
-      readTemplates(db, workspaceId),
-      readUsers(db, workspaceId),
-      db.all<Row>('SELECT * FROM issue_types WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
-    ])
+  const [
+    settings,
+    boards,
+    boardCategories,
+    boardLabels,
+    lanes,
+    flows,
+    items,
+    placements,
+    edges,
+    links,
+    periods,
+    objectives,
+    keyResults,
+    boardTemplates,
+    users,
+    issueTypes,
+  ] = await Promise.all([
+    readSettings(db, workspaceId),
+    readBoards(db, workspaceId),
+    readBoardCategories(db, workspaceId),
+    readBoardLabels(db, workspaceId),
+    readLanes(db, workspaceId),
+    readFlows(db, workspaceId),
+    readItems(db, workspaceId, options.history !== false),
+    db.all<Row>('SELECT * FROM placements WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
+    db.all<Row>('SELECT * FROM edges WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
+    db.all<Row>('SELECT * FROM links WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
+    db.all<Row>('SELECT * FROM periods WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
+    db.all<Row>('SELECT * FROM objectives WHERE workspace_id = ?1 ORDER BY position, id', [workspaceId]),
+    db.all<Row>('SELECT * FROM key_results WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
+    readTemplates(db, workspaceId),
+    readUsers(db, workspaceId),
+    db.all<Row>('SELECT * FROM issue_types WHERE workspace_id = ?1 ORDER BY id', [workspaceId]),
+  ])
+
+  const liveCategories = new Set(boardCategories.map((category) => category.id))
+  const liveLabels = new Set(boardLabels.map((label) => label.id))
+  const normalBoards = boards.map((board) => {
+    const next: Board = { ...board }
+    if (next.boardCategoryId && !liveCategories.has(next.boardCategoryId)) delete next.boardCategoryId
+    if (next.labelIds) {
+      const kept = [...new Set(next.labelIds.filter((id) => liveLabels.has(id)))]
+      if (kept.length > 0) next.labelIds = kept
+      else delete next.labelIds
+    }
+    return next
+  })
 
   return {
     ...settings,
     users,
     issueTypes: issueTypes.map(issueTypeFrom),
+    boardCategories,
+    boardLabels,
     items,
     edges: edges.map(edgeFrom),
     links: links.map(linkFrom),
@@ -664,7 +713,7 @@ export async function readWorkspace(
       (row): KeyResult => ({ id: text(row.id), objectiveId: text(row.objective_id), title: text(row.title) }),
     ),
     boardTemplates,
-    boards,
+    boards: normalBoards,
     flows,
     lanes,
     placements: placements.map(placementFrom),

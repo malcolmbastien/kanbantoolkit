@@ -36,7 +36,8 @@ const saved = (page: Page, marker: string) =>
 
 const home = async (page: Page, tab: 'Boards' | 'Templates') => {
   await page.goto(`${ORIGIN}/app?view=boards`)
-  await page.getByRole('tab', { name: new RegExp(tab) }).click()
+  const rail = page.locator('[data-home-rail]')
+  await rail.getByRole('button', { name: tab === 'Templates' ? /^Templates/ : /^All boards/ }).click()
 }
 
 test('a type, a template and an objective outlive the browser', async ({ page }) => {
@@ -227,7 +228,7 @@ test('a viewer is offered nothing that writes, and the server refuses it anyway'
 
   // An invitation, as a viewer.
   await page.goto(`${ORIGIN}/app?view=boards`)
-  await page.getByRole('button', { name: /^Admin/ }).click()
+  await page.getByRole('button', { name: /^Workspace settings/ }).click()
   await page.getByRole('tab', { name: 'Invitations' }).click()
   await page.getByRole('button', { name: 'Invite' }).click()
   const dialog = page.getByRole('dialog', { name: 'Invite somebody' })

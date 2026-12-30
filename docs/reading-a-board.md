@@ -229,7 +229,7 @@ A delivery card with no initiative ancestor on this board contributes nothing, s
 works on such cards does not appear; cards never become nodes. Individual discovery options never
 become nodes either: everyone assigned to a live discovery option on the board connects once to the
 single Discovery group, so discovery-only contributors are still on the map without one node per
-option and without option titles. Archived work is left out, repeated assignments make one
+option and without option titles on the map or list card. Archived work is left out, repeated assignments make one
 connection, and an account missing from the directory reads **Former member**. The graph is derived
 from the workspace's existing items, placements, assignments and decomposition edges — there is no
 Work map table, field, migration or saved layout.
@@ -250,8 +250,10 @@ Work map table, field, migration or saved layout.
   shape options, or, for an initiative, shows **Everyone involved** — the same
   reading as the Relationships tab, with each person's work beneath their name and unassigned leaf
   work under **Unassigned**. Selecting the Discovery group names it with its people and live option
-  count and lists each connected person as a selectable node, with no option titles and no **Open
-  initiative** action. Selecting a listed person who is on the map switches to their links.
+  count, lists each connected person as a selectable node with their assigned live options beneath
+  their name (title and stage, in placement order), gathers live options with nobody assigned under
+  **Unassigned**, and offers no **Open initiative** action. Selecting a listed person who is on the
+  map switches to their links.
   A selected initiative's **Open initiative** action opens its full item drawer beside the map
   without losing the selection or the Work map reading. The graph can be panned by dragging — including a right-button drag from
   anywhere on the canvas, even over a node — zoomed by wheel, pinch or the zoom buttons, and fit
@@ -496,13 +498,14 @@ wraps onto more lines when it is long, and an untyped card leaves no blank band 
 chip.
 
 - **Overview** opens with a compact **Details** summary at the top: status and column, priority,
-  type for a card, parent, people, and — when set — tags, target window, due date, external link
-  and the creator.
+  type for a card, parent, people, and — when set — tags, target window, due date and external
+  link.
   When the due chip reads a relative day — how many days overdue, due today or due in N days — the
   summary shows the absolute due date beside it as well.
   The summary shows only populated facts; **Expand** / **Collapse** replaces it with the editable
-  version of those facts in the same order and labels, plus unset fields, with nothing repeated. The
-  fields keep their order: status and column, priority and type sharing a
+  version of those facts in the same order and labels, plus unset fields and the read-only
+  **Created by** record, with nothing repeated. The creator is never shown in the collapsed
+  summary. The fields keep their order: status and column, priority and type sharing a
   row, parent, people, tags, target start and target end, due date, external link and the
   creator. Description (a rich editor with a formatting toolbar and Markdown shortcuts),
   sub-tasks, exit criteria and files follow directly below the Details card. Chips, warning labels and other controls do not select their

@@ -107,10 +107,17 @@ export function readDesign(
   }
 
   const boards = rows<Board>(raw.boards, 200).map((board) => {
-    // A portfolio links no workflows: drop any stale links from an older client before storing.
-    if (board.band !== 'portfolio' || board.linkedWorkflows === undefined) return board
     const normalized = { ...board }
-    delete normalized.linkedWorkflows
+    // A portfolio links no workflows: drop any stale links from an older client before storing.
+    if (normalized.band === 'portfolio') delete normalized.linkedWorkflows
+    if (typeof normalized.boardCategoryId !== 'string' || !normalized.boardCategoryId.trim()) delete normalized.boardCategoryId
+    if (Array.isArray(normalized.labelIds)) {
+      const ids = [...new Set(normalized.labelIds.filter((id): id is string => typeof id === 'string' && id.length > 0))]
+      if (ids.length > 0) normalized.labelIds = ids
+      else delete normalized.labelIds
+    } else {
+      delete normalized.labelIds
+    }
     return normalized
   })
   const boardIds = new Set(boards.map((board) => board.id))
@@ -191,8 +198,9 @@ export async function writeDesign(
   for (const [index, board] of design.boards.entries()) {
     statements.push({
       sql: `INSERT OR REPLACE INTO boards (id, workspace_id, name, band, description, archived, archived_at,
-              linked_workflows, default_card_type_id, default_drop_lane_id, wip_enforcement, position)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
+              linked_workflows, default_card_type_id, default_drop_lane_id, wip_enforcement,
+              board_category_id, label_ids, position)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)`,
       params: [
         board.id,
         workspaceId,
@@ -207,6 +215,8 @@ export async function writeDesign(
         board.defaultCardTypeId ?? null,
         board.defaultDropLaneId ?? null,
         board.wipEnforcement ?? 'visualize',
+        board.boardCategoryId ?? null,
+        board.labelIds?.length ? JSON.stringify([...new Set(board.labelIds)]) : null,
         index,
       ],
     })

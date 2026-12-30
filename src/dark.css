@@ -62,6 +62,25 @@
     --color-surface: oklch(0.30 0.022 258);
     --color-ground: oklch(0.185 0.02 258);
     --color-scrim: oklch(0.08 0.015 258);
+    --color-home-canvas: oklch(0.205 0.022 258);
+    --color-home-rail: oklch(0.245 0.024 258);
+    --color-home-favorite: oklch(0.245 0.035 85);
+    --color-home-favorite-border: oklch(0.38 0.06 85);
+    --color-home-team: #34d399;
+    --color-home-program: #38bdf8;
+    --color-home-portfolio: #a78bfa;
+    --color-home-cell-blocked: oklch(0.26 0.04 20);
+    --color-home-cell-waiting: oklch(0.255 0.035 80);
+    --color-home-cell-discovery: oklch(0.265 0.045 80);
+    --color-home-cell-success: oklch(0.25 0.04 155);
+    --color-home-cell-risk: oklch(0.26 0.045 20);
+    --color-template-paper: #1d4f86;
+    --color-template-paper-deep: #163e6b;
+    --color-template-grid: rgba(186, 230, 253, 0.18);
+    --color-template-line: rgba(186, 230, 253, 0.55);
+    --color-template-ink: #f0f9ff;
+    --color-template-muted: #dbeafe;
+    --color-template-accent: #fde68a;
 
     --color-initiative-committed-surface: oklch(0.220 0.045 259.8);
     --color-initiative-committed-header: oklch(0.285 0.060 259.8);

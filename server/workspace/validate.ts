@@ -8,7 +8,9 @@
 
 import type {
   Board,
+  BoardCategory,
   BoardFlow,
+  BoardLabel,
   BoardTemplate,
   ChecklistEntry,
   CriterionCheck,
@@ -314,6 +316,23 @@ export function parseWorkspace(input: unknown): Workspace | null {
     objectives: rows<Objective>(raw.objectives, 2_000),
     keyResults: rows<KeyResult>(raw.keyResults, 5_000),
     boardTemplates: rows<BoardTemplate>(raw.boardTemplates, 200),
+    boardCategories: rows<BoardCategory>(raw.boardCategories, 100)
+      .filter(
+        (category) =>
+          typeof category.id === 'string' &&
+          typeof category.name === 'string' &&
+          category.name.trim().length > 0 &&
+          category.name.trim().toLowerCase() !== 'unfiled' &&
+          category.id !== 'unfiled',
+      )
+      .map((category) => ({ id: category.id, name: category.name.trim().slice(0, LIMITS.title) })),
+    boardLabels: rows<BoardLabel>(raw.boardLabels, 200)
+      .filter((label) => typeof label.id === 'string' && typeof label.name === 'string' && label.name.trim().length > 0)
+      .map((label) => ({
+        id: label.id,
+        name: label.name.trim().slice(0, LIMITS.title),
+        color: typeof label.color === 'string' && label.color.trim() ? label.color.trim().slice(0, 30) : '#64748b',
+      })),
     savedFilters: Array.isArray(raw.savedFilters) ? raw.savedFilters.slice(0, 200) : [],
     collapsedLanes:
       raw.collapsedLanes && typeof raw.collapsedLanes === 'object' && !Array.isArray(raw.collapsedLanes)
@@ -332,7 +351,15 @@ export function parseWorkspace(input: unknown): Workspace | null {
  * ------------------------------------------------------------------ */
 
 /** The ceilings a vocabulary document may not exceed — the workspace parser's own. */
-export const VOCABULARY_LIMITS = { issueTypes: 500, boardTemplates: 200, periods: 500, objectives: 2_000, keyResults: 5_000 } as const
+export const VOCABULARY_LIMITS = {
+  issueTypes: 500,
+  boardTemplates: 200,
+  boardCategories: 100,
+  boardLabels: 200,
+  periods: 500,
+  objectives: 2_000,
+  keyResults: 5_000,
+} as const
 
 const rowId = (row: unknown): string | undefined =>
   row && typeof row === 'object' && typeof (row as Record<string, unknown>).id === 'string'
@@ -579,6 +606,17 @@ export const canonicalKeyResult = (result: KeyResult): KeyResult => ({
   title: result.title,
 })
 
+export const canonicalBoardCategory = (category: BoardCategory): BoardCategory => ({
+  id: category.id,
+  name: category.name,
+})
+
+export const canonicalBoardLabel = (label: BoardLabel): BoardLabel => ({
+  id: label.id,
+  name: label.name,
+  color: label.color,
+})
+
 /**
  * The workspace's words, as the app writes them.
  *
@@ -592,10 +630,12 @@ export function parseVocabulary(input: unknown): Vocabulary | null {
 
   const issueTypesRaw = vocabularyRows(raw.issueTypes, VOCABULARY_LIMITS.issueTypes)
   const templatesRaw = vocabularyRows(raw.boardTemplates, VOCABULARY_LIMITS.boardTemplates)
+  const categoriesRaw = vocabularyRows(raw.boardCategories ?? [], VOCABULARY_LIMITS.boardCategories)
+  const labelsRaw = vocabularyRows(raw.boardLabels ?? [], VOCABULARY_LIMITS.boardLabels)
   const periodsRaw = vocabularyRows(raw.periods, VOCABULARY_LIMITS.periods)
   const objectivesRaw = vocabularyRows(raw.objectives, VOCABULARY_LIMITS.objectives)
   const keyResultsRaw = vocabularyRows(raw.keyResults, VOCABULARY_LIMITS.keyResults)
-  if (!issueTypesRaw || !templatesRaw || !periodsRaw || !objectivesRaw || !keyResultsRaw) return null
+  if (!issueTypesRaw || !templatesRaw || !categoriesRaw || !labelsRaw || !periodsRaw || !objectivesRaw || !keyResultsRaw) return null
 
   const issueTypes = issueTypesRaw.map(parseIssueType)
   const boardTemplates = templatesRaw.map(parseTemplate)
@@ -604,10 +644,26 @@ export function parseVocabulary(input: unknown): Vocabulary | null {
   const keyResults = keyResultsRaw.map(parseKeyResult)
   if (issueTypes.some((t) => t === null) || boardTemplates.some((t) => t === null)) return null
   if (periods.some((p) => p === null) || objectives.some((o) => o === null) || keyResults.some((k) => k === null)) return null
+  const boardCategories: BoardCategory[] = []
+  for (const row of categoriesRaw) {
+    const id = requiredText(row.id, LIMITS.id)
+    const name = requiredText(row.name, LIMITS.title)
+    if (!id || !name || id === 'unfiled' || name.toLowerCase() === 'unfiled') return null
+    boardCategories.push({ id, name })
+  }
+  const boardLabels: BoardLabel[] = []
+  for (const row of labelsRaw) {
+    const id = requiredText(row.id, LIMITS.id)
+    const name = requiredText(row.name, LIMITS.title)
+    if (!id || !name) return null
+    boardLabels.push({ id, name, color: text(row.color, 20) || '#64748b' })
+  }
 
   return {
     issueTypes: (issueTypes as IssueType[]).map(canonicalIssueType),
     boardTemplates: (boardTemplates as BoardTemplate[]).map(canonicalTemplate),
+    boardCategories: boardCategories.map(canonicalBoardCategory),
+    boardLabels: boardLabels.map(canonicalBoardLabel),
     periods: (periods as Period[]).map(canonicalPeriod),
     objectives: (objectives as Objective[]).map(canonicalObjective),
     keyResults: (keyResults as KeyResult[]).map(canonicalKeyResult),

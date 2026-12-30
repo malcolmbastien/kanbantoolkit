@@ -283,7 +283,7 @@ test('an administrator sees the people, and cannot close their own door', async 
 
   // Through the workspace, which is the only way in — and the way a person actually arrives.
   await page.goto(`${SELF_HOSTED}/app?view=boards`)
-  await page.getByRole('button', { name: /^Admin/ }).click()
+  await page.getByRole('button', { name: /^Workspace settings/ }).click()
 
   // The sections are tabs. People is the one list where the workspace's members and the instance's
   // people meet: a role is changed there, not in a second table beside it.
@@ -311,7 +311,7 @@ test('an administrator sees the people, and cannot close their own door', async 
 test('an administrator makes an invitation link, and takes it back', async ({ page }) => {
   await signInOnInstance(page, SELF_HOSTED, MAYA)
   await page.goto(`${SELF_HOSTED}/app?view=boards`)
-  await page.getByRole('button', { name: /^Admin/ }).click()
+  await page.getByRole('button', { name: /^Workspace settings/ }).click()
   await page.getByRole('tab', { name: 'Invitations' }).click()
   await expect(page.getByRole('heading', { name: 'Invitations' })).toBeVisible()
 
@@ -342,7 +342,7 @@ test('an administrator makes an invitation link, and takes it back', async ({ pa
 test('a listed domain is a door, the selection is judged whole, and the directory leaves as a file', async ({ page, browser }) => {
   await signInOnInstance(page, SELF_HOSTED, MAYA)
   await page.goto(`${SELF_HOSTED}/app?view=boards`)
-  await page.getByRole('button', { name: /^Admin/ }).click()
+  await page.getByRole('button', { name: /^Workspace settings/ }).click()
 
   // The list is a door, set through the API: Admin no longer has an Access tab.
   expect(
@@ -385,7 +385,7 @@ test('a listed domain is a door, the selection is judged whole, and the director
 
   // And the selection, which the server judges whole: the person just admitted can be closed out.
   await page.goto(`${SELF_HOSTED}/app?view=boards`)
-  await page.getByRole('button', { name: /^Admin/ }).click()
+  await page.getByRole('button', { name: /^Workspace settings/ }).click()
   await page.getByRole('tab', { name: 'People' }).click()
   const list = page.locator('section').filter({ has: page.getByRole('heading', { name: 'People' }) })
   await expect(list.getByRole('cell', { name: /robin@trials\.example/ })).toBeVisible()
@@ -541,10 +541,10 @@ test('Admin leaves the board, and the profile stays at the right of the bar', as
 
   // Admin belongs to the organisation, not to the board that was in front: the board's
   // navigation and its way back are both gone, and the logo is how a person goes home.
-  await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Workspace settings', exact: true })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Board navigation' })).toHaveCount(0)
   await expect(page.getByTitle('Back to every board in the organisation')).toHaveCount(0)
-  await expect.poll(() => page.title()).toBe('Admin · Kanban Toolkit')
+  await expect.poll(() => page.title()).toBe('Workspace settings · Kanban Toolkit')
 
   const bar = page.locator('[data-top-bar]')
   const profile = page.getByRole('button', { name: /Maya Blake/ })

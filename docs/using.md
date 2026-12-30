@@ -5,16 +5,23 @@ This page covers the application from the outside: the workspace, a board, a car
 ## The workspace
 
 The **Kanban Toolkit** button at the top left — the column mark beside its name, the same mark the
-browser tab and public site use — returns to **Workspace Home**: every board in the organisation,
-grouped by type (team, program, portfolio), with a type filter and a search. The filter's Team,
-Program and Portfolio buttons wear each board type's own icon, in that type's colour. **New board**
-makes one. **Import board…** brings a Trello export, a Jira CSV or a plain CSV in as one new board,
-with a mapping and preview step for lists, people and types — [Importing a board](import.md)
-explains the files and what is created.
+browser tab and public site use — returns to **Workspace Home**: a dense, coloured board library
+with a left rail for **All boards**, **Today**, **Files**, **Templates**, **Categories** and
+**Labels**. Categories are org-structure groups (Engineering, Product, Design and so on), with
+**Uncategorized** first for boards without one; labels carry cross-team context. A board can have one
+category and many labels. Choosing a category or a label is a selection, not an additive filter:
+it replaces the **Workspace Home** title with its own name, shows the boards in that selection,
+and choosing another category or label replaces it; choosing the selected one again returns to
+Workspace Home. A title icon shows the kind of page — a grid for Workspace Home, a calendar for
+Today, a paperclip for Files, a building for a category, and a tag with the label's colour for a
+label. Categories and labels show their board counts beside them. **New board** makes one. **Import board…** brings a Trello export, a Jira CSV or a plain
+CSV in as one new board, with a mapping and preview step for lists, people and types —
+[Importing a board](import.md) explains the files and what is created.
 
-**Workspace Home** opens **Today** and **Files** (`view=today` and `view=files`) from their own
-**Workspace views** section below the header, apart from the board actions; they are not in the
-top bar, the command palette or the phone's **More** sheet. **Today**
+The same left rail stays on **Today**, **Files** and **Workspace settings** (`view=today`,
+`view=files` and `view=admin`), with the current place marked; choosing a category or label from
+another workspace view opens Workspace Home with that filter. Those places are not in the top bar,
+the command palette or the phone's **More** sheet. **Today**
 is the daily reading of the current person's assigned and watched work. **My work** uses the board Dashboard's
 **Needs attention** pattern with only the four signals Today needs: **Open cards**, **Due this
 week**, **Overdue** and **Blocked** as count tiles over an **Items to review** table (item,
@@ -29,12 +36,15 @@ opened most recently in this browser lead the view at the top, above **My work**
 — with no header count and no “more recent” row. It does not list workspace-wide deadlines or boards
 needing attention, and Watched updates carries no inbox unread controls. Under **My work** on a
 signed-out demo, pick whose work to show; on a signed-in instance it is the account's person.
-**Files** lists
-every attachment uploaded to a card in the workspace, newest first, with search by file, card or
-board. It is read-only: a file opens through the same signed download address, its card and board
-buttons go to the work, and **Copy link** copies the absolute attachment link. Uploading and
-deleting files stays on the card's **Files** section, and the view explains when the instance has no
-file storage.
+**Today**'s pulse reads as five tinted count cells above the review table, recent boards wear the
+same separate kind badges as Workspace Home, and Watched cards sits beside Watched updates. The
+sidebar Today entry carries the current person's all-issues count and a second red count for
+overdue or blocked issues.
+**Files** sits in the same shell and lists every attachment uploaded to a card in the workspace,
+newest first, with search by file, card or board and a count in the header and footer. It is
+read-only: a file opens through the same signed download address, its card and board buttons go to
+the work, and **Copy link** copies the absolute attachment link. Uploading and deleting files stays
+on the card's **Files** section, and the view explains when the instance has no file storage.
 
 <img src="img/guide/today-view.webp" alt="The Today view: Recent boards above My work with the All issues, Open cards, Due this week, Overdue and Blocked tiles, the review table, watched cards and watched updates" width="1100">
 
@@ -44,14 +54,21 @@ file storage.
 
 *Files is a read-only index of attachments across the workspace; opening a file goes through its signed download address.*
 
-Each board card on **Workspace Home** carries a quiet summary strip of its work: **open**,
-**blocked** and **waiting** counts with small marks, derived from the dashboard's attention rules;
-a board with nothing open says **Nothing open**. A **portfolio** card instead reads the objectives
-of the period the board opens on — the objective count and the non-zero health counts (on track,
-watch, at risk, no coverage) from that period's summary — so the card and the board cannot tell
-different stories. The rows above the band filter on Workspace Home
-are **yours**: a star on a board card keeps it under **Favourites**, and a favourite steps aside
-while you search the full list or read the templates. **Recent boards** live on **Today**, not here; they and Favourites are this browser's —
+Each board card on **Workspace Home** is compact and dense: a clear kind badge with icon and
+**Team**, **Program** or **Portfolio** words sits separate from the board title, the description
+has a fixed reserved area whether one is written or not, and the reading strip always shows the
+same factual fields. A work board shows **Open**, **Blocked**, **Waiting** and **Discovery**
+(including zeroes; discovery options never enter the delivery counts), while a **portfolio** card
+shows **Objectives**, **On track**, **Watch**, **At risk** and **No coverage** for the period it
+opens on. Cards carry only a favourite star and kebab; the footer names the category and labels.
+Board kinds keep one colour and icon everywhere: Team is emerald with Users, Program sky with
+Network and Portfolio violet with Layers. **Favorites** render as cards in a 2-column grid, while
+**All boards** is a 3-column card grid; there is no separate List view. Reading-cell labels wrap
+rather than clip, so **No coverage** always reads in full. The selected category or label and the
+board-type choice are saved in the address so reload and back restore them. **Templates** open with the page title **Templates** rather than a leftover category; their
+compact blueprint cards are a blue graph-paper sheet with an inset plate line, a
+**Template** label, flow/lane counts, a quiet **Open design** action and no repeated primary
+button or sidebar count. Favourites and **Recent boards** (which live on **Today**) are this browser's —
 they survive a reload and follow no one to another device.
 
 On a browser-only build, the browser holds the whole workspace and nothing is sent anywhere. On an
@@ -500,11 +517,11 @@ recorded as **Discarded** with any optional reason. Discovery options carry no d
 direction and no parent; organize them with types and tags until they are committed to delivery.
 Their card menu disables **Set parent…** and **Remove parent**, and the drawer omits **Parent** and
 **Dependencies** controls. **Overview** opens with a compact **Details** summary — status and column,
-priority, type for a card, parent, people and, when set, tags, target window, due date, external
-link and the creator — with **Expand** / **Collapse** turning that summary into the editable version
-of the same facts in the same order, plus any unset fields, with nothing repeated. When
-a due date is overdue, due today or due soon, the summary shows the date itself beside the relative
-due chip:
+priority, type for a card, parent, people and, when set, tags, target window, due date and external
+link — with **Expand** / **Collapse** turning that summary into the editable version
+of the same facts in the same order, plus any unset fields and the read-only creator, with nothing
+repeated. When a due date is overdue, due today or due soon, the summary shows the date itself
+beside the relative due chip:
 status and column, then priority and type sharing one row, then **Parent**, then people, tags,
 **Target start** and **Target end** side by side, the **Due** row beneath them (its label and
 explanation on the left, the date and its due or overdue chip in the right column under **Target
@@ -512,7 +529,8 @@ end**; a phone stacks it), an external link to where the work lives elsewhere an
 an initiative, status spans the row and priority shares the next with its category). The description (a rich editor with a
 formatting toolbar) follows directly below the Details card, then the sub-tasks, exit criteria and
 files. A tag or person chip is removed by its own
-X; pressing the chip's name leaves it in place. The creator is recorded and is not editable.
+X; pressing the chip's name leaves it in place. The creator is recorded and is not editable; it
+appears only when Details is expanded, never in the collapsed summary.
 **Target start** must be on or before **Target end**: only real calendar days are accepted, and a
 reversed pair is refused with a message beneath the fields while the previous value stays; the card
 menu and bulk bar apply the same rule. A due date before the plan is a warning, not an error:
@@ -541,7 +559,7 @@ provider mark beside it. At the top of
 **Flow & History**, a **Flow** section reduces the card's own time to three numbers — open or lead, cycle, and the current
 cell or delivery day.
 
-<img src="img/guide/card-drawer.webp" alt="The card drawer for Rebuild the signup form: type, title, Overview, Comments, Relationships and Flow & History tabs, and the collapsed Details summary with status and column, priority, type, parent, people and creator" width="420">
+<img src="img/guide/card-drawer.webp" alt="The card drawer for Rebuild the signup form: type, title, Overview, Comments, Relationships and Flow & History tabs, and the collapsed Details summary with status and column, priority, type, parent and people" width="420">
 
 *The side drawer, with the board still behind it: the fields in Overview, the conversation in
 Comments, the parent in Relationships, and the Flow reading and changes in Flow & History.*
@@ -776,7 +794,7 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
 - **Work map** — on a **team** board only, the board's live delivery initiatives mapped to the people
   assigned to them directly or through the cards that roll up beneath them, plus one **Discovery**
   group for people assigned to live discovery options on the board (never one node per option, and
-  option titles stay off the map). Cards stay on the board; a delivery card with no initiative
+  option titles stay off the map and list cards). Cards stay on the board; a delivery card with no initiative
   parent contributes nobody, and people only on such cards do not appear unless they also work in
   Discovery. Choose **Map** to see people, initiatives and Discovery as connected nodes, or
   **List** for the same reading grouped by initiative with Discovery as one full-width card at the
@@ -787,7 +805,9 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   at the end. A person's inspector groups the initiatives they are connected to, with Discovery as
   one row carrying its live option count; a compact **Direct** badge in an initiative's header
   marks their direct assignment, and the live work beneath it assigned to them is listed under the
-  header. Selecting the Discovery group lists its people, each selectable. With an initiative
+  header. Selecting the Discovery group lists its people, each selectable, with the live options
+  assigned to each person beneath their name — title and stage — and live options with nobody
+  assigned under **Unassigned**. With an initiative
   selected, **Open initiative** opens its full item drawer beside the map. The map pans by left- or
   right-button dragging, including a right-button drag started over a node, and zooms by wheel,
   pinch or the zoom and Fit map controls. The view is read-only and derived live; nothing is saved
@@ -915,25 +935,33 @@ as a draft: **Save** keeps it,
 and **Cancel** (or closing the dialog) reverts to what was there. The app ships a collection: **Basic Kanban**, **Personal
 Kanban**, **Scrumban**, **Shape Up**, **Incident Response**, **Design Sprint**, **Feature Flow**,
 **Scrum**, **Upstream Kanban** (one delivery flow with three stages), **Marketing**,
-**Sales Pipeline**, **Hiring** and **Onboarding**. A template is used from the **Templates**
-tab — **Use template** on its card, or the same button in its preview — so the new-board dialog itself
-asks only for a name and a board type.
+**Sales Pipeline**, **Hiring** and **Onboarding**. A template is managed from the **Templates**
+destination in the Workspace Home rail — filter by board type, open a card to preview it and use
+**Use template** there (or from the card's kebab menu), **Open design** to edit it, or kebab
+**Rename**, **Duplicate** / **Delete template** — so the new-board dialog itself asks only for a
+name and a board type.
 
-**Admin → Workspace data → Export** downloads the whole workspace as JSON; **Import…** replaces it with a file, after
-a confirmation. **Board settings → Export → Export CSV** writes a board’s cards as a table. On an instance the server holds
+**Workspace settings → Workspace data → Export** downloads the whole workspace as JSON; **Import…** replaces it with a file, after
+a confirmation. A workspace administrator's **Workspace** tab is a two-column overview: the
+workspace name under **This workspace** and **Workspace data** with storage, quota, persistence,
+import and export on the left; factual **At a glance** counts for boards, cards, initiatives and
+people and the three newest **Recent snapshots** with **Restore** on the right. The demo keeps its
+Snapshots and Workspace data tabs. **Board settings → Export → Export CSV** writes a board’s cards as a table. On an instance the server holds
 the same workspace, and [backup](backup.md) is the operator's copy of it.
 
 ## What the server keeps, and what it does not
 
 On an instance the workspace lives on the server, not in one browser. Two documents are saved
-there: the **design** — boards, flows, lanes and where every card sits — and the workspace's
-**words**: card types, board templates, objectives and key results. Mapping an initiative to an
-objective is its own relationship write, so the choice survives a reload and reaches every device.
-A type renamed on one machine is renamed on every machine; a template made on one is there at the
-next reload.
+there: the **design** — boards (including each board's category and labels), flows, lanes and
+where every card sits — and the workspace's **words**: card types, board templates, board
+categories, board labels, objectives and key results. Mapping an initiative to an objective is
+its own relationship write, so the choice survives a reload and reaches every device. A type
+renamed on one machine is renamed on every machine; a template made on one is there at the next
+reload; a category or label renamed on one machine renames everywhere.
 
 Which of those a person may change is a role, and it is checked list by list: an administrator for
-card types, `template.manage` for templates, `objective.write` for objectives and key results and
+card types, `board.design` for board categories and labels, `template.manage` for templates,
+`objective.write` for objectives and key results and
 for showing a portfolio objective's direct map and remove controls, and `item.attribute` for
 changing the attribution itself. A
 change the server refuses is said in words beside the control that made it, and the edit stays in
@@ -944,8 +972,9 @@ on the device: they describe one person's screen, not the workspace, so none is 
 it. A shared view link carries only a self-contained snapshot of the view, with no identity, saved
 entry or role check; role-scoped shared views stored on an instance are not offered.
 
-Accounts, invitations and roles belong to the instance: they are managed on its **Admin** screen,
-reached from the account menu or the workspace home. **Admin** is an organisation-level place, not a
-screen inside a board: opening it leaves the board, so the top bar shows no board navigation while
-it is open, and the logo is the way home. [Install](install.md) and [configure](configure.md) are how
+Accounts, invitations and roles belong to the instance: they are managed on its **Workspace
+settings** screen, reached from the shared workspace rail (or the account menu's **Admin** entry).
+**Workspace settings** is an organisation-level place, not a screen inside a board: opening it
+leaves the board, so the top bar shows no board navigation while it is open, and the logo or the
+rail is the way home. [Install](install.md) and [configure](configure.md) are how
 the application is run in the first place.

@@ -30,7 +30,7 @@ export const initialView: ViewState = {
   // The store's fallback is the board. The app's home is the workspace home, applied from the URL
   // before the first paint (`useUrl`), so a link that names a board still opens that board without
   // loading the home screen first.
-  showBoards: false, homeTab: 'boards', showToday: false, showFiles: false, showAdmin: false,
+  showBoards: false, homeTab: 'boards', homeBand: 'all', homeCategoryId: null, homeLabelIds: [], showToday: false, showFiles: false, showAdmin: false,
   showMyWork: false,
   showMetrics: false,
   showPlanning: false,

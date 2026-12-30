@@ -157,7 +157,7 @@ takes the salt from the unit file below, so a restart does not forget the addres
   surface — name, address, password. The account it makes administers the instance and its one
   workspace; there are no default credentials.
 - **Starts empty.** Signing in lands on a workspace with no boards. A board is made from *Workspace
-  Home → New board*, and people are brought in from *Admin → This workspace*.
+  Home → New board*, and people are brought in from *Workspace settings → This workspace*.
 - **Names the workspace**, from `WORKSPACE_NAME` (default `Kanban Toolkit`).
 - **Creates the database.** In the container it is `/data/kanbantoolkit.db` on the volume; from source it is
   `./kanbantoolkit.db` beside the process.

@@ -33,6 +33,9 @@ export function useUrl() {
   const selectedItemId = useStore((s) => s.selectedItemId)
   const view = useStore(viewOf)
   const homeTab = useStore((s) => s.homeTab)
+  const homeBand = useStore((s) => s.homeBand)
+  const homeCategoryId = useStore((s) => s.homeCategoryId)
+  const homeLabelIds = useStore((s) => s.homeLabelIds)
   // The Flow view's reading: which window, cards flow and card type. Subscribed because a change
   // to any of them is a change to the place, and the URL has to follow it.
   const flowWindow = useStore((s) => s.flowWindow)
@@ -175,7 +178,12 @@ export function useUrl() {
     if (known(place.boardId, s().boards)) s().selectBoard(place.boardId!)
     if (params.get('edit')) s().beginEdit()
     if (place.view) s().setView(place.view)
-    if (place.view === 'boards') s().setHomeTab(place.tab ?? 'boards')
+    if (place.view === 'boards') {
+      s().setHomeTab(place.tab ?? 'boards')
+      s().setHomeBand(place.homeBand ?? 'all')
+      s().setHomeCategory(place.homeCategoryId ?? null)
+      s().setHomeLabelIds(place.homeLabelIds ?? [])
+    }
     applyFlowReading(place)
     applyPlanningReading(place)
     applyTimelineReading(place)
@@ -266,7 +274,14 @@ export function useUrl() {
           }
         : {}),
       ...(currentView === 'search' ? { q: s.boardSearch } : {}),
-      ...(currentView === 'boards' && s.homeTab === 'templates' ? { tab: 'templates' as const } : {}),
+      ...(currentView === 'boards'
+        ? {
+            ...(s.homeTab === 'templates' ? { tab: 'templates' as const } : {}),
+            ...(s.homeBand !== 'all' ? { homeBand: s.homeBand } : {}),
+            homeCategoryId: s.homeCategoryId,
+            homeLabelIds: s.homeLabelIds,
+          }
+        : {}),
     }
     const before = last.current
     last.current = place
@@ -280,7 +295,7 @@ export function useUrl() {
     const samePlace = before !== null && before.boardId === place.boardId && before.view === place.view
     if (wasFirst || samePlace) window.history.replaceState(null, '', query)
     else window.history.pushState(null, '', query)
-  }, [boardId, view, homeTab, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, planningWindow, planningCategoryId, timelineScale, timelineFilters, timelineGrouping, timelineSort, timelineShowDependencies, timelineConflictsOnly, timelineCriticalPath, timelineWeekdays, timelineColourBy, timelineColumns, timelineGroupState, timelineManualOrder, boardSearch])
+  }, [boardId, view, homeTab, homeBand, homeCategoryId, homeLabelIds, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, planningWindow, planningCategoryId, timelineScale, timelineFilters, timelineGrouping, timelineSort, timelineShowDependencies, timelineConflictsOnly, timelineCriticalPath, timelineWeekdays, timelineColourBy, timelineColumns, timelineGroupState, timelineManualOrder, boardSearch])
 
   // ---- And back: the places the app has been ----
   useEffect(() => {
@@ -292,7 +307,12 @@ export function useUrl() {
       // flow, so going back from the Timeline returns to the board rather than leaving the URL and
       // the screen disagreeing.
       if (place.view) s.setView(place.view)
-      if (place.view === 'boards') s.setHomeTab(place.tab ?? 'boards')
+      if (place.view === 'boards') {
+        s.setHomeTab(place.tab ?? 'boards')
+        s.setHomeBand(place.homeBand ?? 'all')
+        s.setHomeCategory(place.homeCategoryId ?? null)
+        s.setHomeLabelIds(place.homeLabelIds ?? [])
+      }
       applyFlowReading(place)
       applyPlanningReading(place)
       applyTimelineReading(place)

@@ -40,10 +40,12 @@ const DIST = 'dist'
  * map's Discovery group, Delivery chart palette and discovery parent guards took it to 241.0–241.1
  * KB across environments, so the ceiling was 242 KB. The Quiet Two-Tier Views and Board menus,
  * the program primary band and discrete initiative progress dashes took it to 242.7 KB, so the
- * ceiling is 243 KB. A raise belongs in this comment with the reason, so the budget is a decision
- * rather than drift.
+ * ceiling is 243 KB. Workspace Home's categories, labels, board organization migration and its
+ * URL view state (layout, band, category and labels) sit in the eager store and codec, taking the
+ * entry to 244.5 KB, so the ceiling is 245 KB. A raise belongs in this comment with the reason, so
+ * the budget is a decision rather than drift.
  */
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 243)
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 245)
 
 const manifestFile = join(DIST, '.vite/manifest.json')
 if (!existsSync(manifestFile)) {

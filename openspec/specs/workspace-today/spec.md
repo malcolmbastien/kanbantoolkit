@@ -9,7 +9,7 @@ table, watched activity updates and recent boards for the current person's assig
 
 ### Requirement: Today opens from the workspace dashboard
 
-The app SHALL offer a Today view named by `view=today` in the URL and restored on reload and back/forward. It SHALL be reachable from the **Workspace views** section on **Workspace Home**, apart from the board actions, and SHALL NOT be offered from the top bar, the command palette or the phone's **More** sheet.
+The app SHALL offer a Today view named by `view=today` in the URL and restored on reload and back/forward. It SHALL be reachable from the **Today** entry in the shared workspace rail on Workspace Home, Today, Files and Workspace settings, apart from the board actions, and SHALL NOT be offered from the top bar, the command palette or the phone's **More** sheet.
 
 #### Scenario: Opening Today
 
@@ -19,7 +19,7 @@ The app SHALL offer a Today view named by `view=today` in the URL and restored o
 
 #### Scenario: Today from Workspace Home
 
-- **WHEN** a person opens Workspace Home and chooses Today in its Workspace views section
+- **WHEN** a person opens Workspace Home and chooses Today in its workspace rail
 - **THEN** the Today view opens
 - **AND** a board's open side panels do not remain over it
 
@@ -229,3 +229,31 @@ remains behind it, the drawer SHALL use the item's own board for its controls.
 
 - **WHEN** a person chooses the row's **Open** control
 - **THEN** the item opens on its board
+
+### Requirement: Today wears the shared workspace shell
+
+Today SHALL sit inside the shared workspace rail with Today current. Recent boards SHALL use the shared board-kind badges in a compact three-column grid. The My work pulse SHALL render as five tinted reading cells above the review table, and Watched cards and Watched updates SHALL stay in the two-column layout.
+
+#### Scenario: Reading Today beside the rail
+
+- **WHEN** a person opens Today
+- **THEN** the rail is visible with Today marked as current
+- **AND** each Recent boards entry carries a separate Team, Program or Portfolio kind badge
+
+#### Scenario: The pulse reads as cells
+
+- **WHEN** the current person has assigned work
+- **THEN** All issues, Open cards, Due this week, Overdue and Blocked are shown as five compact reading cells
+- **AND** choosing a cell still narrows the Items to review table
+
+### Requirement: Today's rail entry counts assigned work
+
+The Today entry in the workspace rail SHALL show the current person's count of open assigned issues
+and a second red count of those that are overdue or blocked. Both SHALL derive from the same
+assigned work Today's My work table shows, and the red count SHALL be omitted when none exist.
+
+#### Scenario: Today's rail counts agree with My work
+
+- **WHEN** a person with assigned open work opens the workspace
+- **THEN** the Today rail entry shows the same all-issues count as the All issues cell
+- **AND** a red number shows how many of those issues are overdue or blocked

@@ -26,6 +26,8 @@ import { writeVocabulary } from './write'
 export const VOCABULARY_ACTIONS: Record<string, Action> = {
   issueTypes: 'board.settings',
   boardTemplates: 'template.manage',
+  boardCategories: 'board.design',
+  boardLabels: 'board.design',
   periods: 'objective.write',
   objectives: 'objective.write',
   keyResults: 'objective.write',
@@ -35,6 +37,8 @@ export const VOCABULARY_ACTIONS: Record<string, Action> = {
 export const VOCABULARY_SCOPES: Record<string, Scope> = {
   issueTypes: 'boards:write',
   boardTemplates: 'boards:write',
+  boardCategories: 'boards:write',
+  boardLabels: 'boards:write',
   periods: 'objectives:write',
   objectives: 'objectives:write',
   keyResults: 'objectives:write',
@@ -52,6 +56,8 @@ export interface VocabularyWriteOk {
   changed: string[]
   issueTypes: number
   boardTemplates: number
+  boardCategories: number
+  boardLabels: number
   periods: number
   objectives: number
   keyResults: number
@@ -67,6 +73,8 @@ export function changedVocabulary(before: Workspace, vocabulary: Vocabulary): st
   const changed: string[] = []
   if (stable(byId(before.issueTypes)) !== stable(byId(vocabulary.issueTypes))) changed.push('issueTypes')
   if (stable(byId(before.boardTemplates.map(canonicalTemplate))) !== stable(byId(vocabulary.boardTemplates))) changed.push('boardTemplates')
+  if (stable(before.boardCategories ?? []) !== stable(vocabulary.boardCategories ?? [])) changed.push('boardCategories')
+  if (stable(before.boardLabels ?? []) !== stable(vocabulary.boardLabels ?? [])) changed.push('boardLabels')
   if (stable(byId(before.periods.map(canonicalPeriod))) !== stable(byId(vocabulary.periods))) changed.push('periods')
   if (stable(byId(before.objectives.map(canonicalObjective))) !== stable(byId(vocabulary.objectives))) changed.push('objectives')
   if (stable(byId(before.keyResults.map(canonicalKeyResult))) !== stable(byId(vocabulary.keyResults))) changed.push('keyResults')
@@ -80,6 +88,8 @@ export async function readVocabulary(db: Database, workspaceId: string) {
     rev,
     issueTypes: state.issueTypes,
     boardTemplates: state.boardTemplates,
+    boardCategories: state.boardCategories,
+    boardLabels: state.boardLabels,
     periods: state.periods,
     objectives: state.objectives,
     keyResults: state.keyResults,
@@ -163,6 +173,8 @@ export async function writeVocabularyDocument(input: {
         changed: [],
         issueTypes: vocabulary.issueTypes.length,
         boardTemplates: vocabulary.boardTemplates.length,
+        boardCategories: (vocabulary.boardCategories ?? []).length,
+        boardLabels: (vocabulary.boardLabels ?? []).length,
         periods: vocabulary.periods.length,
         objectives: vocabulary.objectives.length,
         keyResults: vocabulary.keyResults.length,
@@ -231,6 +243,8 @@ export async function writeVocabularyDocument(input: {
       changed,
       issueTypes: vocabulary.issueTypes.length,
       boardTemplates: vocabulary.boardTemplates.length,
+      boardCategories: (vocabulary.boardCategories ?? []).length,
+      boardLabels: (vocabulary.boardLabels ?? []).length,
       periods: vocabulary.periods.length,
       objectives: vocabulary.objectives.length,
       keyResults: vocabulary.keyResults.length,

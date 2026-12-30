@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Lightbulb, List, Lock, Map as MapIcon, Maximize2, Minus, PanelRight, Plus, Search, X } from 'lucide-react'
+import { Lightbulb, List, Lock, Map as MapIcon, Maximize2, Minus, PanelRight, Plus, Search, UserRound, X } from 'lucide-react'
 import { BUCKET_DOT, STAGE_DOT, STAGE_PILL, stageChip } from '@/lib/colors'
 import { effectiveStage, isDeliveryWorkStage, STAGE_LABELS } from '@/domain/lanes'
 import {
@@ -12,6 +12,7 @@ import {
   workNodeOf,
   workOfPerson,
   type WorkMapDiscoveryNode,
+  type WorkMapDiscoveryOption,
   type WorkMapInitiativeNode,
   type WorkMapPersonNode,
   type WorkMapWorkNode,
@@ -367,7 +368,19 @@ function DiscoveryInspector({
   selectedId: string | null
 }) {
   const people = peopleOnWork(map, discovery.id)
-  const options = discovery.optionIds.length
+  const options = discovery.options.length
+  const unassigned = discovery.options.filter((option) => option.personNodeIds.length === 0)
+  const optionLine = (option: WorkMapDiscoveryOption) => (
+    <li key={option.itemId} data-workmap-discovery-option={option.itemId} className="min-w-0">
+      <span className="flex min-w-0 items-center gap-1.5 text-micro text-slate-700">
+        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[option.stage])} aria-hidden />
+        <span className="min-w-0 flex-1 truncate" title={option.title}>
+          {option.title}
+        </span>
+      </span>
+      <span className="mt-px block pl-3 text-micro text-slate-500">{STAGE_LABELS[option.stage]}</span>
+    </li>
+  )
   return (
     <div>
       <p className="text-micro font-semibold uppercase tracking-wide text-slate-600">Selected group</p>
@@ -388,7 +401,7 @@ function DiscoveryInspector({
       </div>
       <p className="mt-3 text-meta leading-snug text-slate-600">
         People assigned to live discovery options on this board, kept together as one group instead of one node per
-        option.
+        option. Each person lists the options they are shaping.
       </p>
       <h4 className="mt-4 text-micro font-semibold uppercase tracking-wide text-slate-600">
         People{' '}
@@ -396,11 +409,21 @@ function DiscoveryInspector({
           {people.length}
         </span>
       </h4>
-      <ul data-workmap-discovery-people className="mt-2 space-y-1">
+      <ul data-workmap-discovery-people className="mt-2 space-y-1.5">
         {people.map((person) => {
           const selected = selectedId === person.id
+          const personOptions = discovery.options.filter((option) => option.personNodeIds.includes(person.id))
           return (
-            <li key={person.id}>
+            <li
+              key={person.id}
+              data-workmap-discovery-person-group={person.personId}
+              className={cn(
+                'overflow-hidden rounded-lg border bg-surface transition',
+                selected
+                  ? 'border-indigo-300 ring-2 ring-indigo-200'
+                  : 'border-slate-200 hover:border-indigo-300',
+              )}
+            >
               <button
                 type="button"
                 data-workmap-discovery-person={person.personId}
@@ -408,19 +431,52 @@ function DiscoveryInspector({
                 title={`Select ${person.name}`}
                 aria-pressed={selected}
                 className={cn(
-                  'tap flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-meta transition',
-                  selected
-                    ? 'border-indigo-300 bg-indigo-50 font-semibold text-indigo-800'
-                    : 'border-slate-200 bg-surface text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40',
+                  'tap flex w-full items-center gap-2 px-2 py-1.5 text-left text-meta transition',
+                  selected ? 'bg-indigo-50 font-semibold text-indigo-800' : 'text-slate-700 hover:bg-indigo-50/40',
                 )}
               >
                 <PersonAvatar user={personUser(person)} gone={person.gone} small />
-                <span className="min-w-0 flex-1 truncate">{person.name}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{person.name}</span>
+                  <span
+                    className={cn(
+                      'block text-micro',
+                      selected ? 'text-indigo-700' : 'text-slate-600',
+                    )}
+                  >
+                    {personOptions.length} live {personOptions.length === 1 ? 'option' : 'options'}
+                  </span>
+                </span>
               </button>
+              {personOptions.length > 0 && (
+                <ul
+                  data-workmap-discovery-person-work={person.personId}
+                  className="space-y-1 border-t border-slate-100 px-3 py-2"
+                >
+                  {personOptions.map(optionLine)}
+                </ul>
+              )}
             </li>
           )
         })}
       </ul>
+      {unassigned.length > 0 && (
+        <div data-workmap-discovery-unassigned className="mt-2 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-2.5 py-2">
+          <div className="flex items-center gap-2 text-meta text-slate-600">
+            <span
+              className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-dashed border-slate-300 text-slate-500"
+              aria-hidden
+            >
+              <UserRound size={12} />
+            </span>
+            <span className="font-semibold">Unassigned</span>
+            <span className="ml-auto text-micro tabular-nums">{unassigned.length}</span>
+          </div>
+          <ul data-workmap-discovery-unassigned-options className="mt-1.5 space-y-1">
+            {unassigned.map(optionLine)}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }
@@ -604,7 +660,7 @@ function PersonInspector({
                     <span className="block truncate font-semibold">{node.title}</span>
                     <span className="block text-micro text-slate-600">
                       {discovery
-                        ? `${node.optionIds.length} live ${node.optionIds.length === 1 ? 'option' : 'options'}`
+                        ? `${node.options.length} live ${node.options.length === 1 ? 'option' : 'options'}`
                         : stageWord(node.stage)}
                     </span>
                   </span>
@@ -730,7 +786,7 @@ function WorkMapList({
             </ul>
           )
           if (work.kind === 'discovery') {
-            const options = work.optionIds.length
+            const options = work.options.length
             return (
               <article
                 key={work.id}
@@ -1123,7 +1179,7 @@ function WorkMapCanvas({
           const dim = nodeDim(work.id)
           const isMatch = nodeMatch(work.id)
           if (work.kind === 'discovery') {
-            const options = work.optionIds.length
+            const options = work.options.length
             return (
               <button
                 key={work.id}

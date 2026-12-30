@@ -31,6 +31,8 @@ const TABLES = [
   'board_flows',
   'board_initiative_categories',
   'board_tags',
+  'board_categories',
+  'board_labels',
   'boards',
   'items',
   'edges',
@@ -65,6 +67,8 @@ const SCOPED = new Set([
   'people',
   'issue_types',
   'boards',
+  'board_categories',
+  'board_labels',
   'board_flows',
   'lanes',
   'items',
@@ -426,6 +430,12 @@ function addVocabulary(statements: Statement[], vocabulary: Vocabulary, workspac
   for (const type of vocabulary.issueTypes) {
     add(statements, 'issue_types', { id: type.id, name: type.name, color: type.color, icon: value(type.icon) }, workspaceId)
   }
+  for (const [position, category] of (vocabulary.boardCategories ?? []).entries()) {
+    add(statements, 'board_categories', { id: category.id, name: category.name, position }, workspaceId)
+  }
+  for (const [position, label] of (vocabulary.boardLabels ?? []).entries()) {
+    add(statements, 'board_labels', { id: label.id, name: label.name, color: label.color, position }, workspaceId)
+  }
 
   for (const template of vocabulary.boardTemplates) {
     add(statements, 'board_templates', {
@@ -527,6 +537,8 @@ export async function writeVocabulary(
     { sql: 'DELETE FROM template_initiative_categories WHERE template_id IN (SELECT id FROM board_templates WHERE workspace_id = ?1)', params: [workspaceId] },
     { sql: 'DELETE FROM board_templates WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM issue_types WHERE workspace_id = ?1', params: [workspaceId] },
+    { sql: 'DELETE FROM board_categories WHERE workspace_id = ?1', params: [workspaceId] },
+    { sql: 'DELETE FROM board_labels WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM objectives WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM periods WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM key_results WHERE workspace_id = ?1', params: [workspaceId] },
@@ -565,6 +577,8 @@ export async function writeWorkspace(
       default_card_type_id: value(board.defaultCardTypeId),
       default_drop_lane_id: value(board.defaultDropLaneId),
       wip_enforcement: value(board.wipEnforcement),
+      board_category_id: value(board.boardCategoryId),
+      label_ids: json(board.labelIds),
       position: index,
     }, workspaceId)
     for (const [position, category] of (board.initiativeCategories ?? []).entries()) {

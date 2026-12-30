@@ -137,6 +137,29 @@
    */
   --color-surface: #ffffff;
 
+  /* Workspace Home's coloured surface system: light values, paired in dark.css. */
+  --color-home-canvas: #eef2f8;
+  --color-home-rail: #f6f8fc;
+  --color-home-favorite: #fffbeb;
+  --color-home-favorite-border: #fde68a;
+  --color-home-team: #047857;
+  --color-home-program: #0369a1;
+  --color-home-portfolio: #6d28d9;
+  --color-home-cell-blocked: #fff1f2;
+  --color-home-cell-waiting: #fffbeb;
+  --color-home-cell-discovery: #fef3c7;
+  --color-home-cell-success: #ecfdf5;
+  --color-home-cell-risk: #fff1f2;
+
+  /* Blueprint paper for template cards — legible as drafting sheets in both themes. */
+  --color-template-paper: #245f9f;
+  --color-template-paper-deep: #1b4b82;
+  --color-template-grid: rgba(219, 234, 254, 0.2);
+  --color-template-line: rgba(191, 219, 254, 0.58);
+  --color-template-ink: #f8fbff;
+  --color-template-muted: #dbeafe;
+  --color-template-accent: #fde68a;
+
   /*
    * The ground a page of panels lies on — the dashboard, the timeline, the flow view, the archive.
    * It was `bg-slate-200`, and slate-200 is also a rule, a track and an avatar: in the dark theme
@@ -602,4 +625,25 @@ body {
 
 [data-overview-details][open] [data-overview-chevron] {
   transform: rotate(180deg);
+}
+
+/* Template cards are drafting blueprints: a blue grid sheet with an inset plate line. */
+.template-blueprint {
+  background-color: var(--color-template-paper);
+  background-image:
+    linear-gradient(var(--color-template-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-template-grid) 1px, transparent 1px);
+  background-size: 12px 12px;
+  border: 1px solid var(--color-template-line);
+  color: var(--color-template-ink);
+  box-shadow: inset 0 0 0 1px var(--color-template-grid), 0 1px 2px rgb(15 23 42 / 0.22);
+}
+
+.template-blueprint::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--color-template-grid);
+  border-radius: 0.2rem;
+  pointer-events: none;
 }

@@ -83,6 +83,8 @@ export const boardView = (board: Board) => ({
   name: board.name,
   band: board.band,
   description: board.description ?? '',
+  ...(board.boardCategoryId ? { boardCategoryId: board.boardCategoryId } : {}),
+  ...(board.labelIds?.length ? { labelIds: board.labelIds } : {}),
   ...(board.archived ? { archived: true } : {}),
   ...(board.linkedWorkflows?.length ? { linkedWorkflows: board.linkedWorkflows } : {}),
   wipEnforcement: board.wipEnforcement ?? 'visualize',

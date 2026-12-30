@@ -162,11 +162,28 @@ export interface BoardWorkflowLink {
   flowId: string
 }
 
+/** A workspace-level org category for boards. Boards without one, or with a stale id, read as Unfiled. */
+export interface BoardCategory {
+  id: string
+  name: string
+}
+
+/** A workspace-level context label a board can carry, with its own vocabulary colour. */
+export interface BoardLabel {
+  id: string
+  name: string
+  color: string
+}
+
 /** A board: a container that owns a lane grid and/or aggregates other boards. */
 export interface Board {
   id: string
   name: string
   band: BoardBand
+  /** The workspace category this board belongs to; absent or stale reads as Unfiled. */
+  boardCategoryId?: string
+  /** Cross-team context labels this board carries; ids are pruned to live workspace labels. */
+  labelIds?: string[]
   /**
    * The categories this board's initiatives can be: its own vocabulary for the outcomes it owns.
    *
@@ -688,6 +705,10 @@ export interface FlowState {
   keyResults: KeyResult[]
   /** Reusable board designs. Part of the workspace's data, not of any one board. */
   boardTemplates: BoardTemplate[]
+  /** Workspace categories that organize boards by org structure; Unfiled is virtual. */
+  boardCategories: BoardCategory[]
+  /** Workspace labels that add cross-team context to boards. */
+  boardLabels: BoardLabel[]
   /**
    * The board activity stream. Optional because a workspace written before this feature has none;
    * an absent stream reads as empty. It is a local cache on an instance and the persisted stream on

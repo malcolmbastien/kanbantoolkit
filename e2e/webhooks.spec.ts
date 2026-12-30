@@ -35,7 +35,7 @@ test('an administrator creates an endpoint, and a card event is delivered and si
 
     // The endpoint is made in Admin, before the work happens.
     await page.goto(`${ORIGIN}/app?view=boards`)
-    await page.getByRole('button', { name: /^Admin/ }).click()
+    await page.getByRole('button', { name: /^Workspace settings/ }).click()
     await page.getByRole('tab', { name: 'Webhooks' }).click()
     const panel = page.locator('[data-webhooks-panel]')
     await panel.getByLabel('Endpoint URL').fill(`http://127.0.0.1:${port}/events`)
@@ -49,7 +49,7 @@ test('an administrator creates an endpoint, and a card event is delivered and si
 
     // Send what is due now rather than waiting for the process's own timer.
     await page.goto(`${ORIGIN}/app?view=boards`)
-    await page.getByRole('button', { name: /^Admin/ }).click()
+    await page.getByRole('button', { name: /^Workspace settings/ }).click()
     await page.getByRole('tab', { name: 'Webhooks' }).click()
     await page.locator('[data-webhooks-panel]').getByRole('button', { name: /Send due now/ }).click()
 
@@ -74,7 +74,7 @@ test('an administrator creates an endpoint, and a card event is delivered and si
 test('an instance administrator takes a database copy from Admin', async ({ page }) => {
   await openInstanceBoard(page, ORIGIN, BOARD, { email: 'hook-admin@example.com', name: 'Hook Admin' })
   await page.goto(`${ORIGIN}/app?view=boards`)
-  await page.getByRole('button', { name: /^Admin/ }).click()
+  await page.getByRole('button', { name: /^Workspace settings/ }).click()
   await page.getByRole('tab', { name: 'Backups' }).click()
   const panel = page.locator('[data-backups-panel]')
   await expect(panel).toContainText('files on this machine')

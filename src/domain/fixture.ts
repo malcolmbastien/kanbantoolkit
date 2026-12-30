@@ -15,7 +15,7 @@ const T = Date.UTC(2026, 9, 15, 9, 0, 0)
 const DAY = 86_400_000
 
 export function createFixture(): FlowState {
-  const { users, issueTypes, boards, flows, lanes, boardTemplates, lob, del, p, a, n } = demoWorkspace()
+  const { users, issueTypes, boards, flows, lanes, boardTemplates, boardCategories, boardLabels, lob, del, p, a, n } = demoWorkspace()
   /* ------------------------------------------------------------------ *
    * Objectives & Key Results (period-committed; never in columns)
    * ------------------------------------------------------------------ */
@@ -308,5 +308,7 @@ export function createFixture(): FlowState {
     periods,
     keyResults,
     boardTemplates,
+    boardCategories,
+    boardLabels,
   }
 }

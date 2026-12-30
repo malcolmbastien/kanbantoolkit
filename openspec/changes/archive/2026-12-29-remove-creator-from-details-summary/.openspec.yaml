@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-29
+goal: Keep the creator record out of the collapsed Details summary so a name there cannot be mistaken for an assignee

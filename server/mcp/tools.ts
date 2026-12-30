@@ -165,7 +165,7 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'get_vocabulary',
     description:
-      'The workspace’s words: its issue types (the ids a new item is made with), board templates, periods, objectives and key results, with the revision the document is at. Read it before creating an item of a particular type, or when a report is about objectives rather than cards.',
+      'The workspace’s words: its issue types (the ids a new item is made with), board templates, board categories and labels, periods, objectives and key results, with the revision the document is at. Read it before creating an item of a particular type, or when a report is about objectives rather than cards.',
     scope: 'boards:read',
     inputSchema: object({}),
     run: (caller) => getVocabulary(caller),

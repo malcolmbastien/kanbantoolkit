@@ -39,7 +39,7 @@ const ago = (n: number) => T - n * DAY
 const day = (n: number) => new Date(T + n * DAY).toISOString().slice(0, 10)
 
 export function createSeed(): FlowState {
-  const { users, issueTypes, boards, flows, lanes, boardTemplates, lob, del, p, a, n } = demoWorkspace()
+  const { users, issueTypes, boards, flows, lanes, boardTemplates, boardCategories, boardLabels, lob, del, p, a, n } = demoWorkspace()
 
   // A board's own vocabulary for its initiatives — deliberately per board, and deliberately not
   // everywhere: the value stream says how the work is shaped, and the two team boards have none at
@@ -640,6 +640,8 @@ export function createSeed(): FlowState {
     periods,
     keyResults,
     boardTemplates,
+    boardCategories,
+    boardLabels,
     boardActivity,
   }
 }

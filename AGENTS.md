@@ -384,9 +384,10 @@ task-master list            # terminal 2
   predicates and ignore discovery work entirely. The Work map keeps its delivery initiative nodes
   and connections to live delivery work only, but groups people assigned to live discovery options
   into one larger amber dashed **Discovery** group node — never one node per option and never an
-  option title — in Map, as the full-width first List card, in the overview and in its
-  selectable-people inspector; a person's inspector shows Discovery as one row with the live option
-  count. Discovery options keep only explicit, relational and user-entered-date warnings — **Blocked**, waiting,
+  option title on the map, list card or overview — in Map, as the full-width first List card, and
+  in the overview; its selectable-people inspector breaks the group's live options down beneath
+  each assigned person, with unassigned options gathered under **Unassigned**, while a person's own
+  inspector shows Discovery as one row with the live option count. Discovery options keep only explicit, relational and user-entered-date warnings — **Blocked**, waiting,
   due dates, **Due before target**, late sub-tasks and **Late start** — and never draw delivery
   aging (`Nd in lane`/`Stale`) or **Unowned**.
 - **At Mini on a wide window the top-level columns share the board width equally.** The cards
@@ -880,10 +881,35 @@ task-master list            # terminal 2
   board typography is heavier and uses size for hierarchy: the focused objective title is 18px
   bold, rail titles 15px bold, mapped-initiative titles 13px bold, prose 13px medium, and meta
   labels/chips 11–12px bold; the period summary's time reading and health counts are bold, and
-  the period picker name is body-size semibold. A **portfolio** board card on Workspace Home reads those same focused-period
-  `periodPortfolioSummary` counts — objective total plus non-zero On track, Watch, At risk and No
-  coverage counts — rather than the card-attention open/blocked/waiting strip; a portfolio with
-  no objectives says **No objectives**. Attribution rides
+  the period picker name is body-size semibold. Workspace Home is a dense, coloured board library:
+  a left rail with All boards, Today, Files, Templates when permitted, **Categories** (org
+  structure, Uncategorized first, one per board, no move up/down) and **Labels** (context, many per board)
+  selections whose category or single label restores from the URL (`band`, `category`, `label`).
+  A category or label is a selection bigger than a filter: choosing one replaces the Workspace
+  Home title with its name, choosing another replaces it, and counts sit in one aligned rail
+  column (categories and labels both). Labels select one at a time; they never accumulate.
+  Every workspace page title carries a hidden-from-AT mark tile: LayoutGrid for Workspace Home,
+  LayoutTemplate for Templates, CalendarCheck for Today, Paperclip for Files, Settings for
+  Workspace settings, Building2 for a category, FileText for Uncategorized and Tag plus the label's
+  colour dot for a label.
+  Cards are a 2-column Favorites grid and 3-column All boards grid — no List view, no layout
+  toggle — with a clear kind badge (Team emerald Users, Program sky Network, Portfolio violet
+  Layers) separate from the board title, a fixed reserved description area, a factual reading
+  strip — work: Open, Blocked, Waiting, Discovery; portfolio: Objectives, On track, Watch, At
+  risk, No coverage, including zeroes and never a judgement like **All healthy** — labels wrap
+  instead of clipping, a category/label footer, and only favourite + kebab actions. No page stats
+  bar, local Filter boards field, Sort or Organize control; Templates is a rail destination of
+  compact blueprint drafting cards (blue graph-paper surface with inset plate line, a
+  **Template** mark, kind badge, flow/lane counts, quiet Open design and a kebab menu carrying Use
+  template / Open design / Rename / Duplicate / Delete; no repeated heavy Use template button, no
+  template count) and the existing template editor. The Today rail entry carries the current person's all-issues count and a red
+  overdue-or-blocked count. Categories and labels are workspace vocabulary (`boardCategories`,
+  `boardLabels`), board assignments ride on the Board design, unknown references read as Uncategorized
+  or are ignored, and PERSIST_VERSION 52 / schema 74 own the migration. The same workspace shell
+  and rail stay on Today, Files and Workspace settings (view=admin), with the current place lit;
+  Today and Files wear the same tinted canvas, kind badges and reading cells, and Workspace
+  settings opens with the Workspace tab's two-column overview (This workspace and Workspace data;
+  At a glance counts and Recent snapshots) while keeping its permitted tabs. Attribution rides
   `POST`/`DELETE /api/workspace/objectives/:objectiveId/initiatives/:itemId` (`item.attribute`)
   so an instance keeps it across reloads; a refusal or unreachable server puts the local edge back
   and says why. The portfolio never sets or clears parent decomposition edges. The map is the portfolio's flow and OKR-coverage section, grouped by what the

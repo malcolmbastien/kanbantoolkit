@@ -317,6 +317,7 @@ export function duplicateBoard(
       ...rest,
       id,
       name: name?.trim() || `${board.name} copy`,
+      ...(board.labelIds ? { labelIds: [...board.labelIds] } : {}),
       ...(board.linkedWorkflows
         ? { linkedWorkflows: board.linkedWorkflows.map((link) => ({ ...link })) }
         : {}),

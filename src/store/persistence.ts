@@ -38,6 +38,8 @@ export function persistedSlice(s: Store): Partial<Store> {
     periods: s.periods,
     keyResults: s.keyResults,
     boardTemplates: s.boardTemplates,
+    boardCategories: s.boardCategories,
+    boardLabels: s.boardLabels,
     boardActivity: s.boardActivity,
     savedFilters: s.savedFilters,
     // The board's own density: this browser's choice, per board, not a fact about the workspace.
@@ -79,6 +81,8 @@ export const WORKSPACE_KEYS = [
   'periods',
   'keyResults',
   'boardTemplates',
+  'boardCategories',
+  'boardLabels',
   'boardActivity',
   'savedFilters',
   'boardDetail',

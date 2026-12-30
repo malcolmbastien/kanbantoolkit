@@ -59,7 +59,7 @@ become nodes: their assignees connect to one Discovery group. Archived work SHAL
 
 - **WHEN** people are assigned to one or more live discovery options on the board
 - **THEN** each connects once to a single Discovery group
-- **AND** no discovery option becomes a node and no option title is listed
+- **AND** no discovery option becomes a node and no option title appears on the map, list card or overview
 
 #### Scenario: No discovery contributors
 
@@ -230,16 +230,16 @@ The Work map's selected-initiative inspector SHALL show an **Everyone involved**
 ### Requirement: Work map groups Discovery contributions separately
 
 The Work map SHALL keep delivery initiative nodes and connections to live delivery work only.
-Discovery options SHALL NOT appear as nodes, titles, initiative connections or delivery rows. When
-at least one person is assigned to a live discovery option on the board, one Discovery group SHALL
-appear in Map, List and overview, connected once to each such person. Archived options SHALL be
-excluded.
+Discovery options SHALL NOT appear as nodes, map or list labels, initiative connections or
+delivery rows. When at least one person is assigned to a live discovery option on the board, one
+Discovery group SHALL appear in Map, List and overview, connected once to each such person.
+Archived options SHALL be excluded.
 
 #### Scenario: A person assigned only to discovery
 
 - **WHEN** a person is assigned to a live option in Explore and to no delivery work on the board
 - **THEN** Work map shows that person connected only to the Discovery group
-- **AND** no option title or option node appears
+- **AND** no option node or option title appears on the map or list card
 
 #### Scenario: A discovery option below an initiative
 
@@ -255,13 +255,23 @@ excluded.
 
 ### Requirement: A selected Discovery group shows its people
 
-The Work map's selected-group inspector SHALL name **Discovery**, count its people and live options,
-and list each connected person as a selectable node. It SHALL NOT offer **Open initiative** or list
-option titles.
+The Work map's selected-group inspector SHALL name **Discovery**, count its people and live
+options, and list each connected person as a selectable node with the live discovery options
+assigned to that person beneath their name, in placement order, each showing its title and stage.
+Live options with no assignee SHALL be gathered under **Unassigned**. It SHALL NOT offer **Open
+initiative** or list archived, other-board or delivery work.
 
 #### Scenario: Selecting the Discovery group
 
 - **WHEN** a person selects the Discovery group on the map, list or overview
 - **THEN** its inspector shows Discovery with its people and live option count
+- **AND** each person lists the live options assigned to them with title and stage
+- **AND** live options with no assignee sit under Unassigned
 - **AND** choosing a listed person switches the selection to that person
-- **AND** no Open initiative action or option title appears
+- **AND** no Open initiative action appears
+
+#### Scenario: A person shaping several options
+
+- **WHEN** one person is assigned to two live discovery options
+- **THEN** both option titles appear beneath that person in placement order
+- **AND** a shared option also appears beneath each other person assigned to it

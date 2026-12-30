@@ -56,6 +56,8 @@ function spokenBy(body: Record<string, unknown>): VocabularyDocument {
   return {
     issueTypes: list('issueTypes'),
     boardTemplates: list('boardTemplates'),
+    boardCategories: list('boardCategories'),
+    boardLabels: list('boardLabels'),
     periods: list('periods'),
     objectives: list('objectives'),
     keyResults: list('keyResults'),
@@ -155,6 +157,8 @@ export async function reflectAccount(userId: string): Promise<AccountLoad> {
       useStore.setState({
         issueTypes: editedWords.issueTypes,
         boardTemplates: editedWords.boardTemplates,
+        boardCategories: editedWords.boardCategories,
+        boardLabels: editedWords.boardLabels,
         periods: editedWords.periods,
         objectives: editedWords.objectives,
         keyResults: editedWords.keyResults,
@@ -191,6 +195,8 @@ export async function reflectAccount(userId: string): Promise<AccountLoad> {
     useStore.setState({
       issueTypes: editedWords.issueTypes,
       boardTemplates: editedWords.boardTemplates,
+      boardCategories: editedWords.boardCategories,
+      boardLabels: editedWords.boardLabels,
       periods: editedWords.periods,
       objectives: editedWords.objectives,
       keyResults: editedWords.keyResults,
