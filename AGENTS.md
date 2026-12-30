@@ -228,8 +228,9 @@ task-master list            # terminal 2
   status pill (`Blocked` in solid rose-600 or `Unowned` in amber-100/amber-300/amber-900, or the
   first warning) and one `20px` priority square with a border matching the header tint; any
   further warnings sit in a secondary row in the body. `Waiting on N` sits on the parent row in
-  the body, never in the strip. Type None draws no cap or tint; a bare header row holds marks
-  if the card has any. Initiative categories and external dependency identities use the same cap and
+  the body, never in the strip. Type None draws no cap or tint; a bare header row holds status
+  marks when present, while a lone priority joins the title row at its top-right instead of
+  leaving an empty strip above the title. Initiative categories and external dependency identities use the same cap and
   strip, while Compact embeds the card's coloured type icon — or an initiative's category icon or,
   when bare, its indigo Target — in a soft-tint left accent slice under its 4px cap (no words),
   and Mini is a colour tile for a card and a stacked Target tile for an initiative.

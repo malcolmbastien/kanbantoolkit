@@ -1803,7 +1803,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       borderColor={type.id !== NONE_TYPE_ID ? cardTypeColors(type.color).headerBorder : undefined}
     />
   )
-  const hasHeaderRight = Boolean(held) || Boolean(headerStatus) || Boolean(item.priority)
+  // A type None card with nothing else in the header except its priority gets no empty 26px
+  // strip above the title: the priority square moves to the title row's top-right corner.
+  const priorityInTitleRow = type.id === NONE_TYPE_ID && !held && !headerStatus && Boolean(item.priority)
+  const hasHeaderRight = Boolean(held) || Boolean(headerStatus) || Boolean(item.priority && !priorityInTitleRow)
   const headerRight = hasHeaderRight ? (
     <>
       {held && (
@@ -1816,7 +1819,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         </span>
       )}
       {headerStatus}
-      {headerPriority}
+      {!priorityInTitleRow && headerPriority}
     </>
   ) : undefined
   const hasDependencyDoor = showConnections && Boolean(complete ? 0 : openDependencies)
@@ -1895,8 +1898,11 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         {/* The body: title, parent and dependency pill, blocker callout, secondary warnings and
             the tags / progress / assignees row. */}
         <div data-card-body className="flex flex-1 flex-col gap-0.5 px-1.5 pb-1 pt-1">
-          <div className={cn('line-clamp-2 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
-            {item.title}
+          <div data-card-title-row className="flex items-start gap-1.5">
+            <div className={cn('min-w-0 flex-1 line-clamp-2 break-words text-title font-semibold leading-snug', summary.done ? 'text-slate-700' : 'text-slate-900')}>
+              {item.title}
+            </div>
+            {priorityInTitleRow && <span className="shrink-0">{headerPriority}</span>}
           </div>
 
           {(parent || hasDependencyDoor) && (

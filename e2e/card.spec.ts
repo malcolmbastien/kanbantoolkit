@@ -170,28 +170,35 @@ test('pressing the roll-up opens the card it sits on, not the card it names', as
   )
 })
 
-test('priority keeps the top-right corner when the card has no type', async ({ page }) => {
+test('a type None card with only a priority keeps no empty header strip', async ({ page }) => {
   await openBoard(page)
 
-  // The seeded card in Committed, given a type of None and a priority: the card is a card without
-  // its leading chip, and the weight a reader scans for must not move to where the chip was.
-  await page.locator('[data-card-id="st-invoice-numbering"]').click()
+  // A card with type None and no status mark except its priority: the priority keeps the
+  // top-right corner, but joins the title row instead of leaving an empty 26px header above it.
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
   const panel = page.locator('[data-item-panel]')
   await openOverviewDetails(panel)
   await panel.getByRole('button', { name: /^Type:/ }).click()
   await panel.getByRole('option', { name: 'None' }).click()
-  await panel.locator('label', { hasText: 'Priority' }).locator('button').first().click()
-  await panel.getByRole('button', { name: 'High', exact: true }).click()
   await page.getByRole('button', { name: 'Close' }).click()
 
-  const mark = page.locator('[data-card-id="st-invoice-numbering"] [role="img"][aria-label^="Priority"]')
+  const card = page.locator('[data-card-id="st-signup-rebuild"]')
+  const mark = card.locator('[data-card-title-row] [data-card-priority]')
   await expect(mark).toBeVisible()
-  const gap = await page.locator('[data-card-id="st-invoice-numbering"]').evaluate((card) => {
-    const badge = card.querySelector('[role="img"][aria-label^="Priority"]')!
-    return Math.round(card.getBoundingClientRect().right - badge.getBoundingClientRect().right)
+  await expect(card.locator('[data-card-header]')).toHaveCount(0)
+  const geometry = await card.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const badge = element.querySelector('[data-card-title-row] [data-card-priority]')!.getBoundingClientRect()
+    const title = element.querySelector('[data-card-title-row]')!.getBoundingClientRect()
+    return {
+      rightGap: Math.round(rect.right - badge.right),
+      topGap: Math.round(badge.top - rect.top),
+      titleTopGap: Math.round(title.top - rect.top),
+    }
   })
-  // The card's own padding and rail, not a mark sitting at the leading edge.
-  expect(gap, 'the priority mark is in the top-right corner').toBeLessThan(24)
+  expect(geometry.rightGap, 'the priority mark is in the top-right corner').toBeLessThan(24)
+  expect(geometry.topGap, 'the priority sits at the top of the card').toBeLessThan(16)
+  expect(geometry.titleTopGap, 'the title starts at the top of the card').toBeLessThan(12)
 })
 
 test('a Done card keeps no lane-age warning', async ({ page }) => {

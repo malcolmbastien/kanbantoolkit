@@ -2304,7 +2304,7 @@ are made, typing `#`, or mentions being context. An empty relationship group SHA
 
 ### Requirement: A card's type is a soft-tint header strip under a 3px cap
 
-On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header strip: 26px at Full, 24px at Summary. The strip carries its icon (chosen or default) and bold uppercase name at the left in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On Full its right holds one status pill and one priority square; Waiting on N stays on the parent row. Type None draws none; an initiative's category and dependency identities share the same cap and strip.
+On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header strip: 26px at Full, 24px at Summary. The strip carries its icon (chosen or default) and bold uppercase name at the left in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On Full its right holds one status pill and one priority square; Waiting on N stays on the parent row. Type None draws none; a lone priority on a type None Full card joins the title row.
 
 #### Scenario: The seeded card types
 
@@ -2333,6 +2333,10 @@ On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header 
 
 - **WHEN** a card has type None, or an initiative has no category
 - **THEN** no cap or tinted strip is drawn
+- **WHEN** a type None Full card has only priority as a top-right mark
+- **THEN** the priority square sits at the top-right of the title row and no empty header strip is drawn
+- **WHEN** a type None Full card also has a status mark such as Blocked or Unowned
+- **THEN** a bare header row holds the status and priority
 - **WHEN** an initiative wears a category
 - **THEN** its category uses the same cap and header strip and wraps its name rather than truncating
 
@@ -3588,10 +3592,70 @@ A board's own initiatives workflow SHALL wear a slightly darker stage tint on he
 #### Scenario: A program board's initiative row
 
 - **WHEN** a program board renders its own and linked initiatives workflows
-- **THEN** their top-level columns wear the same deeper stage header and background tint
+- **THEN** its own initiatives columns wear the deeper stage header and background tint
+- **AND** linked initiatives and linked cards bands use the lighter cards-flow columns
 
 #### Scenario: Dark theme keeps the separation
 
 - **WHEN** the dark theme is drawn
-- **THEN** the initiatives column header and background still read darker than the cards column
+- **THEN** the own initiatives column header and background still read darker than the cards column
 - **AND** the column name, count and controls remain readable
+
+### Requirement: Initiative card progress draws one discrete bar per delivery item
+
+At **Full** and **Summary** detail, an initiative card SHALL draw one equal, separated dash per delivery item below it, grouped Done → In Progress → Committed (and legacy Backlog) in the unified stage palette. The dashes SHALL keep the title, accessible label, percentage and done/total count of the continuous bar. The drawer's **Progress below** and other readings SHALL keep the continuous stage-share bar. An initiative with no delivery leaves SHALL draw neither.
+
+#### Scenario: An initiative card with four delivery items
+
+- **WHEN** an initiative card shows four delivery items with none done, two In Progress and two Committed
+- **THEN** its card face shows four equal separated dashes: two indigo, then two slate
+- **AND** its accessible label reads `0 of 4 items done — 0 done, 2 in progress, 2 committed`
+- **AND** Summary shows the same four dashes beside the percentage
+
+#### Scenario: The detailed drawer reading
+
+- **WHEN** the person opens the initiative's Relationships tab
+- **THEN** Progress below keeps the continuous stage-share bar over the same counts
+- **AND** the accessible counts still name how many items the initiative holds
+
+#### Scenario: An empty initiative
+
+- **WHEN** an initiative has no delivery leaves below it
+- **THEN** it draws no dashes, no bar and no percentage
+
+### Requirement: The wide top bar groups secondary views in a Views menu
+
+On a wide board, the top bar SHALL keep the Discovery/Delivery segmented toggle and place the other views in one **Views** menu grouped Analyze (Dashboard, Timeline, Planning, Flow) and Explore (Work map, Archive, Search); a single secondary view such as portfolio Search stays direct. The trigger SHALL show the active view's icon and label (or Views), and the menu SHALL use `menuitemradio` choices, close on Escape, outside press, scroll or resize, and move focus with arrow keys.
+
+#### Scenario: Opening the Views menu
+
+- **WHEN** a person opens the Views menu on a team board
+- **THEN** Analyze and Explore headings precede their respective views
+- **AND** the active view is checked and named by the trigger
+
+#### Scenario: Choosing a view
+
+- **WHEN** the person chooses Work map
+- **THEN** the URL and board switch to Work map
+- **AND** the trigger shows Work map's icon and label
+
+#### Scenario: Dismissing the menu
+
+- **WHEN** the person presses Escape, clicks outside, scrolls or resizes
+- **THEN** the Views menu closes and focus returns to its trigger where appropriate
+
+### Requirement: A program board's own initiatives workflow is the primary band
+
+On a program board, the board's own **Initiatives workflow** SHALL be the primary band with a sky-tinted shell and header, larger sticky heading and existing description. **Linked workflows** SHALL sit below under a quiet uppercase heading and count inside an inset slate group; each linked band, initiatives or cards, SHALL use a compact non-sticky neutral shelf with its board/workflow name, **Open board** and Edit-layout unlink actions, and the lighter cards-flow stage columns.
+
+#### Scenario: Reading a program board
+
+- **WHEN** a person opens a program board with linked workflows
+- **THEN** its own Initiatives workflow leads with the sky-tinted primary shell and larger sticky heading
+- **AND** Linked workflows sits below under the quiet uppercase heading with its workflow count
+
+#### Scenario: Linked initiatives and cards bands
+
+- **WHEN** the program links an initiatives workflow and a cards workflow
+- **THEN** both linked bands use compact, non-sticky neutral shelves and the lighter cards-flow column tints
+- **AND** each still names its board and workflow and keeps Open board

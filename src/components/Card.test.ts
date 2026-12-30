@@ -400,6 +400,34 @@ describe('card face — blocked header', () => {
   })
 })
 
+describe('card face — a bare priority on a type None card', () => {
+  const none: IssueType = { id: 't-none', name: 'None', color: '#64748b' }
+  const draw = (patch: Partial<CardProps> = {}) =>
+    renderToStaticMarkup(
+      createElement(Card, props({
+        detail: 'full',
+        type: none,
+        item: item({ typeId: 't-none', priority: 'high' }),
+        ...patch,
+      })),
+    )
+
+  it('puts the lone priority in the title row and draws no empty header strip', () => {
+    const html = draw()
+    expect(html).not.toContain('data-card-header')
+    expect(html).toContain('data-card-title-row')
+    expect(html).toContain('data-card-priority')
+    expect(html.indexOf('data-card-title-row')).toBeLessThan(html.indexOf('data-card-priority'))
+  })
+
+  it('keeps the header when another status mark is present', () => {
+    const html = draw({ summary: { ...summary, unowned: true } })
+    expect(html).toContain('data-card-header')
+    expect(html).toContain('Unowned')
+    expect(html).toContain('data-card-priority')
+  })
+})
+
 describe('card face — Compact', () => {
   const draw = (patch: Partial<CardProps> = {}) => renderToStaticMarkup(createElement(Card, props(patch)))
 

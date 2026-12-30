@@ -101,7 +101,8 @@ the right. A chosen icon draws as chosen; without one a card type wears the defa
 glyph in the entry's colour. The four seeded types
 carry the guide tokens (User Story sky, Task slate, Bug rose, Spike amber); any other type colour
 derives the same shape with contrast-safe text and icon tones. A type None card draws no cap or
-strip; an initiative card wears its own rounded surface with a bottom stack, an uppercase
+strip; when priority is its only top-right mark it joins the title row, so no empty header strip
+sits above the title. An initiative card wears its own rounded surface with a bottom stack, an uppercase
 Initiative label and a cards count, and shows its category band when it has one. The
 name wraps rather than truncating, and Compact embeds the card's coloured type icon — or an
 initiative's category icon or, when bare, its indigo Target — in a tinted left accent slice under
