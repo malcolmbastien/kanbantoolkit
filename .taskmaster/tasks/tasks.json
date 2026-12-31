@@ -835,14 +835,15 @@
         "id": "53",
         "title": "Board workspace: per-board headline, graph gaps, and board admin",
         "description": "Deferred from the workspace's first slice: a richer per-board summary, inline graph gaps, and board admin from the workspace.",
-        "status": "deferred",
+        "status": "cancelled",
         "dependencies": [
           "48"
         ],
         "priority": "low",
         "details": "(a) A per-board headline beyond name + band — the initiative count, or a stage spread from rollupOf().bucket (cheap), or a single rolled-up percentage, which needs defining (across the board's own initiatives, or across all work beneath it) and means computing rollups for every board at once — settle the cost first. (b) Inline graph gaps, matching the app's habit of surfacing gaps (okrCoverage, uncommittedBelow): a board with no initiatives; a program or portfolio with nothing linked; a team board no coordination board links. (c) Rename / change band, and link / unlink aggregation edges, from the workspace. Board admin still stays inside each board — this adds a second way in, it does not move it.",
         "testStrategy": "Manual verification per item, plus unit tests for any new derivation (the board headline and the gap detection). Run npm test.",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-31T05:46:21.549Z"
       },
       {
         "id": "54",
@@ -6944,7 +6945,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T18:27:19.389Z",
+      "lastModified": "2026-12-31T05:46:21.549Z",
       "taskCount": 315,
       "completedCount": 285,
       "tags": [

@@ -531,3 +531,47 @@ demo SHALL keep **Kanban Toolkit**.
 
 - **WHEN** the demo runs without an instance
 - **THEN** the brand and title read Kanban Toolkit
+
+### Requirement: Workspace Home is the canonical /app address
+
+The app SHALL write Workspace Home's plain reading as `/app` with no `board` or `view` query.
+Workspace-level places (Workspace Home, Today, Files, Workspace settings) SHALL never include a
+board id in their URL. Home category, label, band and Templates readings SHALL remain in the query
+without `view=boards`, and legacy `/app?view=boards` links SHALL normalise to `/app` while keeping
+those readings.
+
+#### Scenario: Opening Workspace Home at /app
+
+- **WHEN** a person opens `/app` with a workspace whose last board is known
+- **THEN** the address stays `/app`
+- **AND** no `board` or `view=boards` parameter is added
+
+#### Scenario: Normalising a legacy home or board-carrying home link
+
+- **WHEN** a person opens `/app?view=boards` or `/app?board=<id>&view=boards`
+- **THEN** the address normalises to `/app`
+- **AND** a home category or label query remains intact
+
+#### Scenario: Workspace-level views without a board
+
+- **WHEN** a person opens Today, Files or Workspace settings
+- **THEN** the URL names that view without a `board` parameter
+
+### Requirement: The whole board card opens its board
+
+Choosing anywhere on a Workspace Home board card's surface — its description, reading strip,
+footer or title — SHALL open that board. The card SHALL show a pointer cursor and carry the hover
+cue across its title. The favourite star, kebab menu, menu contents and archived Unarchive SHALL
+perform only their own action and SHALL NOT open the board.
+
+#### Scenario: Choosing the card surface
+
+- **WHEN** a person clicks the reading strip or description area of a board card
+- **THEN** that board opens
+- **AND** the card shows a pointer cursor
+
+#### Scenario: Using a card action
+
+- **WHEN** a person clicks the favourite star or opens the card's kebab menu
+- **THEN** that action applies on Workspace Home
+- **AND** the board does not open

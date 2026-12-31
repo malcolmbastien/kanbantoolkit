@@ -176,6 +176,11 @@ task-master list            # terminal 2
   `mentionsAdded`); no second notification history is stored. A person's own changes never appear
   in their inbox or unread count, whether watched or addressed to them directly — the server filters
   by `actor_id`, and the demo checks the history entry's `by`; events with no actor remain news.
+- **The URL names only what the place needs.** Workspace-level places (`boards`, `today`, `files`,
+  `admin`) never carry a board id; Workspace Home's plain reading is `/app` with no `view` or `board`
+  query, while its category, label, band and Templates reading stay in the query. A refresh must
+  keep the place instead of letting the server workspace adoption drop the view flags or relabel
+  the URL to a board.
 - **An item's identity is its `id`, and that is the app's own business.** Edges, placements, the
   log and the URL all point at it; no surface prints it. There is no derived *display reference*:
   a `USER6` numbered from an item's position changes when a card is added or a type changes, so it
@@ -936,7 +941,8 @@ task-master list            # terminal 2
   Tag plus the label's colour dot for a label. The title text uses `text-display`, the largest
   type step on the page (24px), above every heading, card and control.
   Cards are a 2-column Favorites grid and 3-column All boards grid — no List view, no layout
-  toggle — with a clear kind badge (Team emerald Users, Program sky Network, Portfolio violet
+  toggle — and the whole card opens its board on click/tap while the favourite star, kebab menu
+  and archived Unarchive keep their own clicks; with a clear kind badge (Team emerald Users, Program sky Network, Portfolio violet
   Layers) separate from the board title, a fixed reserved description area, a factual reading
   strip — work: Open, Blocked, Waiting, Discovery; portfolio: Objectives, On track, Watch, At
   risk, including zeroes and never a judgement like **All healthy** — labels wrap

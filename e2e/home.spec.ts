@@ -58,13 +58,34 @@ test('Workspace Home has the dense organized shell and no removed clutter', asyn
   await expect(card.getByText(/Team Atlas’s own flow/)).toBeVisible()
 })
 
+test('the whole board card opens the board, while its own controls keep their actions', async ({ page }) => {
+  await page.goto(HOME)
+  const card = allBoards(page).locator('[data-board-card="b-atlas"]')
+  await expect(card).toHaveClass(/cursor-pointer/)
+
+  // A press on the reading strip or description opens the board, not only its title.
+  await card.locator('[data-board-reading]').click()
+  await opened(page)
+  await expect(page).toHaveURL(/board=b-atlas/)
+
+  // The star and menu are actions on the card, never an opening of the board.
+  await page.goto(HOME)
+  const fresh = allBoards(page).locator('[data-board-card="b-atlas"]')
+  await fresh.getByRole('button', { name: 'Add Team Atlas to favourites' }).click()
+  await expect(page.locator('[data-home-title]')).toHaveText('Workspace Home')
+  await expect(favourites(page)).toBeVisible()
+  await fresh.getByRole('button', { name: 'More for Team Atlas' }).click()
+  await expect(page.getByText('Duplicate', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-home-title]')).toHaveText('Workspace Home')
+})
+
 test('a favourite board survives a reload, shows as 2-column cards, and recent boards stay on Today', async ({ page }) => {
   await page.goto(HOME)
   const star = allBoards(page).getByRole('button', { name: 'Add Team Atlas to favourites' })
   await expect(star).toHaveAttribute('aria-pressed', 'false')
   await star.focus()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/view=boards/)
+  await expect(page).toHaveURL(/\/app$/)
 
   await expect(favourites(page)).toBeVisible()
   await expect(favourites(page).locator('[data-board-card="b-atlas"]')).toHaveCount(1)

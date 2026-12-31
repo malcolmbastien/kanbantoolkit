@@ -4,6 +4,12 @@ This page covers the application from the outside: the workspace, a board, a car
 
 ## The workspace
 
+**Workspace Home** is `/app`: it does not add a board id or a `view=boards` parameter to the
+address. Choosing anywhere on a board card opens that board, except its own favourite and kebab
+controls, which act on the card without opening it. Board views carry the board they belong to; Today, Files and Workspace settings are
+workspace-level addresses without a board. Old links that spell out `?view=boards` normalise back
+to `/app` (keeping any home category, label or band choice).
+
 The **Kanban Toolkit** button at the top left — the column mark beside its name, the same mark the
 browser tab and public site use — returns to **Workspace Home**: a dense, coloured board library
 with a left rail for **All boards**, **Today**, **Files**, **Templates**, **Categories** and

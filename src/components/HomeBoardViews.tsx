@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { Archive, ArchiveRestore, Building2, MoreVertical, Star } from 'lucide-react'
 import { BAND_STYLES } from './BandBadge'
 import { cn } from '@/lib/utils'
@@ -106,12 +106,21 @@ export function HomeBoardCard({
   onToggleMenu?: () => void
 }) {
   const description = board.description?.trim() ?? ''
+  // The whole card is the way into the board; its own star, menu and unarchive controls keep
+  // their clicks to themselves instead of bubbling into that opening.
+  const openFromCard = (event: MouseEvent<HTMLElement>) => {
+    if (event.defaultPrevented) return
+    const target = event.target as Element | null
+    if (target?.closest('button, a, input, select, textarea, label, [role="menu"], [data-board-action]')) return
+    onOpen()
+  }
   return (
     <article
       data-board-card={board.id}
       data-board-archived={archived ? '' : undefined}
+      onClick={openFromCard}
       className={cn(
-        'relative flex min-h-[140px] flex-col rounded-xl border border-t-[3px] border-slate-200 bg-surface p-2.5 shadow-sm transition hover:border-indigo-300 hover:shadow-md',
+        'group relative flex min-h-[140px] cursor-pointer flex-col rounded-xl border border-t-[3px] border-slate-200 bg-surface p-2.5 shadow-sm transition hover:border-indigo-300 hover:shadow-md',
         KIND_BORDER[board.band],
         archived && 'bg-slate-50/80',
       )}
@@ -123,7 +132,7 @@ export function HomeBoardCard({
             type="button"
             onClick={onOpen}
             title={`Open ${board.name}`}
-            className="tap mt-1 block max-w-full truncate text-left text-title font-semibold leading-5 text-slate-900 transition hover:text-indigo-700"
+            className="tap mt-1 block max-w-full truncate text-left text-title font-semibold leading-5 text-slate-900 transition group-hover:text-indigo-700 focus-visible:text-indigo-700"
           >
             {board.name}
           </button>
@@ -211,7 +220,11 @@ export function HomeBoardCard({
         </div>
       )}
 
-      {menuOpen && menu}
+      {menuOpen && menu && (
+        <div className="contents" onClick={(event) => event.stopPropagation()}>
+          {menu}
+        </div>
+      )}
     </article>
   )
 }

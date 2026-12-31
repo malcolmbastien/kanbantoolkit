@@ -298,8 +298,11 @@ export function useUrl() {
     // before it worked. The first write normalises whatever link arrived (dropping `?q=` and the
     // rest, and filling in the board chosen for us) and is not a step either.
     const samePlace = before !== null && before.boardId === place.boardId && before.view === place.view
-    if (wasFirst || samePlace) window.history.replaceState(null, '', query)
-    else window.history.pushState(null, '', query)
+    // An empty query resolves to the current URL, which would keep a stale `?view=boards`; write
+    // the pathname explicitly so a plain workspace home is `/app` itself.
+    const target = `${window.location.pathname}${query}`
+    if (wasFirst || samePlace) window.history.replaceState(null, '', target)
+    else window.history.pushState(null, '', target)
   }, [boardId, view, homeTab, homeBand, homeCategoryId, homeLabelIds, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, planningWindow, planningCategoryId, timelineScale, timelineFilters, timelineGrouping, timelineSort, timelineShowDependencies, timelineConflictsOnly, timelineCriticalPath, timelineWeekdays, timelineColourBy, timelineColumns, timelineGroupState, timelineManualOrder, boardSearch])
 
   // ---- And back: the places the app has been ----

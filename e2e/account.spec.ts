@@ -586,6 +586,15 @@ test('a browser refresh keeps the place on an instance', async ({ page }) => {
   expect(new URL(page.url()).searchParams.get('item')).toBe(chipId)
   await page.locator('[data-item-panel]').getByRole('button', { name: 'Close' }).click()
 
+  // Workspace Home is /app: no board id and no view parameter are added to the URL.
+  await page.goto(`${SELF_HOSTED}/app`)
+  await expect(page.getByRole('heading', { name: 'Workspace Home', exact: true })).toBeVisible()
+  await expect.poll(() => new URL(page.url()).search).toBe('')
+  expect(new URL(page.url()).pathname).toBe('/app')
+  await page.goto(`${SELF_HOSTED}/app?view=boards&board=${boardUrl.searchParams.get('board')}`)
+  await expect(page.getByRole('heading', { name: 'Workspace Home', exact: true })).toBeVisible()
+  await expect.poll(() => new URL(page.url()).search).toBe('')
+
   // Workspace settings is not rewritten to the board on refresh.
   await page.goto(`${SELF_HOSTED}/app?view=admin`)
   await expect(page.getByRole('heading', { name: 'Workspace settings', level: 1 })).toBeVisible()

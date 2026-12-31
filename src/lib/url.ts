@@ -168,13 +168,20 @@ export function viewOf(flags: ViewFlags): ViewName {
   return 'board'
 }
 
+/** Views that belong to the workspace rather than to one board; they never name a board in the URL. */
+const WORKSPACE_VIEWS = new Set<ViewName>(['boards', 'today', 'files', 'admin'])
+
 /** The canonical query for a place. One place, one string. */
 export function urlQuery(place: Place): string {
   const params = new URLSearchParams()
-  if (place.boardId) params.set('board', place.boardId)
+  const workspaceView = WORKSPACE_VIEWS.has(place.view)
+  // A workspace-level place is not about one board: `/app` is the workspace home, and carrying
+  // the last board id through it made a refresh look like a redirect to that board.
+  if (place.boardId && !workspaceView) params.set('board', place.boardId)
   // The board's own flow is the absence of a view, not a view named `board`: `/app?board=x` is the
-  // shortest true thing to say, and it is what a person writes by hand.
-  if (place.view !== 'board') params.set('view', place.view)
+  // shortest true thing to say, and it is what a person writes by hand. Workspace Home is the
+  // default place of `/app` too, so its plain reading is also the absence of a `view` parameter.
+  if (place.view !== 'board' && place.view !== 'boards') params.set('view', place.view)
   // The Flow view's reading is part of the place: a link that shows a quarter of the Support flow
   // must open that, not the default quarter of every flow. The default window is left out, so
   // `/app?board=x&view=flow` stays the shortest true thing to say.

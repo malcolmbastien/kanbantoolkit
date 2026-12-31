@@ -123,6 +123,17 @@ describe('the query a place writes', () => {
     expect(urlQuery(place({ boardId: '' }))).toBe('')
   })
 
+  it('writes workspace views without a board, and the plain home as /app', () => {
+    expect(urlQuery(place({ view: 'boards' }))).toBe('')
+    expect(urlQuery(place({ view: 'boards', boardId: 'b-strategy' }))).toBe('')
+    expect(urlQuery(place({ view: 'boards', homeCategoryId: 'cat-engineering' }))).toBe('?category=cat-engineering')
+    expect(urlQuery(place({ view: 'boards', tab: 'templates' }))).toBe('?tab=templates')
+    expect(urlQuery(place({ view: 'today' }))).toBe('?view=today')
+    expect(urlQuery(place({ view: 'files' }))).toBe('?view=files')
+    expect(urlQuery(place({ view: 'admin' }))).toBe('?view=admin')
+    expect(urlQuery(place({ view: 'admin', boardId: 'b-atlas' }))).toBe('?view=admin')
+  })
+
   it('writes one URL per place — no two places share one, no one place has two', () => {
     const places: Place[] = [
       place(),
@@ -385,7 +396,8 @@ describe('a place survives the round trip', () => {
       const back = placeFromQuery(urlQuery(p))
       // A query cannot say "no card open" — absence there means "leave it alone" — so the app's
       // own default supplies what the URL is silent about. Everything it *does* say must survive.
-      expect(back.boardId).toBe(p.boardId)
+      if (p.view === 'boards') expect(back.boardId).toBeUndefined()
+      else expect(back.boardId).toBe(p.boardId)
       expect(back.view).toBe(p.view)
       expect(back.itemId ?? null).toBe(p.itemId)
       if (p.view === 'timeline') expect(back.scale ?? 'day').toBe(p.scale ?? 'day')
