@@ -126,55 +126,74 @@ function useBarWords(barRef: RefObject<HTMLElement | null>, navRef: RefObject<HT
 }
 
 /**
- * How each view is drawn in the wide bar: its tooltip and the colour it is lit in. Which views a
- * board has, their order and which is current come from `boardViews`.
+ * How each view is drawn in the wide bar: its tooltip, the colour it is lit in and its icon tone in
+ * the Views menu. Which views a board has, their order and which is current come from `boardViews`.
  */
 const WIDE_VIEW: Record<
   BoardViewId,
-  { title: string; lit: string; group?: 'Analyze' | 'Explore'; description?: string }
+  { title: string; lit: string; tone: string; group?: 'Analyze' | 'Explore'; description?: string }
 > = {
-  board: { title: 'Delivery — this board’s delivery flows', lit: 'border-indigo-300 bg-indigo-50 text-indigo-700' },
-  discovery: { title: 'Discovery — this board’s discovery flow', lit: 'border-amber-300 bg-amber-50 text-amber-800' },
-  'end-to-end': { title: 'End-to-end — this board’s discovery and delivery, read-only', lit: 'border-emerald-300 bg-emerald-50 text-emerald-700' },
+  board: {
+    title: 'Delivery — this board’s delivery flows',
+    lit: 'border-indigo-300 bg-indigo-50 text-indigo-700',
+    tone: 'text-indigo-600',
+  },
+  discovery: {
+    title: 'Discovery — this board’s discovery flow',
+    lit: 'border-amber-300 bg-amber-50 text-amber-800',
+    tone: 'text-amber-600',
+  },
+  'end-to-end': {
+    title: 'End-to-end — this board’s discovery and delivery, read-only',
+    lit: 'border-emerald-300 bg-emerald-50 text-emerald-700',
+    tone: 'text-emerald-600',
+  },
   dashboard: {
     title: 'Dashboard — this board at a glance',
     lit: 'border-violet-300 bg-violet-50 text-violet-700',
+    tone: 'text-violet-600',
     group: 'Analyze',
     description: 'This board at a glance',
   },
   timeline: {
     title: "Timeline — this board's initiatives over time",
     lit: 'border-teal-300 bg-teal-50 text-teal-700',
+    tone: 'text-teal-600',
     group: 'Analyze',
     description: 'Initiatives over time',
   },
   planning: {
     title: 'Planning — initiative delivery history and forecasts',
     lit: 'border-fuchsia-300 bg-fuchsia-50 text-fuchsia-700',
+    tone: 'text-fuchsia-600',
     group: 'Analyze',
     description: 'Initiative delivery history and forecasts',
   },
   flow: {
     title: 'Flow — card flow through the board',
     lit: 'border-sky-300 bg-sky-50 text-sky-700',
+    tone: 'text-sky-600',
     group: 'Analyze',
     description: 'Card flow through the board',
   },
   workmap: {
     title: "Work map — who's working on what and how teams connect",
     lit: 'border-cyan-300 bg-cyan-50 text-cyan-700',
+    tone: 'text-cyan-600',
     group: 'Explore',
     description: "Who's working on what and how teams connect",
   },
   archive: {
     title: 'Archive — filed-away items',
     lit: 'border-amber-300 bg-amber-50 text-amber-700',
+    tone: 'text-amber-600',
     group: 'Explore',
     description: 'Filed-away items',
   },
   search: {
     title: 'Search — find work on this board',
     lit: 'border-indigo-300 bg-indigo-50 text-indigo-700',
+    tone: 'text-indigo-600',
     group: 'Explore',
     description: 'Find work on this board',
   },
@@ -318,6 +337,7 @@ function ViewsMenu({ views, editMode }: { views: BoardViewEntry[]; editMode: boo
                 </p>
                 {group.views.map((view) => {
                   const ViewIcon = view.icon
+                  const viewStyle = WIDE_VIEW[view.id]
                   return (
                     <button
                       key={view.id}
@@ -330,29 +350,29 @@ function ViewsMenu({ views, editMode }: { views: BoardViewEntry[]; editMode: boo
                         view.onSelect()
                       }}
                       className={cn(
-                        'tap flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition',
-                        view.active ? 'bg-indigo-50' : 'hover:bg-slate-50',
+                        'tap flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition',
+                        view.active ? viewStyle.lit : 'border-transparent hover:bg-slate-50',
                       )}
                     >
                       <ViewIcon
                         size={14}
                         aria-hidden
-                        className={cn('mt-0.5 shrink-0', view.active ? 'text-indigo-600' : 'text-slate-500')}
+                        className={cn('shrink-0', view.active ? undefined : viewStyle.tone)}
                       />
                       <span className="min-w-0 flex-1">
                         <span
                           className={cn(
                             'block text-meta font-medium',
-                            view.active ? 'text-indigo-700' : 'text-slate-800',
+                            view.active ? undefined : 'text-slate-800',
                           )}
                         >
                           {view.label}
                         </span>
                         <span className="mt-0.5 block text-micro leading-snug text-slate-500">
-                          {WIDE_VIEW[view.id].description}
+                          {viewStyle.description}
                         </span>
                       </span>
-                      {view.active && <Check size={13} aria-hidden className="mt-0.5 shrink-0 text-indigo-600" />}
+                      {view.active && <Check size={13} aria-hidden className="shrink-0" />}
                     </button>
                   )
                 })}

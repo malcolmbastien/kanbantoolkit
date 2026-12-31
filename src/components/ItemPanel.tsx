@@ -1335,8 +1335,9 @@ export function ItemPanel({ itemId }: Props) {
 
   /**
    * One item as a row in a list: how it stands, what it is called, and where it lives — the three
-   * things a reader needs before deciding to go there. The name is the way in; a row that carries
-   * an action of its own keeps that action beside the name rather than making the row a button.
+   * things a reader needs before deciding to go there. The whole row is the way in, carrying the
+   * board chip with its arrow when the item lives on another board; a row with its own action keeps
+   * that action beside the name rather than swallowing its press.
    */
   const itemRow = (c: Item, onOpen: () => void, opts: { onRemove?: () => void } = {}) => {
     const bucket = statusStageOf(c.id, graph) ?? 'backlog'
@@ -1352,14 +1353,20 @@ export function ItemPanel({ itemId }: Props) {
       <div
         key={c.id}
         data-hierarchy-child={c.id}
-        className="rounded-lg border border-slate-200 px-2.5 py-2 transition hover:border-slate-300 hover:bg-slate-50"
+        onClick={onOpen}
+        title={`Open ${c.title}${there ? ` — on ${there.name}` : ''}`}
+        className="group relative cursor-pointer rounded-lg border border-slate-200 px-2.5 py-2 transition hover:border-indigo-300 hover:bg-indigo-50/30"
       >
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <button
-              onClick={onOpen}
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation()
+                onOpen()
+              }}
               title={`Open ${c.title}`}
-              className="block w-full truncate text-left text-meta text-slate-700 transition hover:text-indigo-600 pointer-coarse:min-h-11"
+              className="block w-full cursor-pointer truncate text-left text-meta font-semibold text-slate-800 underline-offset-2 transition group-hover:text-indigo-700 group-hover:underline pointer-coarse:min-h-11"
             >
               {c.title}
             </button>
@@ -1367,11 +1374,7 @@ export function ItemPanel({ itemId }: Props) {
               {itemTypeLabel(c)}
             </span>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-micro text-slate-600">
-              {away && (
-                <span className="inline-flex min-w-0 items-center gap-1" title={`On ${there.name}`}>
-                  <span className="max-w-[9rem] truncate">{there.name}</span>
-                </span>
-              )}
+              {away && there && <BoardTarget name={there.name} away />}
               {assignees.length > 0 && (
                 <span className="flex items-center -space-x-1" title={assignees.map((user) => user?.name ?? FORMER_MEMBER).join(', ')}>
                   {assignees.slice(0, 3).map((user, index) =>
@@ -1421,8 +1424,12 @@ export function ItemPanel({ itemId }: Props) {
             )}
             {opts.onRemove && (
               <button
-                onClick={opts.onRemove}
-                className="tap flex shrink-0 items-center justify-center text-slate-500 transition hover:text-rose-600"
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  opts.onRemove?.()
+                }}
+                className="tap relative z-10 flex shrink-0 items-center justify-center text-slate-500 transition hover:text-rose-600"
                 title="Remove this link"
                 aria-label={`Remove the link to ${c.title}`}
               >
@@ -3521,7 +3528,7 @@ export function ItemPanel({ itemId }: Props) {
                     {CHILD_STAGE_ORDER.flatMap((stage) =>
                       children
                         .filter((c) => statusStageOf(c.id, graph) === stage)
-                        .map((c) => itemRow(c, () => close(c.id))),
+                        .map((c) => itemRow(c, () => openOrGo(c.id))),
                     )}
                   </div>
                 )}

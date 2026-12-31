@@ -88,7 +88,10 @@ test('an initiative reads progress and planned dates above its children', async 
     'In Progress',
   ])
   const child = children.filter({ hasText: 'Add usage-based billing events' }).first()
-  const childTitle = (await child.getByRole('button', { name: 'Add usage-based billing events' }).boundingBox())!
+  const childTitleButton = child.getByRole('button', { name: 'Add usage-based billing events' })
+  const childTitle = (await childTitleButton.boundingBox())!
+  expect(await childTitleButton.evaluate((el) => getComputedStyle(el).cursor)).toBe('pointer')
+  expect(await child.evaluate((el) => getComputedStyle(el).cursor)).toBe('pointer')
   const childKind = child.locator('[data-child-kind]')
   await expect(childKind).toHaveText('User Story')
   const childKindBox = (await childKind.boundingBox())!
@@ -122,6 +125,21 @@ test('the child list is always whole and opens a child', async ({ page }) => {
   const reopened = page.locator('[data-item-panel]')
   await expect(reopened).toHaveAttribute('aria-label', /Retire the legacy coupon service/)
   await expect(reopened.getByLabel('Title')).toHaveValue('Retire the legacy coupon service')
+})
+
+test('a child on another board links to that board and opens it there', async ({ page }) => {
+  const panel = await hierarchyOf(page, '/app?board=b-lob&item=init-selfserve')
+  const checkout = panel.locator('[data-hierarchy-child="init-checkout"]')
+  await expect(checkout.locator('[data-board-target]')).toContainText('Product Delivery')
+  await expect(checkout.locator('[data-board-target] svg')).toBeVisible()
+
+  // The whole row is the link, not only the title.
+  await checkout.locator('[data-child-status]').click()
+  await expect(page).toHaveURL(/board=b-delivery/)
+  await expect(page).toHaveURL(/item=init-checkout/)
+  const opened = page.locator('[data-item-panel]')
+  await expect(opened).toHaveAttribute('aria-label', 'Card details: Checkout & billing')
+  await expect(opened.locator('[data-panel-offboard]')).toHaveCount(0)
 })
 
 test('Add a dependency sits under Depends on, before Waiting on this', async ({ page }) => {

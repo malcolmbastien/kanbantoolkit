@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { CalendarDays, ChartNoAxesGantt, ChevronDown, ChevronRight, ChevronUp, ChevronsDown, ChevronsRight, Copy, Download, GripVertical, LocateFixed, Search, SlidersHorizontal, X } from 'lucide-react'
+import { CalendarDays, ChartNoAxesGantt, ChevronDown, ChevronRight, ChevronUp, ChevronsDown, ChevronsRight, Copy, Download, GripVertical, LocateFixed, Search, SlidersHorizontal, TriangleAlert, X } from 'lucide-react'
 import { VocabularyMark } from './TypeIcon'
 import { PersonAvatar } from './PersonAvatar'
 import { TimelineDateEditor, type DateEditorAnchor } from './TimelineDateEditor'
 import { TimelineInlineDates } from './TimelineInlineDates'
-import { boardInitiatives, initiativeTypeId, isPortfolio, portfolioInitiatives } from '@/domain/board'
+import { boardInitiatives, initiativeCategoryById, initiativeTypeId, isPortfolio, portfolioInitiatives } from '@/domain/board'
 import { initiativeHealth } from '@/domain/health'
-import { issueTypeIconKey } from '@/domain/typeIcons'
+import { initiativeCategoryIconKey, issueTypeIconKey } from '@/domain/typeIcons'
 import type { Graph } from '@/domain/derive'
 import { indexIssueTypes, unknownIssueType } from '@/domain/lookups'
 import { buildBoardModel } from '@/domain/boardModel'
@@ -66,7 +66,7 @@ import { timelineCsv } from '@/domain/timelineExport'
 import { downloadText } from '@/lib/download'
 import { appBaseUrl } from '@/lib/shareView'
 import { urlQuery, type Place } from '@/lib/url'
-import type { IssueType, Item } from '@/domain/types'
+import type { Board, IssueType, Item } from '@/domain/types'
 
 /**
  * How much room a bar needs before its people are drawn *inside* it: a title's worth and a face or
@@ -79,7 +79,7 @@ const PEOPLE_MIN_PX = 140
 /** The room a milestone's label and faces need; near the axis end the label flips to its left. */
 const MILESTONE_LABEL_PX = 260
 /** The height of one row — the bar's band, and the label beside it. */
-const ROW_PX = 92
+const ROW_PX = 76
 /** The horizontal step between a parent's name and a child's, used by both indentation and guides. */
 const TREE_STEP = 14
 /** The centre of a child's status dot at a depth; the branch ends here. */
@@ -232,6 +232,8 @@ function TimelineLabelRow({
   narrow = false,
   columns,
   viewedBoardName,
+  typeIndex,
+  boards,
   onShowUndated,
   onFocusBar,
   reorder,
@@ -256,6 +258,9 @@ function TimelineLabelRow({
   columns: ReadonlySet<TimelineColumn>
   /** The board being read; a row that also lives here does not repeat its name. */
   viewedBoardName?: string
+  /** The workspace's card types and boards, for the compact type/category mark. */
+  typeIndex: ReadonlyMap<string, IssueType>
+  boards: Board[]
   /** Manual row ordering controls, present only while sorting manually and for rows in a group. */
   reorder?: {
     canMoveUp: boolean
@@ -272,6 +277,7 @@ function TimelineLabelRow({
     row.bar?.rollupStartIso && row.bar.rollupEndIso ? fmtRange(row.bar.rollupStartIso, row.bar.rollupEndIso) : undefined
   const derived = row.bar?.derived === true
   const rollupTitle = derived ? 'rolled up from children' : rollup ? `children ${rollup}` : undefined
+  const early = row.bar?.dueBeforeTarget === true
   const title = [
     row.entry.title,
     shown,
@@ -280,6 +286,7 @@ function TimelineLabelRow({
     row.entry.typeName ?? row.entry.categoryName,
     who,
     rollupTitle,
+    early ? 'due before target' : undefined,
   ]
     .filter(Boolean)
     .join(' \u00b7 ')
@@ -288,7 +295,6 @@ function TimelineLabelRow({
   const showDates = columns.has('dates')
   const showBoard = columns.has('board')
   const showType = columns.has('type')
-  const showStatus = columns.has('status')
   const showOwner = columns.has('owner')
   const showProgress = columns.has('progress')
   const boardName =
@@ -305,7 +311,6 @@ function TimelineLabelRow({
         {percent ?? 0}%
       </span>
     ) : null
-  const early = row.bar?.dueBeforeTarget === true
   const focusControl =
     row.bar && onFocusBar && !narrow && !row.entry.isGroup ? (
       <button
@@ -336,11 +341,68 @@ function TimelineLabelRow({
     targetEndDate: row.entry.targetEndDate,
     dueDate: row.entry.dueDate,
   }
+  const typeMark = (() => {
+    if (!showType || synthetic) return undefined
+    if (row.entry.itemKind === 'initiative') {
+      const category = initiativeCategoryById(boards, row.entry.categoryId)
+      if (!category) return undefined
+      return {
+        key: category.id,
+        label: category.name,
+        isCategory: true,
+        mark: <VocabularyMark icon={initiativeCategoryIconKey(category)} color={category.color} size={11} />,
+      }
+    }
+    const type = row.entry.typeId ? typeIndex.get(row.entry.typeId) : undefined
+    const label = type?.name ?? row.entry.typeName
+    if (!label) return undefined
+    return {
+      key: type?.id ?? label,
+      label,
+      isCategory: false,
+      mark: (
+        <VocabularyMark
+          icon={type ? issueTypeIconKey(type) : undefined}
+          fallback="card"
+          color={type?.color ?? '#64748b'}
+          size={11}
+        />
+      ),
+    }
+  })()
+  const typeMarkNode = typeMark ? (
+    <span
+      data-timeline-label-category={typeMark.isCategory ? '' : undefined}
+      data-timeline-label-type={typeMark.isCategory ? undefined : ''}
+      title={typeMark.label}
+      className="inline-flex shrink-0 items-center"
+    >
+      {typeMark.mark}
+      <span className="sr-only">{typeMark.label}</span>
+    </span>
+  ) : null
+  const earlyWarning = early ? (
+    <span
+      data-timeline-label-warning="due-before-target"
+      title="due before target"
+      className="inline-flex shrink-0 items-center text-amber-600"
+    >
+      <TriangleAlert size={11} aria-hidden />
+      <span className="sr-only">due before target</span>
+    </span>
+  ) : null
+  const boardNote = boardName ? (
+    <span
+      data-timeline-label-board
+      title={boardName}
+      className="min-w-0 max-w-[6.5rem] shrink truncate text-micro leading-tight text-slate-500"
+    >
+      {boardName}
+    </span>
+  ) : null
 
   if (row.header) {
     const expandable = Boolean(group && group.below > 0)
-    const headerType =
-      showType && !synthetic && row.entry.itemKind === 'initiative' ? row.entry.categoryName ?? '' : ''
     const datedBelow = group ? group.below - group.undated : 0
     const archivedBelow = group?.archived ?? 0
     const workSegments = group
@@ -395,14 +457,21 @@ function TimelineLabelRow({
             data-timeline-label-bucket={row.entry.bucket}
             className="h-2 w-2 shrink-0 rounded-full border"
             style={{ background: dot.background, borderColor: dot.border }}
+            title={STAGE_LABELS[row.entry.bucket]}
+            role="img"
+            aria-label={STAGE_LABELS[row.entry.bucket]}
           />
         )}
         <div className={cn('flex min-w-0 flex-1 flex-col justify-center gap-0.5', narrow && 'self-stretch')}>
           {synthetic ? (
-            <>
-              <span className={cn(name, 'text-meta font-semibold leading-tight text-slate-800')}>{row.entry.title}</span>
-              {!narrow && <span className="block truncate text-micro leading-tight text-slate-500">{syntheticNotes}</span>}
-            </>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className={cn(name, 'min-w-0 flex-1 text-meta font-semibold leading-tight text-slate-800')}>
+                {row.entry.title}
+              </span>
+              {!narrow && syntheticNotes && (
+                <span className="min-w-0 shrink truncate text-micro leading-tight text-slate-500">{syntheticNotes}</span>
+              )}
+            </div>
           ) : (
             <>
               <div className="flex min-w-0 items-center gap-1.5">
@@ -410,12 +479,48 @@ function TimelineLabelRow({
                   type="button"
                   onClick={() => onOpen(row.entry.id)}
                   title="Open details"
-                  className="min-w-0 max-w-full text-left"
+                  className="min-w-0 flex-1 text-left"
                 >
                   <span className={cn(name, 'text-meta font-semibold leading-tight text-slate-800 hover:text-indigo-700')}>
                     {row.entry.title}
                   </span>
                 </button>
+                {!narrow && (
+                  <span data-timeline-label-meta className="flex shrink-0 items-center gap-1.5">
+                    {typeMarkNode}
+                    {boardNote}
+                    {workSegments.length > 0 ? (
+                      <span
+                        data-timeline-label-counts
+                        className="flex shrink-0 items-center gap-1 text-micro leading-tight text-slate-500"
+                      >
+                        {workSegments.map((segment, index) => (
+                          <span key={segment.key} className="inline-flex shrink-0 items-center gap-1">
+                            {index > 0 && <span aria-hidden>·</span>}
+                            {segment.action ? (
+                              <button
+                                type="button"
+                                data-timeline-undated-jump={row.groupId}
+                                onClick={() => onShowUndated?.(row.groupId ?? row.entry.id)}
+                                title="Show undated work and its date fields"
+                                className="rounded px-0.5 text-indigo-700 underline decoration-dotted underline-offset-2 hover:bg-indigo-50 hover:text-indigo-900"
+                              >
+                                {segment.text}
+                              </button>
+                            ) : (
+                              <span>{segment.text}</span>
+                            )}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      !typeMark && !boardName && !early && (
+                        <span className="shrink-0 text-micro leading-tight text-slate-500">No work below</span>
+                      )
+                    )}
+                    {earlyWarning}
+                  </span>
+                )}
                 {!narrow && share}
                 {focusControl}
               </div>
@@ -430,55 +535,11 @@ function TimelineLabelRow({
                   onError={setDateError}
                 />
               )}
-              {!narrow &&
-                (dateError ? (
-                  <span role="alert" data-timeline-date-error className="block truncate text-micro font-medium leading-tight text-rose-700">
-                    {dateError}
-                  </span>
-                ) : (
-                  (showStatus || headerType || workSegments.length > 0 || early || boardName) && (
-                    <span className="flex min-w-0 items-center gap-1 text-micro leading-tight text-slate-500">
-                      <span className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
-                        {showStatus && <span className="shrink-0">{STAGE_LABELS[row.entry.bucket]}</span>}
-                        {headerType && (
-                          <>
-                            {showStatus && <span aria-hidden>·</span>}
-                            <span data-timeline-label-category className="shrink-0">{headerType}</span>
-                          </>
-                        )}
-                        {boardName && (
-                          <>
-                            {(showStatus || headerType) && <span aria-hidden>·</span>}
-                            <span className="truncate">{boardName}</span>
-                          </>
-                        )}
-                        {workSegments.length > 0 ? (
-                          workSegments.map((segment, index) => (
-                            <span key={segment.key} className="inline-flex shrink-0 items-center gap-1">
-                              {(showStatus || headerType || boardName || index > 0) && <span aria-hidden>·</span>}
-                              {segment.action ? (
-                                <button
-                                  type="button"
-                                  data-timeline-undated-jump={row.groupId}
-                                  onClick={() => onShowUndated?.(row.groupId ?? row.entry.id)}
-                                  title="Show undated work and its date fields"
-                                  className="rounded px-0.5 text-indigo-700 underline decoration-dotted underline-offset-2 hover:bg-indigo-50 hover:text-indigo-900"
-                                >
-                                  {segment.text}
-                                </button>
-                              ) : (
-                                <span>{segment.text}</span>
-                              )}
-                            </span>
-                          ))
-                        ) : (
-                          !showStatus && !headerType && !boardName && <span>No work below</span>
-                        )}
-                      </span>
-                      {early && <span className="shrink-0 font-medium text-amber-700">due before target</span>}
-                    </span>
-                  )
-                ))}
+              {!narrow && dateError && (
+                <span role="alert" data-timeline-date-error className="block truncate text-micro font-medium leading-tight text-rose-700">
+                  {dateError}
+                </span>
+              )}
             </>
           )}
         </div>
@@ -487,13 +548,6 @@ function TimelineLabelRow({
   }
 
   const indent = row.groupId ? 30 + row.depth * TREE_STEP : 8 + Math.min(row.depth, 5) * 10
-  const fragmentNotes = [
-    showStatus ? STAGE_LABELS[row.entry.bucket] : '',
-    showType ? (row.entry.itemKind === 'initiative' ? row.entry.categoryName : row.entry.typeName) ?? '' : '',
-    boardName,
-    showOwner ? who : '',
-  ].filter(Boolean)
-  const notes = fragmentNotes.join(' \u00b7 ')
   return (
     <div
       data-timeline-label-id={row.entry.id}
@@ -532,6 +586,9 @@ function TimelineLabelRow({
           row.entry.itemKind === 'card' ? 'rounded-[2px]' : 'rounded-full',
         )}
         style={{ background: dot.background, borderColor: dot.border }}
+        title={STAGE_LABELS[row.entry.bucket]}
+        role="img"
+        aria-label={STAGE_LABELS[row.entry.bucket]}
       />
       <div className={cn('flex min-w-0 flex-1 flex-col justify-center gap-0.5', narrow && 'self-stretch')}>
         <div className="flex min-w-0 items-center gap-1.5">
@@ -552,6 +609,22 @@ function TimelineLabelRow({
               {row.entry.title}
             </span>
           </button>
+          {!narrow && (
+            <span data-timeline-label-meta className="flex shrink-0 items-center gap-1.5">
+              {typeMarkNode}
+              {boardNote}
+              {showOwner && who && (
+                <span
+                  data-timeline-label-owner
+                  title={who}
+                  className="min-w-0 max-w-[6rem] shrink truncate text-micro leading-tight text-slate-500"
+                >
+                  {who}
+                </span>
+              )}
+              {earlyWarning}
+            </span>
+          )}
           {!narrow && share}
           {focusControl}
         </div>
@@ -566,19 +639,11 @@ function TimelineLabelRow({
             onError={setDateError}
           />
         )}
-        {!narrow &&
-          (dateError ? (
-            <span role="alert" data-timeline-date-error className="block truncate text-micro font-medium leading-tight text-rose-700">
-              {dateError}
-            </span>
-          ) : (
-            (notes || early) && (
-              <span className="flex min-w-0 items-center gap-1 text-micro leading-tight text-slate-500">
-                {notes && <span className="min-w-0 truncate">{notes}</span>}
-                {early && <span className="shrink-0 font-medium text-amber-700">due before target</span>}
-              </span>
-            )
-          ))}
+        {!narrow && dateError && (
+          <span role="alert" data-timeline-date-error className="block truncate text-micro font-medium leading-tight text-rose-700">
+            {dateError}
+          </span>
+        )}
       </div>
       {reorder && (
         <span data-timeline-reorder={row.entry.id} className="flex shrink-0 items-center gap-0.5">
@@ -2111,6 +2176,8 @@ export function TimelineView({ boardId }: { boardId: string }) {
                       narrow={phone}
                       columns={columnSet}
                       viewedBoardName={board?.name}
+                      typeIndex={typeIndex}
+                      boards={boards}
                       onShowUndated={showUndatedWork}
                       onFocusBar={revealBar}
                       reorder={

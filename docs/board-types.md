@@ -36,7 +36,7 @@ Users, Program sky Network, Portfolio violet Layers — and organizes boards wit
 at the right of the board-type filter row always names the archived-board count for the current
 selection, opens those boards read-only until unarchived, and becomes **Back to …** while they are
 shown; the category rows carry no archived icons and the rail keeps category and label names readable. The **Work map** reads those live initiatives, the people on their cards and the live
-cross-team dependency chains their work waits on — showing external blockers with their team and
+cross-team dependency chains their work waits on — showing external dependencies with their team and
 assignees, or **Unassigned** — and groups people assigned to live discovery options into one
 **Discovery** group whose selected inspector breaks those options down by person. A program board's
 Work map reads the same way at team level: its own initiatives, the teams delivering them and

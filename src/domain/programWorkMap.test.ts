@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildProgramWorkMap, matchProgramWorkMap, programInitiativeNodeId, programTeamNodeId } from './programWorkMap'
+import { buildProgramWorkMap, dependencyLinkCount, matchProgramWorkMap, programInitiativeNodeId, programTeamNodeId } from './programWorkMap'
 import type { Board, Edge, IssueType, Item, ItemLink, Lane, Placement } from './types'
 
 const boards: Board[] = [
@@ -157,6 +157,7 @@ describe('buildProgramWorkMap', () => {
         initiativeNodeId: 'work:init-checkout',
         itemIds: ['card-billing'],
         blockerItemIds: ['card-nova'],
+        dependencyPairs: [{ sourceItemId: 'card-billing', blockerItemId: 'card-nova' }],
       },
       {
         id: 'dependency:team:b-nova->team:b-platform:init-checkout',
@@ -166,6 +167,7 @@ describe('buildProgramWorkMap', () => {
         initiativeNodeId: 'work:init-checkout',
         itemIds: ['card-nova'],
         blockerItemIds: ['card-platform'],
+        dependencyPairs: [{ sourceItemId: 'card-nova', blockerItemId: 'card-platform' }],
       },
     ])
   })
@@ -244,9 +246,60 @@ describe('buildProgramWorkMap', () => {
         initiativeNodeId: programInitiativeNodeId('init-checkout'),
         itemIds: ['init-checkout'],
         blockerItemIds: ['card-atlas'],
+        dependencyPairs: [{ sourceItemId: 'init-checkout', blockerItemId: 'card-atlas' }],
       },
     ])
   })
+
+describe('dependencyLinkCount', () => {
+  it('counts distinct item dependency links across nested program initiatives', () => {
+    const parent = item('init-parent', 'Parent programme', 't-initiative')
+    const child = item('init-child', 'Child programme', 't-initiative')
+    const atlasWait = item('card-atlas-wait', 'Atlas waits on Nova', 't-story')
+    const novaWait = item('card-nova-wait', 'Nova waits on Atlas', 't-story')
+    const novaOne = item('card-nova-one', 'Nova blocker one', 't-story')
+    const novaTwo = item('card-nova-two', 'Nova blocker two', 't-story')
+    const map = buildProgramWorkMap({
+      boardId: 'b-delivery',
+      boards,
+      items: [parent, child, atlasWait, novaWait, novaOne, novaTwo],
+      edges: [
+        edge('init-parent', 'init-child'),
+        edge('init-child', 'card-atlas-wait'),
+        edge('init-child', 'card-nova-wait'),
+        edge('init-child', 'card-nova-one'),
+        edge('init-child', 'card-nova-two'),
+      ],
+      links: [
+        link('card-nova-one', 'card-atlas-wait'),
+        link('card-nova-two', 'card-atlas-wait'),
+        link('card-atlas-wait', 'card-nova-wait'),
+      ],
+      placements: [
+        place('init-parent', 'b-delivery', 'l-delivery'),
+        place('init-child', 'b-delivery', 'l-delivery'),
+        place('card-atlas-wait', 'b-atlas', 'l-atlas'),
+        place('card-nova-wait', 'b-nova', 'l-nova'),
+        place('card-nova-one', 'b-nova', 'l-nova'),
+        place('card-nova-two', 'b-nova', 'l-nova'),
+      ],
+      lanes,
+      issueTypes,
+    })
+    const dependencies = map.edges.filter((entry) => entry.kind === 'dependency')
+    // Both nested program initiatives copy each direction's edge, but only three links exist.
+    expect(dependencies).toHaveLength(4)
+    expect(dependencyLinkCount(dependencies)).toBe(3)
+    const atlasDependsOnNova = dependencies.filter(
+      (entry) => entry.from === programTeamNodeId('b-atlas') && entry.to === programTeamNodeId('b-nova'),
+    )
+    const novaDependsOnAtlas = dependencies.filter(
+      (entry) => entry.from === programTeamNodeId('b-nova') && entry.to === programTeamNodeId('b-atlas'),
+    )
+    expect(dependencyLinkCount(atlasDependsOnNova)).toBe(2)
+    expect(dependencyLinkCount(novaDependsOnAtlas)).toBe(1)
+  })
+})
 
 describe('matchProgramWorkMap', () => {
   it('matches team and initiative names and lights their connected nodes', () => {

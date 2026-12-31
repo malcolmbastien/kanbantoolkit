@@ -235,7 +235,7 @@ objectives instead.
 
 On a **team** board the map answers *who is working on what, and what are they waiting on?* It
 shows the board's live initiatives, one **Discovery** group when someone is assigned to a live
-discovery option on the board, the **people** connected to them, and live **external blockers** on
+discovery option on the board, the **people** connected to them, and live **external dependencies** on
 other teams that their work waits on. It **abstracts cards**. A person is connected to an
 initiative when they are assigned to the initiative itself or to a live delivery card that rolls up
 beneath it on this board. A delivery card with no initiative ancestor on this board contributes
@@ -249,7 +249,7 @@ the directory reads **Former member**.
 Cross-team dependency chains follow open upstream links from the team's initiatives and the live
 delivery cards beneath them, through as many boards as the chain reaches, with a cycle guard. Work
 on the current board stays local rather than becoming a blocker, and completed, closed or archived
-dependencies disappear. Each external item is one rose/red **external blocker** node naming
+dependencies disappear. Each external item is one rose/red **external dependency** node naming
 its title, derived stage, owning board/team and kind (Team, Program or Portfolio) and its
 assignees, or an **Unassigned** marker when nobody owns it; an unplaced blocker reads **No board**.
 A solid rose/red dependency edge runs from the waiting initiative (or upstream blocker) to the blocker it needs, distinct from the amber Discovery group and its dashed pre-delivery treatment.
@@ -260,9 +260,15 @@ On a **program** board the map is team-level. Its own live initiatives are the o
 nodes; each live team board with live delivery work beneath one of those initiatives becomes a
 **team** node, connected by a solid **contributes** edge. Live cross-team dependency chains among
 that work (or from the initiative itself) become solid rose team-to-team edges scoped to the
-program initiative that owns the work. Selecting a **Team dependencies** row opens a dependency
-inspector naming the two teams, the program initiative, the waiting work and the blocking work
-behind that edge; each work item opens in the normal drawer while the map stays team-level. Linked boards' own initiatives are not program initiative nodes,
+program initiative that owns the work. A team inspector lists each other team once per direction in
+**Team dependencies**, with a count when several dependency edges connect them that way; selecting a
+row opens one dependency inspector for the team pair, split into a section for each direction with
+its program initiatives, its waiting work and the work that waiting work depends on. Dependencies can run both ways
+between two teams: the map draws one red connection per team pair and one clickable
+**Dependencies** node on it, carrying the combined unique item-dependency count across both
+directions and clear of the cards around it (work shared by nested program initiatives is not
+counted twice). Choosing the node opens the same direction-by-direction dependency inspector
+directly. Each work item opens in the normal drawer while the map stays team-level. Linked boards' own initiatives are not program initiative nodes,
 archived work, sub-tasks and discovery options contribute nothing, and **no individual people,
 assignees or avatars appear** anywhere in the map, list or inspector.
 
@@ -274,7 +280,7 @@ assignees or avatars appear** anywhere in the map, list or inspector.
   card to a nearby clear pocket, or shifting a whole connected cluster when no single card can
   clear a crossing between clusters — and each edge bends
   around cards when its direct line would cross one. The Discovery group is a larger amber dashed
-  card with a lightbulb mark and its people count; external blockers are solid rose/red cards with a
+  card with a lightbulb mark and its people count; external dependencies are solid rose/red cards with a
   chain-link mark. A person's badge counts their connections, with Discovery counting as one.
   Selecting a person, initiative, blocker, team, the Discovery group or a program initiative lights
   its connections and recedes the rest. Work map open actions switch the card drawer to another work
@@ -286,7 +292,7 @@ selection and drawer in place, and releasing clears the selection and drawer tog
   initiative header and listing the live work beneath each assigned to them, plus one Discovery row
   with the live option count when they shape options. An initiative inspector shows **Everyone
   involved** — the same reading as the Relationships tab, with each person's work beneath their
-  name and unassigned leaf work under **Unassigned** — and any external blockers it waits on. A
+  name and unassigned leaf work under **Unassigned** — and any external dependencies it waits on. A
   blocker's inspector shows team, stage, owners or an **Unassigned** notice, its description,
   priority, dates, blocked reason and external link when present, plus an **Open dependency** action;
   it also lists the blockers it **Waits on** and the local or external work that **Requires** it,
@@ -304,12 +310,12 @@ selection and drawer in place, and releasing clears the selection and drawer tog
   progress the map follows the pointer directly, without easing, and transitions are dropped under
   reduced motion.
 - **List** is the equivalent reading grouped by initiative, with the people on each and their
-  allocation counts, any external blockers the initiative depends on, and the Discovery group as one
+  allocation counts, any external dependencies the initiative depends on, and the Discovery group as one
   full-width card above the initiatives. On a program board it groups the same program initiatives,
   contributing teams and team dependencies without people. It carries the same search, selection
   and inspector, and it is the default on a phone; **Map** stays one tap away. On a phone the view
   sits in **More**, and the map keeps a fixed surface so panning it never scrolls the page.
-- **Search** finds a person, initiative, external blocker, team or the Discovery group; search also
+- **Search** finds a person, initiative, external dependency, team or the Discovery group; search also
   matches a blocker's team, assignee and **Unassigned** word. Matches and their links stay lit while
   the rest recede. Pressing Escape clears the search first, then the selection; clicking empty map
   space also clears the selection.
@@ -777,7 +783,7 @@ An initiative's **Relationships** tab reads its work below in this order:
   date.
 - **Breaks down into** follows the plan: the direct children as one flat list in stage order,
   with no stage sub-sections or leading dots. Each row puts its title above its issue type and
-  category, matching the chain, and wears a badge for its current status. Every direct child is always listed.
+  category, matching the chain, and wears a badge for its current status. Every direct child is always listed, and the whole row is a link to that item: it opens in place on the same board, or on the child's own board with its drawer open when it lives elsewhere, where its board also shows as an away chip with an arrow.
 - **Everyone involved** follows **Breaks down into** as one plain aggregate list — no map, graph or
   view toggle. Each person assigned directly to the initiative or to any work below it appears once,
   with the work they are assigned to beneath their name. Leaf work with nobody assigned is gathered

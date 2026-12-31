@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkMap } from './workMap'
-import { layoutProgramWorkMap, layoutWorkMap, workMapEdgePath, workMapLayoutMetrics } from './workMapLayout'
+import {
+  layoutProgramWorkMap,
+  layoutWorkMap,
+  WORKMAP_DEPENDENCY_MARKER_HEIGHT,
+  WORKMAP_DEPENDENCY_MARKER_WIDTH,
+  workMapEdgeMarkerPoint,
+  workMapEdgePath,
+  workMapLayoutMetrics,
+} from './workMapLayout'
 
 const map = (initiativeIds: string[], people: Array<[string, string[]]>): WorkMap => {
   const edges = people.flatMap(([personId, workIds]) =>
@@ -347,5 +355,73 @@ describe('dependency and Program Work map layout', () => {
     expect(Object.keys(laid.nodes).sort()).toEqual(['team:b-atlas', 'work:init-checkout'])
     expect(overlaps(laid.nodes['team:b-atlas'], laid.nodes['work:init-checkout'])).toBe(false)
     expect(workMapEdgePath(laid, program.edges[0])).toMatch(/^M -?[\d.]+ -?[\d.]+ /)
+  })
+
+  it('keeps a Program dependency marker clear of the team and initiative cards', () => {
+    const program = {
+      boardId: 'b-delivery',
+      initiatives: [
+        {
+          id: 'work:init-checkout',
+          kind: 'initiative' as const,
+          itemId: 'init-checkout',
+          title: 'Checkout & billing',
+          stage: 'inProgress' as const,
+          teamNodeIds: ['team:b-atlas'],
+        },
+        {
+          id: 'work:init-data',
+          kind: 'initiative' as const,
+          itemId: 'init-data',
+          title: 'Data platform',
+          stage: 'inProgress' as const,
+          teamNodeIds: ['team:b-nova'],
+        },
+      ],
+      teams: [
+        {
+          id: 'team:b-atlas',
+          kind: 'team' as const,
+          boardId: 'b-atlas',
+          name: 'Team Atlas',
+          initiativeNodeIds: ['work:init-checkout'],
+        },
+        {
+          id: 'team:b-nova',
+          kind: 'team' as const,
+          boardId: 'b-nova',
+          name: 'Team Nova',
+          initiativeNodeIds: ['work:init-data'],
+        },
+      ],
+      edges: [
+        {
+          id: 'dependency:team:b-atlas->team:b-nova:init-checkout',
+          kind: 'dependency' as const,
+          from: 'team:b-atlas',
+          to: 'team:b-nova',
+          initiativeNodeId: 'work:init-checkout',
+          itemIds: ['st-payment-retries'],
+        },
+      ],
+    }
+    const laid = layoutProgramWorkMap(program)
+    const dependency = program.edges[0]
+    const point = workMapEdgeMarkerPoint(
+      laid,
+      dependency,
+      WORKMAP_DEPENDENCY_MARKER_WIDTH,
+      WORKMAP_DEPENDENCY_MARKER_HEIGHT,
+    )
+    expect(point).toBeDefined()
+    const marker = {
+      x: point!.x - WORKMAP_DEPENDENCY_MARKER_WIDTH / 2,
+      y: point!.y - WORKMAP_DEPENDENCY_MARKER_HEIGHT / 2,
+      width: WORKMAP_DEPENDENCY_MARKER_WIDTH,
+      height: WORKMAP_DEPENDENCY_MARKER_HEIGHT,
+    }
+    for (const node of Object.values(laid.nodes)) {
+      expect(overlaps(marker, node)).toBe(false)
+    }
   })
 })

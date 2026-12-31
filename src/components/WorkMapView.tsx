@@ -279,7 +279,7 @@ function TeamWorkMapView({ boardId }: { boardId: string }) {
             <span aria-hidden>·</span>
             <span data-workmap-count="dependencies" className="inline-flex items-baseline gap-1">
               <strong className="font-semibold tabular-nums text-slate-800">{map.dependencies.length}</strong>{' '}
-              {map.dependencies.length === 1 ? 'external blocker' : 'external blockers'}
+              {map.dependencies.length === 1 ? 'external dependency' : 'external dependencies'}
             </span>
           </>
         )}
@@ -1894,7 +1894,7 @@ function WorkMapCanvas({
           <span className="grid h-4 w-4 place-items-center rounded border border-rose-400 bg-rose-50 text-rose-700" aria-hidden>
             <Link2 size={10} />
           </span>
-          External blocker
+          External dependency
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-0 w-5 border-t-2 border-indigo-400" aria-hidden />
@@ -1959,7 +1959,7 @@ function viewTitle(map: ReturnType<typeof buildWorkMap>) {
     <span className="sr-only">
       {initiatives.length} {initiatives.length === 1 ? 'initiative' : 'initiatives'}
       {discovery ? `, ${discovery.personNodeIds.length} in Discovery` : ''}
-      {map.dependencies.length > 0 ? `, ${map.dependencies.length} external blockers` : ''} and {map.people.length}{' '}
+      {map.dependencies.length > 0 ? `, ${map.dependencies.length} external dependencies` : ''} and {map.people.length}{' '}
       {map.people.length === 1 ? 'person' : 'people'} on this work map.
     </span>
   )

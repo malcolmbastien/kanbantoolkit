@@ -39,6 +39,11 @@ export interface ProgramWorkMapTeamNode {
   initiativeNodeIds: string[]
 }
 
+export interface ProgramWorkMapDependencyPair {
+  sourceItemId: string
+  blockerItemId: string
+}
+
 export interface ProgramWorkMapEdge {
   id: string
   kind: 'contribution' | 'dependency'
@@ -50,6 +55,8 @@ export interface ProgramWorkMapEdge {
   itemIds: string[]
   /** For a dependency, the blocking items owned by the target team. */
   blockerItemIds?: string[]
+  /** Every direct item dependency aggregated into this edge, so counts can ignore initiative copies. */
+  dependencyPairs?: ProgramWorkMapDependencyPair[]
 }
 
 export interface ProgramWorkMap {
@@ -116,6 +123,10 @@ export function buildProgramWorkMap(input: ProgramWorkMapInput): ProgramWorkMap 
     if (blockerItemId) {
       edge.blockerItemIds ??= []
       if (!edge.blockerItemIds.includes(blockerItemId)) edge.blockerItemIds.push(blockerItemId)
+      const pairs = (edge.dependencyPairs ??= [])
+      if (!pairs.some((pair) => pair.sourceItemId === itemId && pair.blockerItemId === blockerItemId)) {
+        pairs.push({ sourceItemId: itemId, blockerItemId })
+      }
     }
     return edge
   }
@@ -211,6 +222,22 @@ export function buildProgramWorkMap(input: ProgramWorkMapInput): ProgramWorkMap 
     teams: [...teamNodes.values()],
     edges: edgesOut,
   }
+}
+
+/** Unique item-to-item dependency links behind a set of team dependency edges. */
+export function dependencyLinkCount(edges: ProgramWorkMapEdge[]): number {
+  const pairs = new Set<string>()
+  for (const edge of edges) {
+    if (edge.kind !== 'dependency') continue
+    if (edge.dependencyPairs?.length) {
+      for (const pair of edge.dependencyPairs) pairs.add(`${pair.sourceItemId}\u0000${pair.blockerItemId}`)
+    } else {
+      for (const source of edge.itemIds) {
+        for (const blocker of edge.blockerItemIds ?? []) pairs.add(`${source}\u0000${blocker}`)
+      }
+    }
+  }
+  return pairs.size
 }
 
 /** The team nodes connected to one program initiative by contribution or dependency. */

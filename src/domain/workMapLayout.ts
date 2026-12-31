@@ -28,6 +28,8 @@ export interface WorkMapLayoutEdgeInput {
   id: string
   from: string
   to: string
+  /** Room reserved on the edge for a clickable marker, so nearby nodes leave it clear. */
+  marker?: { width: number; height: number }
 }
 
 export interface WorkMapLayoutInput {
@@ -74,6 +76,9 @@ export const WORKMAP_DEPENDENCY_WIDTH = 272
 export const WORKMAP_DEPENDENCY_HEIGHT = 96
 export const WORKMAP_TEAM_WIDTH = 168
 export const WORKMAP_TEAM_HEIGHT = 78
+/** Reserved footprint for a Program dependency pill on a team-to-team connection. */
+export const WORKMAP_DEPENDENCY_MARKER_WIDTH = 132
+export const WORKMAP_DEPENDENCY_MARKER_HEIGHT = 28
 const NODE_GAP = 18
 const WORK_CHARGE = 26000
 const PERSON_CHARGE = 9000
@@ -99,6 +104,7 @@ interface EdgeLink {
   id: string
   a: Point
   b: Point
+  marker?: { width: number; height: number }
 }
 
 const sizeOf = (kind: WorkMapLayoutKind) =>
@@ -313,6 +319,28 @@ function resolveOverlaps(nodes: Point[]) {
   }
 }
 
+/** Markers reserved on edges must not sit on top of any node card. */
+function countMarkerOverlaps(nodes: Point[], edges: EdgeLink[]) {
+  let overlaps = 0
+  for (const edge of edges) {
+    if (!edge.marker) continue
+    const center = { x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2 }
+    const box = {
+      x: center.x - edge.marker.width / 2,
+      y: center.y - edge.marker.height / 2,
+      width: edge.marker.width,
+      height: edge.marker.height,
+    }
+    for (const node of nodes) {
+      if (rectsOverlap(box, rectOf(node), 6)) {
+        overlaps++
+        break
+      }
+    }
+  }
+  return overlaps
+}
+
 /**
  * Refine the force layout with a deterministic local search over the things that make a graph
  * readable. Each pass tries small moves for each node and keeps only improvements, so edges
@@ -324,6 +352,7 @@ function optimizeLayout(nodes: Point[], edges: EdgeLink[]) {
   const cost = () => {
     let total = 0
     total += countNodeOverlaps(nodes) * 10000
+    total += countMarkerOverlaps(nodes, edges) * 6000
     const intersections = edgeIntersections(edges, nodes)
     total += intersections.edgeCrossings * 1400
     total += intersections.blockedEdges * 2000
@@ -676,7 +705,7 @@ export function layoutWorkMapGraph(input: WorkMapLayoutInput): WorkMapLayout {
     .map((edge) => {
       const a = points.get(edge.from)
       const b = points.get(edge.to)
-      return a && b ? { id: edge.id, a, b } : null
+      return a && b ? { id: edge.id, a, b, ...(edge.marker ? { marker: edge.marker } : {}) } : null
     })
     .filter((edge): edge is EdgeLink => Boolean(edge))
 
@@ -747,7 +776,15 @@ export function layoutProgramWorkMap(map: ProgramWorkMap): WorkMapLayout {
       ...map.initiatives.map((node) => ({ id: node.id, kind: 'work' as const })),
       ...map.teams.map((node) => ({ id: node.id, kind: 'team' as const })),
     ],
-    edges: map.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to })),
+    edges: map.edges.map((edge) => ({
+      id: edge.id,
+      from: edge.from,
+      to: edge.to,
+      marker:
+        edge.kind === 'dependency'
+          ? { width: WORKMAP_DEPENDENCY_MARKER_WIDTH, height: WORKMAP_DEPENDENCY_MARKER_HEIGHT }
+          : undefined,
+    })),
   })
 }
 
@@ -1082,4 +1119,75 @@ export function workMapLayoutMetrics(layout: WorkMapLayout, edges: LayoutEdge[])
 
 export function workMapEdgePath(layout: WorkMapLayout, edge: LayoutEdge): string {
   return routeOf(layout, edge)?.d ?? ''
+}
+
+function midpointAlongSamples(samples: Vec[]): Vec | undefined {
+  if (!samples.length) return undefined
+  if (samples.length === 1) return { x: samples[0].x, y: samples[0].y }
+  let total = 0
+  const segments: Array<{ from: Vec; to: Vec; length: number }> = []
+  for (let index = 1; index < samples.length; index++) {
+    const from = samples[index - 1]
+    const to = samples[index]
+    const length = lengthOf(to.x - from.x, to.y - from.y)
+    segments.push({ from, to, length })
+    total += length
+  }
+  let remaining = total / 2
+  for (const segment of segments) {
+    if (remaining <= segment.length) {
+      const ratio = segment.length === 0 ? 0 : remaining / segment.length
+      return {
+        x: segment.from.x + (segment.to.x - segment.from.x) * ratio,
+        y: segment.from.y + (segment.to.y - segment.from.y) * ratio,
+      }
+    }
+    remaining -= segment.length
+  }
+  return { ...samples[samples.length - 1] }
+}
+
+/** The point halfway along an edge's drawn route, for a clickable marker sitting on the line. */
+export function workMapEdgeMidpoint(layout: WorkMapLayout, edge: LayoutEdge): { x: number; y: number } | undefined {
+  return midpointAlongSamples(routeOf(layout, edge)?.samples ?? [])
+}
+
+function boxClearance(center: Vec, width: number, height: number, node: WorkMapLayoutNode) {
+  const box = { x: center.x - width / 2, y: center.y - height / 2, width, height }
+  const overlapX = Math.min(box.x + box.width, node.x + node.width) - Math.max(box.x, node.x)
+  const overlapY = Math.min(box.y + box.height, node.y + node.height) - Math.max(box.y, node.y)
+  if (overlapX > 0 && overlapY > 0) return -Math.min(overlapX, overlapY)
+  const dx = Math.max(node.x - (box.x + box.width), box.x - (node.x + node.width), 0)
+  const dy = Math.max(node.y - (box.y + box.height), box.y - (node.y + node.height), 0)
+  return lengthOf(dx, dy)
+}
+
+/**
+ * The best point on an edge's drawn route for a marker of the given size: clear of every node when
+ * possible, and nearest the route's midpoint otherwise.
+ */
+export function workMapEdgeMarkerPoint(
+  layout: WorkMapLayout,
+  edge: LayoutEdge,
+  width: number,
+  height: number,
+): { x: number; y: number } | undefined {
+  const samples = routeOf(layout, edge)?.samples ?? []
+  if (!samples.length) return undefined
+  const midpoint = midpointAlongSamples(samples)
+  if (!midpoint) return undefined
+  const nodes = Object.values(layout.nodes)
+  let best: { point: Vec; clearance: number; distance: number } | undefined
+  for (const sample of samples) {
+    const clearance = nodes.length === 0 ? 1000 : Math.min(...nodes.map((node) => boxClearance(sample, width, height, node)))
+    const distance = lengthOf(sample.x - midpoint.x, sample.y - midpoint.y)
+    if (
+      !best ||
+      clearance > best.clearance + 0.01 ||
+      (Math.abs(clearance - best.clearance) <= 0.01 && distance < best.distance)
+    ) {
+      best = { point: sample, clearance, distance }
+    }
+  }
+  return best ? { x: best.point.x, y: best.point.y } : undefined
 }

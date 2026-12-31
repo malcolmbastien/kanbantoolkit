@@ -376,7 +376,8 @@ The top bar is **one line at every window width**, so the board never loses heig
 navigation. It carries the board switcher, the **Discovery** / **Delivery** segmented toggle, a
 **Views** menu for the board's other views, the inbox and search, and the appearance and account
 controls. The **Views** menu groups Dashboard, Timeline, Planning and Flow under **Analyze** and
-Work map, Archive and Search under **Explore**; its trigger names the active view, and a single
+Work map, Archive and Search under **Explore**; each choice keeps its view's own colour on its icon
+and the active choice wears that colour's tint. Its trigger names the active view, and a single
 secondary view such as a portfolio's Search stays a direct button. **Keyboard shortcuts** and
 appearance step into a **More actions** menu on a narrow window. It measures its own row: labels
 stay visible while the row has room for them, and when the row is tight they fall back to icons
@@ -591,7 +592,8 @@ another board, a deleted target keeps its saved label without a status badge, an
 later stays readable as a chip. **Comments** is the conversation about the card, with the composer at
 the bottom of that tab; **Relationships** leads with a **Rolls up to** table holding the connected objective and its
 **Rolls up to** chain — the objective row and each ancestor row with its board link aligned at
-the same right edge — then the work below, **Everyone involved** on an initiative, dependencies and
+the same right edge — then the work below, where each **Breaks down into** child row is a link to
+that child and navigates to its own board when it lives elsewhere, **Everyone involved** on an initiative, dependencies and
 **Card mentions** — the cards this description references and the cards whose descriptions
 reference this one, with the matching sentence as context; **Flow & History** is the
 card's record of changes — every move, edit, exit-criteria tick, block and link, with who and when.
@@ -732,17 +734,20 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
 - **Timeline** — the board's delivery initiatives over their target dates; discovery options and
   their dates, markers, undated entries and archived counts are omitted. Each block carries its own people,
   as initials beside its dates; a bar too narrow for them keeps its title, and the names travel in
-  its tooltip. The frozen Initiative column names the target window, status, a card's type or an initiative's
-  category and — for initiatives — progress, so a row remains readable when its bar is outside the visible slice; a row
-  does not repeat the board being read, and a child from another board names it. A subtle focus
+  its tooltip. The frozen Initiative column keeps its metadata on the title line above the target
+  dates, with no extra metadata row: the stage dot carries status (named in its tooltip and
+  accessible label), a compact coloured type/category mark names the work, an off-board child
+  names its board, an owner appears when that column is on, swimlanes show dated, undated and
+  archived counts, and initiatives display progress — so a row remains readable when its bar is
+  outside the visible slice; a row does not repeat the board being read. A subtle focus
   control on every row with a bar scrolls the timeline so that bar is centred in view; no floating
   edge indicators are drawn over the chart. Top-level initiative rows share one left edge whether
   or not they have child rows to expand. A due date is a rose diamond on
   the row and is named beside the target dates; an item with only a due date is placed on that day.
   When the promise falls before the plan's finish — or before its only target date when there is no
-  end — the diamond carries an amber ring, the block wears an amber outline and the row reads its
-  dates and **due before target** in amber. A block too narrow to show its title still carries the
-  outline, and the same words travel in its tooltip.
+  end — the diamond carries an amber ring, the block wears an amber outline and the row shows an
+  amber warning mark whose tooltip and accessible name read **due before target**. A block too
+  narrow to show its title still carries the outline, and the same words travel in its tooltip.
   The grid is one line per day with the weeks and months a shade stronger. The axis begins on the
   earliest dated work and ends on the latest, so it does not open on blank days before the plan; the
   first and last month headers cover only the days inside that span, and a single-day target on the final day
@@ -852,7 +857,7 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   or the Discovery group and their links, select a node to read its inspector, and clear the
   selection with Escape or a click on empty map space. An initiative's inspector shows **Everyone
   involved** like the Relationships tab — each person with the work they carry beneath them, and
-  unassigned leaf work at the end — plus any external blockers it waits on. A person's inspector
+  unassigned leaf work at the end — plus any external dependencies it waits on. A person's inspector
   groups the initiatives they are connected to, with Discovery as one row carrying its live option
   count; a compact **Direct** badge in an initiative's header marks their direct assignment, and the
   live work beneath it assigned to them is listed under the header. Selecting the Discovery group
@@ -866,8 +871,13 @@ pressing the empty canvas alone leaves both in place until the click completes. 
   by wheel, pinch or the zoom and Fit map controls. On a **program** board the Work map is
   team-level: its own initiatives connect to the live team boards delivering them and to
   team-to-team dependency chains, with no people or assignees shown; selecting a team or initiative
-  reads its connections, and **Open initiative** opens a program initiative in its drawer. Selecting a **Team dependencies** row opens the dependency
-  inspector with the waiting and blocking work items behind it, each openable in the drawer. The view
+  reads its connections, and **Open initiative** opens a program initiative in its drawer. A team's **Team dependencies** rows group repeated dependencies on the same other team in one direction into one
+  row with a count; selecting it opens a dependency inspector for that team pair, with a section for
+  each direction showing its program initiatives, its **Waiting work** and the work it **Depends on**,
+  each openable in the drawer. The map draws one red connection per team pair with a **Dependencies**
+  node carrying the combined unique item-dependency count for both directions, clear of the cards
+  around it; choosing it
+  opens that dependency inspector immediately, where the directions are named. The view
   is read-only and derived live; nothing is saved there. A portfolio board does not offer it.
 - **Flow** — reads delivery flows only; discovery options and moves before commitment enter no
   chart or clock. On a team board, lead time (committed to done) and cycle time

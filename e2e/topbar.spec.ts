@@ -80,12 +80,42 @@ test('Discovery and Delivery sit together as the board-mode toggle', async ({ pa
   await expect(views.getByRole('menuitemradio', { name: /^Archive/ })).toContainText('Filed-away items')
   await expect(views.getByRole('menuitemradio', { name: /^Archive/ })).not.toContainText('searchable')
   await expect(views.getByRole('menuitemradio', { name: /^Search/ })).toContainText('Find work on this board')
+
+  // Each view keeps its own colour in the menu: the icon of every choice and the tint of the
+  // active row match the view rather than sharing one indigo treatment.
+  const viewTones: Array<[RegExp, RegExp]> = [
+    [/^Dashboard/, /text-violet-600/],
+    [/^Timeline/, /text-teal-600/],
+    [/^Planning/, /text-fuchsia-600/],
+    [/^Flow/, /text-sky-600/],
+    [/^Work map/, /text-cyan-600/],
+    [/^Archive/, /text-amber-600/],
+    [/^Search/, /text-indigo-600/],
+  ]
+  for (const [name, tone] of viewTones) {
+    const item = views.getByRole('menuitemradio', { name })
+    const icon = item.locator('svg').first()
+    await expect(icon).toHaveClass(tone)
+    const offsets = await item.evaluate((row) => {
+      const iconRect = row.querySelector('svg')!.getBoundingClientRect()
+      const rowRect = row.getBoundingClientRect()
+      return {
+        icon: iconRect.top + iconRect.height / 2,
+        row: rowRect.top + rowRect.height / 2,
+      }
+    })
+    expect(Math.abs(offsets.icon - offsets.row), 'the icon sits midway beside title and description').toBeLessThanOrEqual(1)
+  }
   await views.getByRole('menuitemradio', { name: /^Work map/ }).click()
   await expect(page).toHaveURL(/view=workmap/)
   await expect(viewTrigger.locator('[data-bar-label]')).toHaveText('Work map')
   await expect(viewTrigger.locator('svg').first()).toHaveClass(/lucide-waypoints/)
   const reopened = await openBoardViews(page)
-  await expect(reopened.getByRole('menuitemradio', { name: /^Work map/ })).toHaveAttribute('aria-checked', 'true')
+  const activeWorkMap = reopened.getByRole('menuitemradio', { name: /^Work map/ })
+  await expect(activeWorkMap).toHaveAttribute('aria-checked', 'true')
+  await expect(activeWorkMap).toHaveClass(/bg-cyan-50/)
+  await expect(activeWorkMap).toHaveClass(/text-cyan-700/)
+  await expect(activeWorkMap).not.toHaveClass(/bg-indigo-50/)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu', { name: 'Board views' })).toHaveCount(0)
   await expect(viewTrigger).toHaveAttribute('aria-expanded', 'false')

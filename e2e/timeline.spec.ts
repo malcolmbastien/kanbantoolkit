@@ -66,6 +66,40 @@ test('a block names its people, and the frozen column keeps to the name', async 
   expect(first!.x + first!.width).toBeLessThanOrEqual(second!.x)
 })
 
+test('timeline rows keep their metadata on the title line and take less vertical space', async ({ page }) => {
+  await page.goto('/app?board=b-lob&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+
+  const root = page.locator('[data-timeline-label-id="init-revenue"]')
+  const child = page.locator('[data-timeline-label-id="st-payment-retries"]')
+  expect(Math.round((await root.boundingBox())!.height)).toBe(76)
+  expect(Math.round((await child.boundingBox())!.height)).toBe(76)
+
+  // Title and compact metadata share one line; the inline date fields follow beneath it.
+  const rootTitle = root.getByRole('button', { name: /^Recurring revenue engine/ })
+  const rootMeta = root.locator('[data-timeline-label-meta]')
+  const [rootTitleBox, rootMetaBox] = await Promise.all([rootTitle.boundingBox(), rootMeta.boundingBox()])
+  expect(
+    Math.abs(rootTitleBox!.y + rootTitleBox!.height / 2 - (rootMetaBox!.y + rootMetaBox!.height / 2)),
+  ).toBeLessThanOrEqual(2)
+  await expect(root.locator('[data-timeline-label-counts]')).toContainText(/\d+ dated/)
+  await expect(root.locator('[data-timeline-label-counts]')).toContainText(/\d+ undated/)
+
+  const childTitle = child.getByRole('button', { name: /^Payment retries on soft decline/ })
+  const childMeta = child.locator('[data-timeline-label-meta]')
+  const [childTitleBox, childMetaBox] = await Promise.all([childTitle.boundingBox(), childMeta.boundingBox()])
+  expect(
+    Math.abs(childTitleBox!.y + childTitleBox!.height / 2 - (childMetaBox!.y + childMetaBox!.height / 2)),
+  ).toBeLessThanOrEqual(2)
+  await expect(childMeta.locator('[data-timeline-label-type]')).toContainText('User Story')
+  await expect(childMeta.locator('[data-timeline-label-board]')).toHaveText('Team Atlas')
+  await expect(child.locator('[data-timeline-label-dot]')).toHaveAttribute('aria-label', 'In Progress')
+
+  const warning = page.locator('[data-timeline-label-id="st-signup-validation"]')
+  await expect(warning.locator('[data-timeline-label-warning="due-before-target"]')).toBeVisible()
+  await expect(warning).toContainText('due before target')
+})
+
 test('a long block draws its people inside the bar', async ({ page }) => {
   await page.goto('/app?board=b-strategy&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()

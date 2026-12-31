@@ -546,7 +546,7 @@ test('team Work map follows live cross-team dependency chains and keeps unassign
   await page.reload()
 
   const workmap = page.locator('[data-workmap]')
-  await expect(workmap.locator('[data-workmap-count="dependencies"]')).toContainText('2 external blockers')
+  await expect(workmap.locator('[data-workmap-count="dependencies"]')).toContainText('2 external dependencies')
   const dependencyNodes = workmap.locator('[data-workmap-node="dependency"]')
   await expect(dependencyNodes).toHaveCount(2)
   await expect(workmap.locator('[data-workmap-dependency="st-identity-contract-v1"]')).toHaveCount(0)
@@ -581,6 +581,8 @@ test('team Work map follows live cross-team dependency chains and keeps unassign
   await expect(workmap.locator('[data-workmap-node="discovery"]')).toHaveClass(/border-dashed/)
   const dependencyLegend = workmap.locator('[data-workmap-legend="dependency"] span')
   await expect(dependencyLegend.first()).toHaveClass(/border-rose-/)
+  await expect(workmap.locator('[data-workmap-legend="dependency"]')).toContainText('External dependency')
+  await expect(workmap.locator('[data-workmap-legend="dependency"]')).not.toContainText('External blocker')
   await expect(dependencyLegend.first()).not.toHaveClass(/border-dashed/)
   const dependencyLineLegend = workmap.locator('[data-workmap-legend-line="dependency"]')
   await expect(dependencyLineLegend).toHaveClass(/border-rose-/)
@@ -724,6 +726,9 @@ test('a Program Work map connects teams to the program’s own initiatives, neve
   await expect(dependencyEdge).toHaveClass(/stroke-rose-/)
   await expect(dependencyEdge).not.toHaveAttribute('stroke-dasharray')
   await expect(workmap.locator('[data-workmap-legend-line="dependency"]')).not.toHaveClass(/border-dashed/)
+  const dependencyNode = workmap.locator('[data-workmap-node="dependency"]')
+  await expect(dependencyNode).toHaveCount(1)
+  await expect(dependencyNode).toContainText('Dependencies')
 
   // Selecting the program initiative lights the whole chain and names the teams delivering it.
   await checkout.click()
@@ -825,3 +830,274 @@ test('a Program Work map connects teams to the program’s own initiatives, neve
   await expect(panel).toBeVisible()
   await expect(panel).toHaveAttribute('aria-label', 'Card details: Checkout & billing')
 })
+
+test('a Program team lists a repeated team dependency once with its count and all details', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/app?board=b-delivery&view=workmap')
+  await page.waitForFunction(() => {
+    try {
+      const raw = localStorage.getItem('kanbantoolkit-state-v3')
+      if (!raw) return false
+      return Boolean(JSON.parse(raw).state?.items?.some((item: { id: string }) => item.id === 'st-pricing-cache'))
+    } catch {
+      return false
+    }
+  })
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: { links: Array<Record<string, unknown>>; edges: Array<Record<string, unknown>> }
+    }
+    if (!parsed.state) return false
+    // Atlas work under two program initiatives waits on Nova's identity platform, so the same
+    // team pair has two dependency edges.
+    parsed.state.links.push(
+      { id: 'lnk-team-dup-1', from: 'init-identity', to: 'st-payment-retries' },
+      { id: 'lnk-team-dup-2', from: 'init-identity', to: 'st-pricing-cache' },
+    )
+    parsed.state.edges.push(
+      { id: 'edge-team-dup-data-retries', from: 'init-data', to: 'st-payment-retries', kind: 'decomposition' },
+      { id: 'edge-team-dup-data-cache', from: 'init-data', to: 'st-pricing-cache', kind: 'decomposition' },
+    )
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+
+  const workmap = page.locator('[data-program-workmap]')
+  const inspector = workmap.locator('[data-workmap-inspector]')
+
+  // The dependency sits as one clickable node on the red connection between the two teams.
+  const dependencyNode = workmap.locator('[data-workmap-node="dependency"]')
+  await expect(dependencyNode).toHaveCount(1)
+  await expect(dependencyNode).toContainText('Dependencies')
+  await expect(dependencyNode.locator('[data-program-workmap-dependency-count]')).toHaveText('2')
+  await expect(dependencyNode).toHaveAttribute(
+    'aria-label',
+    'Team dependencies: Team Atlas and Team Nova, 2 dependencies',
+  )
+
+  // The node sits clear of the team and initiative cards around the connection.
+  const nodeBox = (await dependencyNode.boundingBox())!
+  for (const card of await workmap.locator('[data-workmap-node="team"], [data-workmap-node="initiative"]').all()) {
+    const cardBox = await card.boundingBox()
+    if (!cardBox) continue
+    const separated =
+      nodeBox.x + nodeBox.width <= cardBox.x ||
+      cardBox.x + cardBox.width <= nodeBox.x ||
+      nodeBox.y + nodeBox.height <= cardBox.y ||
+      cardBox.y + cardBox.height <= nodeBox.y
+    expect(separated).toBe(true)
+  }
+
+  await dependencyNode.click()
+  const dependencyInspector = inspector.locator('[data-program-inspector="dependency"]')
+  await expect(dependencyInspector.locator('[data-program-dependency-initiative]')).toHaveCount(2)
+  await expect(dependencyInspector.locator('[data-program-dependency-source-item]')).toHaveCount(2)
+  await expect(dependencyInspector.locator('[data-program-dependency-blocker-item="init-identity"]')).toBeVisible()
+
+  await workmap.locator('[data-workmap-node="team"][data-workmap-team="b-atlas"]').click()
+  const teamInspector = inspector.locator('[data-program-inspector="team"][data-program-inspector-team="b-atlas"]')
+  const dependsOn = teamInspector.locator('[data-program-team-depends-on="b-nova"]')
+  await expect(dependsOn).toHaveCount(1)
+  await expect(dependsOn).toContainText('Depends on Team Nova')
+  await expect(dependsOn).toHaveAttribute('data-program-dependency-count', '2')
+  await expect(dependsOn.locator('[data-program-dependency-count-badge]')).toHaveText('2')
+
+  // Opening that one row carries both program initiatives and all waiting / blocking work.
+  await dependsOn.click()
+  await expect(dependencyInspector.locator('[data-program-dependency-initiative]')).toHaveCount(2)
+  await expect(dependencyInspector.locator('[data-program-dependency-initiative="init-checkout"]')).toContainText(
+    'Checkout & billing',
+  )
+  await expect(dependencyInspector.locator('[data-program-dependency-initiative="init-data"]')).toContainText(
+    'Data platform',
+  )
+  await expect(dependencyInspector.locator('[data-program-dependency-source-item]')).toHaveCount(2)
+  await expect(dependencyInspector.locator('[data-program-dependency-source-item="st-payment-retries"]')).toBeVisible()
+  await expect(dependencyInspector.locator('[data-program-dependency-source-item="st-pricing-cache"]')).toBeVisible()
+  await expect(dependencyInspector.locator('[data-program-dependency-blocker-item="init-identity"]')).toHaveText(
+    /Identity platform/,
+  )
+
+  // The reverse direction collapses to one counted row as well.
+  await workmap.locator('[data-workmap-node="team"][data-workmap-team="b-nova"]').click()
+  const novaInspector = inspector.locator('[data-program-inspector="team"][data-program-inspector-team="b-nova"]')
+  const waitedOn = novaInspector.locator('[data-program-team-waited-on-by="b-atlas"]')
+  await expect(waitedOn).toHaveCount(1)
+  await expect(waitedOn).toHaveAttribute('data-program-dependency-count', '2')
+  await expect(waitedOn.locator('[data-program-dependency-count-badge]')).toHaveText('2')
+})
+
+test('a dependency node groups dependencies in both directions into one pair and the inspector names each direction', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/app?board=b-delivery&view=workmap')
+  await page.waitForFunction(() => {
+    try {
+      const raw = localStorage.getItem('kanbantoolkit-state-v3')
+      if (!raw) return false
+      return Boolean(JSON.parse(raw).state?.items?.some((item: { id: string }) => item.id === 'st-pricing-cache'))
+    } catch {
+      return false
+    }
+  })
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: { links: Array<Record<string, unknown>> }
+    }
+    if (!parsed.state) return false
+    // Atlas waits on Nova's identity platform while Nova waits on Atlas' pricing cache.
+    parsed.state.links.push(
+      { id: 'lnk-both-1', from: 'init-identity', to: 'st-payment-retries' },
+      { id: 'lnk-both-2', from: 'st-pricing-cache', to: 'st-lakehouse-ingest' },
+    )
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+
+  const workmap = page.locator('[data-program-workmap]')
+  const inspector = workmap.locator('[data-workmap-inspector]')
+
+  // Both directions share one node and one drawn connection; the node only says dependencies exist.
+  const dependencyNode = workmap.locator('[data-workmap-node="dependency"]')
+  await expect(dependencyNode).toHaveCount(1)
+  await expect(dependencyNode).toContainText('Dependencies')
+  await expect(dependencyNode).not.toContainText('Depends on')
+  await expect(dependencyNode.locator('[data-program-workmap-dependency-count]')).toHaveText('2')
+  await expect(dependencyNode).toHaveAttribute(
+    'aria-label',
+    'Team dependencies: Team Atlas and Team Nova, 2 dependencies',
+  )
+  await expect(
+    workmap.locator('[data-program-workmap-edge-kind="dependency"]'),
+  ).toHaveCount(1)
+
+  await dependencyNode.click()
+  const dependencyInspector = inspector.locator('[data-program-inspector="dependency"]')
+  await expect(dependencyInspector).toContainText('Team Atlas and Team Nova depend on each other')
+  await expect(dependencyInspector).not.toContainText('Both ways')
+  await expect(dependencyInspector).not.toContainText('2 dependencies')
+  const directions = dependencyInspector.locator('[data-program-dependency-direction]')
+  await expect(directions).toHaveCount(2)
+
+  const atlasToNova = dependencyInspector.locator(
+    '[data-program-dependency-direction="team:b-atlas->team:b-nova"]',
+  )
+  await expect(atlasToNova).toContainText('Team Atlas')
+  await expect(atlasToNova).toContainText('Team Nova')
+  await expect(atlasToNova).toContainText('Team Atlas depends on Team Nova')
+  await expect(atlasToNova.locator('[data-program-dependency-initiative="init-checkout"]')).toContainText(
+    'Checkout & billing',
+  )
+  await expect(atlasToNova.locator('[data-program-dependency-source-item="st-payment-retries"]')).toBeVisible()
+  await expect(atlasToNova.locator('[data-program-dependency-blocker-item="init-identity"]')).toBeVisible()
+  await expect(atlasToNova).toContainText('Waiting work (1)')
+  await expect(atlasToNova).toContainText('Depends on (1)')
+  await expect(atlasToNova).not.toContainText('Blocking work')
+
+  const novaToAtlas = dependencyInspector.locator(
+    '[data-program-dependency-direction="team:b-nova->team:b-atlas"]',
+  )
+  await expect(novaToAtlas).toContainText('Team Nova depends on Team Atlas')
+  await expect(novaToAtlas.locator('[data-program-dependency-initiative="init-data"]')).toContainText(
+    'Data platform',
+  )
+  await expect(novaToAtlas.locator('[data-program-dependency-source-item="st-lakehouse-ingest"]')).toBeVisible()
+  await expect(novaToAtlas.locator('[data-program-dependency-blocker-item="st-pricing-cache"]')).toBeVisible()
+
+  // The team inspector still names each direction separately, sharing the one pair selection.
+  await workmap.locator('[data-workmap-node="team"][data-workmap-team="b-nova"]').click()
+  const novaInspector = inspector.locator('[data-program-inspector="team"][data-program-inspector-team="b-nova"]')
+  const dependsOn = novaInspector.locator('[data-program-team-depends-on="b-atlas"]')
+  const waitedOn = novaInspector.locator('[data-program-team-waited-on-by="b-atlas"]')
+  await expect(dependsOn).toHaveAttribute('data-program-dependency-count', '1')
+  await expect(dependsOn).toContainText('Depends on Team Atlas')
+  await expect(waitedOn).toHaveAttribute('data-program-dependency-count', '1')
+  await expect(waitedOn).toContainText('Waited on by Team Atlas')
+})
+
+test('a Program dependency node counts unique item dependencies across nested program initiatives', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/app?board=b-lob&view=workmap')
+  await page.waitForFunction(() => {
+    try {
+      const raw = localStorage.getItem('kanbantoolkit-state-v3')
+      if (!raw) return false
+      return Boolean(JSON.parse(raw).state?.items?.some((item: { id: string }) => item.id === 'st-enterprise-sso'))
+    } catch {
+      return false
+    }
+  })
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const raw = localStorage.getItem(key)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as {
+      state?: { edges: Array<Record<string, unknown>>; links: Array<Record<string, unknown>> }
+    }
+    if (!parsed.state) return false
+    // Both nested program initiatives hold the same work: Add SSO waits on Identity platform and
+    // Define the identity contract, while Data quality guardrails waits on Add SSO.
+    parsed.state.edges.push(
+      { id: 'edge-add-sso-under-selfserve', from: 'init-selfserve', to: 'st-enterprise-sso', kind: 'decomposition' },
+      { id: 'edge-data-quality-under-selfserve', from: 'init-selfserve', to: 'init-data-quality', kind: 'decomposition' },
+    )
+    parsed.state.links.push({ id: 'lnk-data-quality-add-sso', from: 'st-enterprise-sso', to: 'init-data-quality' })
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+
+  const workmap = page.locator('[data-program-workmap]')
+  const inspector = workmap.locator('[data-workmap-inspector]')
+  const dependencyNode = workmap.locator('[data-workmap-node="dependency"]')
+  await expect(dependencyNode).toHaveCount(1)
+  await expect(dependencyNode).toContainText('Dependencies')
+  await expect(dependencyNode.locator('[data-program-workmap-dependency-count]')).toHaveText('3')
+  await expect(dependencyNode).toHaveAttribute(
+    'aria-label',
+    'Team dependencies: Team Atlas and Team Nova, 3 dependencies',
+  )
+
+  await dependencyNode.click()
+  const dependencyInspector = inspector.locator('[data-program-inspector="dependency"]')
+  await expect(dependencyInspector).toContainText('Team Atlas and Team Nova depend on each other')
+
+  // Both nested initiatives still appear under each direction; the count is the three item links.
+  const novaOnAtlas = dependencyInspector.locator(
+    '[data-program-dependency-direction="team:b-nova->team:b-atlas"]',
+  )
+  await expect(novaOnAtlas.locator('[data-program-dependency-initiative]')).toHaveCount(2)
+  await expect(novaOnAtlas.locator('[data-program-dependency-source-item="init-data-quality"]')).toBeVisible()
+  await expect(novaOnAtlas.locator('[data-program-dependency-blocker-item="st-enterprise-sso"]')).toBeVisible()
+  const atlasOnNova = dependencyInspector.locator(
+    '[data-program-dependency-direction="team:b-atlas->team:b-nova"]',
+  )
+  await expect(atlasOnNova.locator('[data-program-dependency-initiative]')).toHaveCount(2)
+  await expect(atlasOnNova.locator('[data-program-dependency-source-item="st-enterprise-sso"]')).toBeVisible()
+  await expect(atlasOnNova.locator('[data-program-dependency-blocker-item]')).toHaveCount(2)
+
+  // Team inspector rows report the same unique link counts, not initiative copies.
+  await workmap.locator('[data-workmap-node="team"][data-workmap-team="b-nova"]').click()
+  const novaInspector = inspector.locator('[data-program-inspector="team"][data-program-inspector-team="b-nova"]')
+  await expect(novaInspector.locator('[data-program-team-depends-on="b-atlas"]')).toHaveAttribute(
+    'data-program-dependency-count',
+    '1',
+  )
+  await expect(novaInspector.locator('[data-program-team-waited-on-by="b-atlas"]')).toHaveAttribute(
+    'data-program-dependency-count',
+    '2',
+  )
+})
+

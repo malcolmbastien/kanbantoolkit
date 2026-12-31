@@ -420,15 +420,21 @@ task-master list            # terminal 2
   aging (`Nd in lane`/`Stale`) or **Unowned**.
 - **The Work map is a read-only derived reading on team and program boards, never on a portfolio.**
   A team board's Work map shows its live initiatives, the people on their cards, one Discovery
-  group, and live upstream cross-team dependency chains as solid red/rose external blocker nodes carrying
+  group, and live upstream cross-team dependency chains as solid red/rose external dependency nodes carrying
   work title, team, stage and assignees or **Unassigned** (distinct from amber Discovery), with a
   read-only inspector for team, owner, description, priority, dates, blocked reason, external link,
   **Waits on** and **Required by**, and open actions for the blocker and related work; same-board,
   finished or archived blockers are excluded and cycles stop. A program board's Work map is
   team-level: its own initiatives, contributing team boards and solid rose team-to-team dependency
   edges (dashes stay reserved for Discovery), with no
-  people, assignees or person nodes in map, list or inspector; selecting a team dependency names
-  its source/target teams, program initiative, waiting work and blocking work, and each work item
+  people, assignees or person nodes in map, list or inspector; a team inspector groups repeated
+  dependency edges between the same two teams per direction into one counted row, and selecting it
+  opens one inspector for the team pair split into a section per direction, with each direction's
+  program initiatives, waiting items and the Depends on items they wait for; each unordered team pair draws one red
+  connection carrying one clickable **Dependencies** node whose combined count is the unique
+  item-to-item dependency links across both directions (never copies per nested program
+  initiative), kept clear of the cards around it, and opens the same inspector without naming a
+  direction on the map; team inspector row counts use the same unique-link count; each work item
   opens in the normal drawer. Work map open actions switch the card drawer to another item,
   clicking the same action again dismisses it, and clicking elsewhere in the Work map dismisses
   it while leaving the map and selection in place. Work map selection and drawer changes happen
@@ -579,10 +585,15 @@ task-master list            # terminal 2
   that count is zero. Conflicts-only narrows the dependency layer; dependencies with collapsed or
   off-screen endpoints simply follow the visible layer with no hidden-dependency control, notice
   or secondary menu, and it is still the one wait-for `ItemLink` truth. The dependency
-  layer, filters and saved views never write work; Phase 2 adds the write path. The frozen column
-  keeps a card from repeating the board being read, shows a card's type and an initiative's
-  category, shows progress only on initiatives, counts dated, undated and archived work below an
-  initiative (or hidden dated rows when folded), and leaves the child range in the tooltip.
+  layer, filters and saved views never write work; Phase 2 adds the write path. Timeline label
+  rows are 76px high and keep their metadata inline on the title line, with no third metadata row
+  below the date fields: the stage dot carries status (tooltip and accessible name), a compact
+  coloured type/category mark names the work, an off-board child names its board, owner appears
+  when that column is on, an amber warning mark whose tooltip and screen-reader text say **due
+  before target** marks an early promise, and a swimlane shows dated, undated and archived counts
+  (with the undated jump control) beside its title. The frozen column keeps a card from repeating
+  the board being read, shows progress only on initiatives, and leaves the child range in the
+  tooltip.
   A single-day target reads as its day without a **Milestone** label, and due-only stays **Due**.
   Timeline is offered on Team and Program boards only, not Portfolio.
 - **The timeline edits dates inline on its rows and keeps drag and link authoring off.** Every
@@ -610,7 +621,8 @@ task-master list            # terminal 2
   with one undated item selects and opens that row's drawer when its count is pressed; a
   multi-item lane highlights its rows and dismisses any drawer showing another item. A
   single-day target reads as its day without a **Milestone** label, and due-only stays **Due**;
-  derived rows keep their explanation in the tooltip, not a visible "from children" note. **Critical path and float are derived readings**:
+  derived rows keep their explanation in the tooltip, not a visible "from children" note, and a
+  due-before-target row uses the inline amber warning mark rather than a separate metadata line. **Critical path and float are derived readings**:
   `timelineScheduling.ts` runs a pure forward/backward pass over target windows and wait-for links —
   inclusive calendar days, a single-day point's next-day boundary, due dates ignored, cycles
   refused, missing dates and incomplete links reported — never writing work. The critical lens
@@ -634,7 +646,8 @@ task-master list            # terminal 2
   workspace search, shortcuts, appearance and account — so `useBarWords` sheds only view labels
   when the row is tight. The Views trigger names the active secondary view (or **Views**), opens a
   `Board views` menu of `menuitemradio` items, closes on Escape, outside press, scroll or resize,
-  and supports arrow-key focus. On a Team or Program board, **Discovery** and **Delivery** sit
+  and supports arrow-key focus; each choice shows its view's own colour on the icon and the active
+  choice wears that view's colour tint rather than a shared indigo. On a Team or Program board, **Discovery** and **Delivery** sit
   together inside one segmented toggle (the Primary board views group) ahead of **Views**, so the
   board's two working surfaces read as a related pair. A short-wide window keeps the same board
   actions in its one-row secondary bar; the phone top bar keeps **New** and **More**, including
@@ -1022,10 +1035,11 @@ task-master list            # terminal 2
   waiting/working/finished text, risk chips or child-list filter; risks stay in the warning
   summary and on the cards. **Planned dates** follows **Progress below** before **Breaks down
   into** and carries no dated-count summary beside its heading. **Breaks down into** lists every
-  direct child whole. Relationships
-  uses no leading decorative dots: **Breaks down into** is one flat list in stage order whose rows
-  put the title above its issue type and category, matching the chain, and carry a current-status
-  badge; dependency rows keep their status badge. Relationships does not list an item's board
+  direct child whole as a link to that child: the whole row opens it, navigating to the child's
+  own board with its drawer open when it lives elsewhere and showing that board as an away chip
+  with an arrow. Relationships uses no leading decorative dots: **Breaks down into** is one flat
+  list in stage order whose rows put the title above its issue type and category, matching the
+  chain, and carry a current-status badge; dependency rows keep their status badge. Relationships does not list an item's board
   placements (no **On these boards** section).
   **An initiative serves one objective**, so attribution
   is a choice and not a set: mapping one that already serves another *moves* it, the same shape as
