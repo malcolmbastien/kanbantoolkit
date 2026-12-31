@@ -108,16 +108,15 @@ test('an external item with no type or category wears no accent or type badge', 
   await expect(card.locator('[data-boundary-accent]')).toHaveCount(1)
   await expect(card.locator('[data-boundary-type]')).toContainText('User Story')
   const sides = await card.evaluate((el) => {
-    const strip = getComputedStyle(el.querySelector('[data-card-type-strip]') as HTMLElement)
+    const accent = getComputedStyle(el.querySelector('[data-boundary-accent]') as HTMLElement)
     const body = getComputedStyle(el.querySelector('[data-boundary-body]') as HTMLElement)
     return {
-      stripLeft: strip.paddingLeft,
-      stripRight: strip.paddingRight,
+      accentWidth: accent.width,
       bodyLeft: body.paddingLeft,
       bodyRight: body.paddingRight,
     }
   })
-  expect(sides).toEqual({ stripLeft: '6px', stripRight: '6px', bodyLeft: '6px', bodyRight: '6px' })
+  expect(sides).toEqual({ accentWidth: '3px', bodyLeft: '10px', bodyRight: '8px' })
 
   await page.goto('/app?board=b-nova&item=st-identity-contract')
   const panel = page.locator('[data-item-panel]')
@@ -133,22 +132,13 @@ test('an external item with no type or category wears no accent or type badge', 
   await expect(cleared.locator('[data-boundary-accent]')).toHaveCount(0)
   await expect(cleared.locator('[data-boundary-type]')).toHaveCount(0)
 
-  await page.getByRole('radio', { name: 'Summary' }).click()
-  await expect(cleared.locator('[data-boundary-accent]')).toHaveCount(0)
-  await expect(cleared.locator('[data-boundary-type]')).toHaveCount(0)
-
-  await page.getByRole('radio', { name: 'Compact' }).click()
-  await expect(cleared).toHaveAttribute('data-boundary-detail', 'compact')
-  await expect(cleared.locator('[data-boundary-accent]')).toHaveCount(0)
-  await expect(cleared).not.toContainText('None')
-
-  await page.getByRole('radio', { name: 'Mini' }).click()
-  await expect(cleared).toHaveAttribute('data-boundary-detail', 'mini')
-  await cleared.scrollIntoViewIfNeeded()
-  await cleared.hover()
-  const hover = page.locator('[data-mini-hover-card]')
-  await expect(hover).toContainText('Define the identity contract')
-  await expect(hover.locator('[data-boundary-type]')).toHaveCount(0)
+  for (const level of ['Summary', 'Compact', 'Mini'] as const) {
+    await page.getByRole('radio', { name: level }).click()
+    await expect(cleared).toHaveAttribute('data-boundary-detail', 'summary')
+    await expect(cleared.locator('[data-boundary-accent]')).toHaveCount(0)
+    await expect(cleared.locator('[data-boundary-type]')).toHaveCount(0)
+    await expect(cleared).not.toContainText('None')
+  }
 })
 
 test('a dependency card names the cards here that wait on it, and each counts what it waits for', async ({ page }) => {

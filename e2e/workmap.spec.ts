@@ -517,6 +517,15 @@ test('team Work map follows live cross-team dependency chains and keeps unassign
       title: 'Security review',
       typeId: 't-story',
       createdAt: Date.UTC(2026, 9, 1),
+      description: 'Security review needed before launch.',
+      priority: 'high',
+      blocked: true,
+      blockedReason: 'Waiting on security sign-off',
+      targetStartDate: '2026-11-01',
+      targetEndDate: '2026-11-30',
+      dueDate: '2026-11-20',
+      externalLabel: 'Security review doc',
+      externalUrl: 'https://example.com/security-review',
     })
     state.placements.push({
       id: 'pl-ext-nova-security',
@@ -562,6 +571,11 @@ test('team Work map follows live cross-team dependency chains and keeps unassign
   await expect(
     workmap.locator('[data-workmap-dependency-edge="depends:dependency:init-identity->dependency:ext-nova-security"]'),
   ).toHaveCount(1)
+  // Cross-team dependencies are rose, distinct from the amber Discovery group.
+  await expect(identity).toHaveClass(/border-rose-/)
+  await expect(workmap.locator('[data-workmap-dependency-edge]').first()).toHaveClass(/stroke-rose-/)
+  await expect(workmap.locator('[data-workmap-node="discovery"]')).toHaveClass(/border-amber-/)
+  await expect(workmap.locator('[data-workmap-legend="dependency"] span').first()).toHaveClass(/border-rose-/)
 
   // Selecting the assigned blocker shows its owners, its dependent local initiative and its own chain.
   await identity.click()
@@ -579,13 +593,43 @@ test('team Work map follows live cross-team dependency chains and keeps unassign
   )
   await expect(identityInspector.locator('[data-workmap-dependency-row="ext-nova-security"]')).toContainText('Security review')
 
-  // Following the chain to the unassigned blocker says so clearly.
+  // A related local item can be opened directly from the blocker inspector.
+  await identityInspector.locator('[data-workmap-open-source="work:init-signup-redesign"]').click()
+  let panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel).toHaveAttribute('aria-label', 'Card details: Signup redesign')
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+
+  // Following the chain to the unassigned blocker shows its full details and open actions.
   await identityInspector.locator('[data-workmap-dependency-row="ext-nova-security"]').click()
   const reviewInspector = inspector.locator('[data-workmap-dependency-inspector="ext-nova-security"]')
   await expect(reviewInspector.locator('[data-dependency-owner-unassigned]')).toContainText('Unassigned')
   await expect(reviewInspector.locator('[data-workmap-dependency-source="dependency:init-identity"]')).toContainText(
     'Identity platform',
   )
+  await expect(reviewInspector.locator('[data-workmap-dependency-description]')).toContainText(
+    'Security review needed before launch.',
+  )
+  await expect(reviewInspector.locator('[data-workmap-dependency-priority="high"]')).toContainText('High')
+  await expect(reviewInspector.locator('[data-workmap-dependency-blocked]')).toContainText('Waiting on security sign-off')
+  await expect(reviewInspector.locator('[data-workmap-dependency-date="Target start"]')).toContainText('2026-11-01')
+  await expect(reviewInspector.locator('[data-workmap-dependency-date="Target end"]')).toContainText('2026-11-30')
+  await expect(reviewInspector.locator('[data-workmap-dependency-date="Due"]')).toContainText('2026-11-20')
+  const reviewLink = reviewInspector.locator('[data-workmap-dependency-link="ext-nova-security"]')
+  await expect(reviewLink).toHaveAttribute('href', 'https://example.com/security-review')
+  await expect(reviewLink).toContainText('Security review doc')
+  await expect(reviewInspector.locator('[data-workmap-open-dependency="ext-nova-security"]')).toContainText('Open dependency')
+
+  // The blocker itself opens in the normal drawer, with its off-board notice, without leaving the map.
+  await reviewInspector.locator('[data-workmap-open-dependency="ext-nova-security"]').click()
+  panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel).toHaveAttribute('aria-label', 'Card details: Security review')
+  await expect(panel.locator('[data-panel-offboard]')).toBeVisible()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(reviewInspector).toBeVisible()
 
   // Searching by an external person lights the blocker and the local work waiting on it.
   const search = page.getByRole('searchbox', { name: 'Find a person or group' })
@@ -662,6 +706,7 @@ test('a Program Work map connects teams to the program’s own initiatives, neve
   )
   await expect(dependencyEdge).toHaveCount(1)
   await expect(dependencyEdge).toHaveAttribute('data-program-workmap-edge-kind', 'dependency')
+  await expect(dependencyEdge).toHaveClass(/stroke-rose-/)
 
   // Selecting the program initiative lights the whole chain and names the teams delivering it.
   await checkout.click()
@@ -669,10 +714,35 @@ test('a Program Work map connects teams to the program’s own initiatives, neve
   const initiativeInspector = inspector.locator('[data-program-inspector="initiative"][data-program-inspector-initiative="init-checkout"]')
   await expect(initiativeInspector).toContainText('Checkout & billing')
   await expect(initiativeInspector.locator('[data-program-team-row="b-atlas"]')).toContainText('Team Atlas')
-  await expect(initiativeInspector.locator('[data-program-dependency-row]')).toContainText('Team Atlas')
-  await expect(initiativeInspector.locator('[data-program-dependency-row]')).toContainText('Team Nova')
+  const dependencyRow = initiativeInspector.locator('[data-program-dependency-row]').first()
+  await expect(dependencyRow).toContainText('Team Atlas')
+  await expect(dependencyRow).toContainText('Team Nova')
+  await expect(dependencyRow).toHaveClass(/border-rose-/)
   await expect(atlas).not.toHaveAttribute('data-workmap-dim', 'true')
   await expect(nova).not.toHaveAttribute('data-workmap-dim', 'true')
+
+  // A team dependency drills into the waiting and blocking work behind it.
+  await dependencyRow.click()
+  const dependencyInspector = inspector.locator('[data-program-inspector="dependency"]')
+  await expect(dependencyInspector).toContainText('Team dependency')
+  await expect(dependencyInspector).toContainText('Team Atlas')
+  await expect(dependencyInspector).toContainText('Team Nova')
+  await expect(dependencyInspector.locator('[data-program-dependency-initiative="init-checkout"]')).toContainText(
+    'Checkout & billing',
+  )
+  await expect(dependencyInspector.locator('[data-program-dependency-source-item="st-payment-retries"]')).toContainText(
+    'Payment retries on soft decline',
+  )
+  const blockingWork = dependencyInspector.locator('[data-program-dependency-blocker-item="init-identity"]')
+  await expect(blockingWork).toContainText('Identity platform')
+  await blockingWork.click()
+  const dependencyPanel = page.locator('[data-item-panel]')
+  await expect(dependencyPanel).toBeVisible()
+  await expect(dependencyPanel).toHaveAttribute('aria-label', 'Card details: Identity platform')
+  await expect(dependencyPanel.locator('[data-panel-offboard]')).toBeVisible()
+  await dependencyPanel.getByRole('button', { name: 'Close' }).click()
+  await expect(dependencyPanel).toHaveCount(0)
+  await expect(dependencyInspector).toBeVisible()
 
   // A team inspector names the program initiative it serves and the team dependency chain.
   await atlas.click()

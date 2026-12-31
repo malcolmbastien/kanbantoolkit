@@ -33,8 +33,9 @@ CSV in as one new board, with a mapping and preview step for lists, people and t
 [Importing a board](import.md) explains the files and what is created.
 
 The same left rail stays on **Today**, **Files** and **Workspace settings** (`view=today`,
-`view=files` and `view=admin`), with the current place marked; choosing a category or label from
-another workspace view opens Workspace Home with that filter. Today and Files warm in the background
+`view=files` and `view=admin`), with the current place marked; **Workspace settings** stays pinned
+as a footer while the rail's navigation, Categories and Labels scroll above it. Choosing a
+category or label from another workspace view opens Workspace Home with that filter. Today and Files warm in the background
 and show a matching rail-and-page placeholder while their code is still arriving, so the workspace
 chrome does not blank out on first visit. None of these is a top bar button or a phone **More**
 entry; **Workspace settings** stays in the rail, while the command palette also reaches
@@ -79,12 +80,13 @@ Each board card on **Workspace Home** is compact and dense: a clear kind badge w
 has a fixed reserved area whether one is written or not, and the reading strip always shows the
 same factual fields. A work board shows **Open**, **Blocked**, **Waiting** and **Discovery**
 (including zeroes; discovery options never enter the delivery counts), while a **portfolio** card
-shows **Objectives**, **On track**, **Watch**, **At risk** and **No coverage** for the period it
-opens on. Cards carry only a favourite star and kebab; the footer names the category and labels.
-Board kinds keep one colour and icon everywhere: Team is emerald with Users, Program sky with
-Network and Portfolio violet with Layers. **Favorites** render as cards in a 2-column grid, while
-**All boards** is a 3-column card grid; there is no separate List view. Reading-cell labels wrap
-rather than clip, so **No coverage** always reads in full. The selected category or label and the
+shows **Objectives**, **On track**, **Watch** and **At risk** for the period it opens on;
+coverage gaps stay on the portfolio board itself. Cards carry only a favourite star and kebab; the
+footer names the category and labels. Board kinds keep one colour and icon everywhere: Team is
+emerald with Users, Program sky with Network and Portfolio violet with Layers. **Favorites**
+render as cards in a 2-column grid, while **All boards** is a 3-column card grid; there is no
+separate List view. Reading-cell labels wrap rather than clip, and all four cells share the row
+equally. The selected category or label and the
 board-type choice are saved in the address so reload and back restore them. **Templates** open with the page title **Templates** rather than a leftover category; their
 compact blueprint cards are a blue graph-paper sheet with an inset plate line, a
 **Template** label, flow/lane counts, a quiet **Open design** action and no repeated primary
@@ -512,11 +514,16 @@ rose-100 with its icon and label ink in rose-800, and the card surface, body, fo
 exit-criteria and links sections are rose-50 with rose hairlines and a rose-300 outer border. The
 type's icon glyph and name stay, the **Blocked** pill stays solid rose, and **Waiting on N** sits on
 the parent row in the body. A type None card draws no cap or strip. At Full, below the footer and
-exit-criteria checklist, a **Links (N)** section lists every non-archived dependency in both
-directions: **Depends on** (*must finish first*) and **Waiting on this** (*waiting on this card*),
-each row naming the linked item and its stage pill, with an arrow for another board. Pressing a row
-opens that item where it lives without opening the card carrying it; **Waiting on N** remains the
-live open-wait count.
+exit-criteria checklist, a **Links (N)** section lists open dependencies in both directions:
+**Depends on** (amber) and **Waiting on this** (*waiting on this card*,
+indigo). Each row names the linked item, its stage pill, and a small rose **Blocked** badge when
+the linked item is marked blocked (with the reason in its title and a rose row edge). Closed and
+satisfied links stay in the drawer, and when none are open the section is not drawn. Pressing a
+row opens that item in the side drawer on the current board without opening the card carrying it;
+an item on another board keeps the standard off-board notice and **Open on board** action.
+**Waiting on N** remains the live open-wait count. The **Dependencies from other boards** workflow below the cards shows external
+dependencies as compact summary rows in their stage columns rather than full card chrome, at every
+board detail level.
 Priority is a bold chevron mark in the top-right corner: double up for **Urgent**,
 one up for **High**, a dash for **Medium**, one down for **Low**, in stronger tones at each step.
 The Mini tile draws no priority mark; hovering or focusing it shows the priority in the reading
@@ -824,9 +831,11 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   group for people assigned to live discovery options on the board (never one node per option, and
   option titles stay off the map and list cards). Cards stay on the board; a delivery card with no initiative
   parent contributes nobody, and people only on such cards do not appear unless they also work in
-  Discovery. Live upstream dependency chains across teams appear as dashed amber **external
+  Discovery. Live upstream dependency chains across teams appear as dashed red/rose **external
   blocker** nodes carrying the work title, team and assignees, or **Unassigned** when nobody owns
-  it; selecting a blocker shows its team, stage, owners, **Waits on** and **Required by**. Choose
+  it; selecting a blocker shows its team, stage, owners, description, priority, dates, blocked
+  reason and external link when present, with an **Open dependency** action and open actions on its
+  related **Waits on** and **Required by** rows. Choose
   **Map** to see people, initiatives, blockers and Discovery as connected nodes, or
   **List** for the same reading grouped by initiative with Discovery as one full-width card at the
   top (the default on a phone). Use the search field to light a person, initiative, blocker, team
@@ -844,7 +853,8 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   by wheel, pinch or the zoom and Fit map controls. On a **program** board the Work map is
   team-level: its own initiatives connect to the live team boards delivering them and to
   team-to-team dependency chains, with no people or assignees shown; selecting a team or initiative
-  reads its connections, and **Open initiative** opens a program initiative in its drawer. The view
+  reads its connections, and **Open initiative** opens a program initiative in its drawer. Selecting a **Team dependencies** row opens the dependency
+  inspector with the waiting and blocking work items behind it, each openable in the drawer. The view
   is read-only and derived live; nothing is saved there. A portfolio board does not offer it.
 - **Flow** — reads delivery flows only; discovery options and moves before commitment enter no
   chart or clock. On a team board, lead time (committed to done) and cycle time

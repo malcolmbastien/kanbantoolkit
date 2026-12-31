@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Lightbulb, Link2, List, Lock, Map as MapIcon, Maximize2, Minus, PanelRight, Plus, Search, TriangleAlert, UserRound, Users, X } from 'lucide-react'
+import { ExternalLink, Lightbulb, Link2, List, Lock, Map as MapIcon, Maximize2, Minus, PanelRight, Plus, Search, TriangleAlert, UserRound, Users, X } from 'lucide-react'
 import { BUCKET_DOT, STAGE_DOT, STAGE_PILL, stageChip } from '@/lib/colors'
 import { effectiveStage, isDeliveryWorkStage, STAGE_LABELS } from '@/domain/lanes'
 import {
@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils'
 import { useCoarsePointer, usePhone } from '@/lib/viewport'
 import { useStore } from '@/store'
 import { PersonAvatar } from './PersonAvatar'
+import { PRIORITY_META } from './PriorityBadge'
 import { ProgramWorkMapView } from './ProgramWorkMapView'
 import { InitiativeInvolvement } from './item-panel/InitiativeInvolvement'
 
@@ -296,6 +297,7 @@ function TeamWorkMapView({ boardId }: { boardId: string }) {
               matches={matches}
               selectedId={selectedId}
               onSelect={select}
+              onOpenDependency={(itemId) => openItem(itemId)}
             />
           ) : (
             <WorkMapCanvas
@@ -331,6 +333,7 @@ function TeamWorkMapView({ boardId }: { boardId: string }) {
               users={users}
               onSelect={select}
               onOpenInitiative={(itemId) => openItem(itemId, boardId)}
+              onOpenDependency={(itemId) => openItem(itemId)}
             />
           ) : selectedDependency ? (
             <DependencyInspector
@@ -339,6 +342,8 @@ function TeamWorkMapView({ boardId }: { boardId: string }) {
               graph={graph}
               onSelect={select}
               selectedId={selectedId}
+              onOpenDependency={(itemId) => openItem(itemId)}
+              onOpenInitiative={(itemId) => openItem(itemId, boardId)}
             />
           ) : selectedPerson ? (
             <PersonInspector person={selectedPerson} map={map} graph={graph} onSelect={select} selectedId={selectedId} />
@@ -381,9 +386,9 @@ function TeamWorkMapView({ boardId }: { boardId: string }) {
                           type="button"
                           data-workmap-overview-dependency={node.itemId}
                           onClick={() => select(node.id)}
-                          className="tap flex w-full items-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50/50 px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-amber-400 hover:bg-amber-50"
+                          className="tap flex w-full items-center gap-2 rounded-lg border border-dashed border-rose-300 bg-rose-50/50 px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-rose-400 hover:bg-rose-50"
                         >
-                          <Link2 size={12} aria-hidden className="shrink-0 text-amber-700" />
+                          <Link2 size={12} aria-hidden className="shrink-0 text-rose-700" />
                           <span className="min-w-0 flex-1 truncate font-medium">{node.title}</span>
                           <span className="shrink-0 text-micro text-slate-600">
                             {node.unassigned ? `Unassigned · ${node.teamName}` : node.teamName}
@@ -487,34 +492,50 @@ function DependencyRow({
   node,
   selectedId,
   onSelect,
+  onOpen,
 }: {
   node: WorkMapDependencyNode
   selectedId: string | null
   onSelect: (id: string) => void
+  onOpen?: (itemId: string) => void
 }) {
   const selected = selectedId === node.id
   return (
-    <button
-      type="button"
-      data-workmap-dependency-row={node.itemId}
-      onClick={() => onSelect(node.id)}
-      aria-pressed={selected}
-      className={cn(
-        'tap flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-meta transition',
-        selected
-          ? 'border-amber-400 bg-amber-50 text-amber-950 ring-2 ring-amber-200'
-          : 'border-amber-200 bg-amber-50/40 text-slate-700 hover:border-amber-300 hover:bg-amber-50',
-      )}
-    >
-      <Link2 size={12} aria-hidden className="shrink-0 text-amber-700" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{node.title}</span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-1">
-          <DependencyTeamTag node={node} />
-          <DependencyAssignment node={node} compact />
+    <div className="flex items-stretch gap-1">
+      <button
+        type="button"
+        data-workmap-dependency-row={node.itemId}
+        onClick={() => onSelect(node.id)}
+        aria-pressed={selected}
+        className={cn(
+          'tap flex min-w-0 flex-1 items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-meta transition',
+          selected
+            ? 'border-rose-400 bg-rose-50 text-rose-950 ring-2 ring-rose-200'
+            : 'border-rose-200 bg-rose-50/40 text-slate-700 hover:border-rose-300 hover:bg-rose-50',
+        )}
+      >
+        <Link2 size={12} aria-hidden className="shrink-0 text-rose-700" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{node.title}</span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-1">
+            <DependencyTeamTag node={node} />
+            <DependencyAssignment node={node} compact />
+          </span>
         </span>
-      </span>
-    </button>
+      </button>
+      {onOpen && (
+        <button
+          type="button"
+          data-workmap-open-dependency={node.itemId}
+          title={`Open ${node.title}`}
+          aria-label={`Open ${node.title}`}
+          onClick={() => onOpen(node.itemId)}
+          className="tap grid w-8 shrink-0 place-items-center rounded-lg border border-rose-200 bg-surface text-rose-700 transition hover:bg-rose-50"
+        >
+          <PanelRight size={13} aria-hidden />
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -524,16 +545,28 @@ function DependencyInspector({
   graph,
   onSelect,
   selectedId,
+  onOpenDependency,
+  onOpenInitiative,
 }: {
   dependency: WorkMapDependencyNode
   map: ReturnType<typeof buildWorkMap>
   graph: Parameters<typeof buildBoardModel>[0]
   onSelect: (id: string) => void
   selectedId: string | null
+  onOpenDependency: (itemId: string) => void
+  onOpenInitiative: (itemId: string) => void
 }) {
   const next = dependencyNodesWaitedOn(map, dependency.id)
   const sources = dependencySourcesOf(map, dependency.id)
   const itemsById = new Map(graph.items.map((item) => [item.id, item]))
+  const detailItem = itemsById.get(dependency.itemId)
+  const priorityMeta = detailItem?.priority ? PRIORITY_META[detailItem.priority] : undefined
+  const PriorityIcon = priorityMeta?.icon
+  const dateRows = [
+    ['Target start', detailItem?.targetStartDate],
+    ['Target end', detailItem?.targetEndDate],
+    ['Due', detailItem?.dueDate],
+  ].filter((row): row is [string, string] => Boolean(row[1]))
   const sourceRows = sources
     .map((sourceId) => {
       const work = workNodeOf(map, sourceId)
@@ -541,6 +574,8 @@ function DependencyInspector({
         const edge = map.dependencyEdges.find((entry) => entry.from === sourceId && entry.to === dependency.id)
         return {
           id: work.id,
+          itemId: work.itemId,
+          local: true,
           title: work.title,
           kind: 'Initiative',
           via: (edge?.dependentItemIds ?? [])
@@ -550,13 +585,13 @@ function DependencyInspector({
       }
       const blocker = dependencyNodeOf(map, sourceId)
       return blocker
-        ? { id: blocker.id, title: blocker.title, kind: teamLabel(blocker), via: [] as string[] }
+        ? { id: blocker.id, itemId: blocker.itemId, local: false, title: blocker.title, kind: teamLabel(blocker), via: [] as string[] }
         : null
     })
     .filter((row): row is NonNullable<typeof row> => Boolean(row))
   return (
     <div data-workmap-dependency-inspector={dependency.itemId}>
-      <p className="text-micro font-semibold uppercase tracking-wide text-amber-800">External dependency</p>
+      <p className="text-micro font-semibold uppercase tracking-wide text-rose-700">External dependency</p>
       <h3 className="mt-1 break-words text-title font-semibold leading-snug text-slate-900">{dependency.title}</h3>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <DependencyTeamTag node={dependency} />
@@ -565,6 +600,69 @@ function DependencyInspector({
           {STAGE_LABELS[dependency.stage]}
         </span>
       </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-workmap-open-dependency={dependency.itemId}
+          onClick={() => onOpenDependency(dependency.itemId)}
+          title={`Open ${dependency.title} in its drawer`}
+          className="tap inline-flex h-8 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-micro font-semibold text-rose-800 transition hover:border-rose-300 hover:bg-rose-100"
+        >
+          <PanelRight size={13} aria-hidden /> Open dependency
+        </button>
+        {detailItem?.externalUrl && (
+          <a
+            data-workmap-dependency-link={dependency.itemId}
+            href={detailItem.externalUrl}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="tap inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-surface px-2.5 text-micro font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+          >
+            <ExternalLink size={12} aria-hidden /> {detailItem.externalLabel || 'External link'}
+          </a>
+        )}
+      </div>
+      {detailItem && (detailItem.description?.trim() || priorityMeta || dateRows.length > 0 || detailItem.blocked) && (
+        <section data-workmap-dependency-details className="mt-4 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+          <h4 className="text-micro font-semibold uppercase tracking-wide text-slate-600">Details</h4>
+          {detailItem.description?.trim() && (
+            <p
+              data-workmap-dependency-description
+              className="mt-1.5 whitespace-pre-line break-words text-meta leading-relaxed text-slate-700"
+            >
+              {detailItem.description}
+            </p>
+          )}
+          {(priorityMeta || dateRows.length > 0 || detailItem.blocked) && (
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-micro">
+              {detailItem.blocked && (
+                <div className="contents">
+                  <dt className="font-semibold text-rose-700">Blocked</dt>
+                  <dd data-workmap-dependency-blocked className="break-words text-rose-800">
+                    {detailItem.blockedReason || 'Marked blocked'}
+                  </dd>
+                </div>
+              )}
+              {priorityMeta && PriorityIcon && (
+                <div className="contents">
+                  <dt className="font-semibold text-slate-600">Priority</dt>
+                  <dd data-workmap-dependency-priority={detailItem.priority} className="inline-flex items-center gap-1 text-slate-700">
+                    <PriorityIcon size={12} className={priorityMeta.dot} aria-hidden /> {priorityMeta.label}
+                  </dd>
+                </div>
+              )}
+              {dateRows.map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="font-semibold text-slate-600">{label}</dt>
+                  <dd data-workmap-dependency-date={label} className="tabular-nums text-slate-700">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
+      )}
       <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
         <p className="text-micro font-semibold uppercase tracking-wide text-slate-600">Owner</p>
         {dependency.unassigned ? (
@@ -591,7 +689,13 @@ function DependencyInspector({
           <h4 className="text-micro font-semibold uppercase tracking-wide text-slate-600">Waits on</h4>
           <div className="mt-1.5 space-y-1.5">
             {next.map((node) => (
-              <DependencyRow key={node.id} node={node} selectedId={selectedId} onSelect={onSelect} />
+              <DependencyRow
+                key={node.id}
+                node={node}
+                selectedId={selectedId}
+                onSelect={onSelect}
+                onOpen={onOpenDependency}
+              />
             ))}
           </div>
         </section>
@@ -601,12 +705,12 @@ function DependencyInspector({
           <h4 className="text-micro font-semibold uppercase tracking-wide text-slate-600">Required by</h4>
           <ul className="mt-1.5 space-y-1.5">
             {sourceRows.map((row) => (
-              <li key={row.id}>
+              <li key={row.id} className="flex items-stretch gap-1">
                 <button
                   type="button"
                   data-workmap-dependency-source={row.id}
                   onClick={() => onSelect(row.id)}
-                  className="tap flex w-full items-start gap-2 rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+                  className="tap flex min-w-0 flex-1 items-start gap-2 rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{row.title}</span>
@@ -616,13 +720,24 @@ function DependencyInspector({
                     )}
                   </span>
                 </button>
+                <button
+                  type="button"
+                  data-workmap-open-source={row.id}
+                  title={`Open ${row.title}`}
+                  aria-label={`Open ${row.title}`}
+                  onClick={() => (row.local ? onOpenInitiative(row.itemId) : onOpenDependency(row.itemId))}
+                  className="tap grid w-8 shrink-0 place-items-center rounded-lg border border-slate-200 bg-surface text-slate-500 transition hover:border-indigo-300 hover:text-indigo-700"
+                >
+                  <PanelRight size={13} aria-hidden />
+                </button>
               </li>
             ))}
           </ul>
         </section>
       )}
       <p className="mt-4 text-micro leading-snug text-slate-600">
-        Cross-team blockers are read-only on this map. Select another blocker to continue the chain.
+        Cross-team blockers are read-only on this map. Open a blocker or related item in the drawer, or select
+        another blocker to continue the chain.
       </p>
     </div>
   )
@@ -760,6 +875,7 @@ function WorkInspector({
   users,
   onSelect,
   onOpenInitiative,
+  onOpenDependency,
 }: {
   work: WorkMapInitiativeNode
   map: ReturnType<typeof buildWorkMap>
@@ -767,6 +883,7 @@ function WorkInspector({
   users: Parameters<typeof InitiativeInvolvement>[0]['users']
   onSelect: (id: string) => void
   onOpenInitiative: (itemId: string) => void
+  onOpenDependency: (itemId: string) => void
 }) {
   const model = useMemo(() => buildBoardModel(graph), [graph])
   const selectable = useMemo(() => new Set(map.people.map((person) => person.personId)), [map.people])
@@ -821,7 +938,13 @@ function WorkInspector({
           <h4 className="text-micro font-semibold uppercase tracking-wide text-slate-600">Waits on</h4>
           <div className="mt-1.5 space-y-1.5">
             {dependencyNodesWaitedOn(map, work.id).map((node) => (
-              <DependencyRow key={node.id} node={node} selectedId={null} onSelect={onSelect} />
+              <DependencyRow
+                key={node.id}
+                node={node}
+                selectedId={null}
+                onSelect={onSelect}
+                onOpen={onOpenDependency}
+              />
             ))}
           </div>
         </section>
@@ -999,12 +1122,14 @@ function WorkMapList({
   matches,
   selectedId,
   onSelect,
+  onOpenDependency,
 }: {
   map: ReturnType<typeof buildWorkMap>
   query: string
   matches: ReturnType<typeof matchWorkMap>
   selectedId: string | null
   onSelect: (id: string) => void
+  onOpenDependency: (itemId: string) => void
 }) {
   const people = new Map(map.people.map((person) => [person.id, person]))
   const visible = map.initiatives
@@ -1086,11 +1211,17 @@ function WorkMapList({
           )
           const workKey = work.kind === 'discovery' ? map.boardId : work.itemId
           const dependencyList = dependencies.length > 0 && (
-            <div data-workmap-list-dependencies={workKey} className="mt-3 border-t border-amber-200/70 pt-2">
-              <p className="text-micro font-semibold uppercase tracking-wide text-amber-800">Depends on</p>
+            <div data-workmap-list-dependencies={workKey} className="mt-3 border-t border-rose-200/70 pt-2">
+              <p className="text-micro font-semibold uppercase tracking-wide text-rose-700">Depends on</p>
               <div className="mt-1.5 space-y-1.5">
                 {dependencies.map((node) => (
-                  <DependencyRow key={node.id} node={node} selectedId={selectedId} onSelect={onSelect} />
+                  <DependencyRow
+                    key={node.id}
+                    node={node}
+                    selectedId={selectedId}
+                    onSelect={onSelect}
+                    onOpen={onOpenDependency}
+                  />
                 ))}
               </div>
             </div>
@@ -1519,7 +1650,7 @@ function WorkMapCanvas({
                 strokeLinecap="round"
                 className={cn(
                   'transition-opacity duration-150 motion-reduce:transition-none',
-                  active ? 'stroke-amber-600 opacity-100' : 'stroke-amber-500 opacity-70',
+                  active ? 'stroke-rose-600 opacity-100' : 'stroke-rose-400 opacity-70',
                   dim && 'opacity-15',
                 )}
               />
@@ -1655,16 +1786,16 @@ function WorkMapCanvas({
               className={cn(
                 'workmap-node absolute z-[2] flex flex-col justify-center gap-1 rounded-xl border-2 border-dashed px-2.5 text-left shadow-sm transition duration-150 motion-reduce:transition-none',
                 selected
-                  ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-300'
+                  ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-300'
                   : isMatch
-                    ? 'border-amber-400 bg-amber-50/80 ring-2 ring-amber-200'
-                    : 'border-amber-300 bg-amber-50/50 hover:border-amber-500 hover:bg-amber-50',
+                    ? 'border-rose-400 bg-rose-50/80 ring-2 ring-rose-200'
+                    : 'border-rose-300 bg-rose-50/50 hover:border-rose-500 hover:bg-rose-50',
                 dim && 'opacity-35',
               )}
             >
               <span className="flex min-w-0 items-center gap-1.5">
-                <Link2 size={12} aria-hidden className="shrink-0 text-amber-700" />
-                <span className="min-w-0 flex-1 truncate text-meta font-semibold text-amber-950">{dependency.title}</span>
+                <Link2 size={12} aria-hidden className="shrink-0 text-rose-700" />
+                <span className="min-w-0 flex-1 truncate text-meta font-semibold text-rose-950">{dependency.title}</span>
               </span>
               <span className="flex min-w-0 flex-wrap items-center gap-1">
                 <DependencyTeamTag node={dependency} />
@@ -1748,7 +1879,7 @@ function WorkMapCanvas({
           Person
         </span>
         <span data-workmap-legend="dependency" className="inline-flex items-center gap-1.5">
-          <span className="grid h-4 w-4 place-items-center rounded border border-dashed border-amber-400 bg-amber-50 text-amber-800" aria-hidden>
+          <span className="grid h-4 w-4 place-items-center rounded border border-dashed border-rose-400 bg-rose-50 text-rose-700" aria-hidden>
             <Link2 size={10} />
           </span>
           External blocker
@@ -1758,7 +1889,7 @@ function WorkMapCanvas({
           Works on (direct, via cards or in Discovery)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0 w-5 border-t-2 border-dashed border-amber-500" aria-hidden />
+          <span className="h-0 w-5 border-t-2 border-dashed border-rose-500" aria-hidden />
           Depends on (cross-team)
         </span>
       </div>

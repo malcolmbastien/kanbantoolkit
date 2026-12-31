@@ -187,14 +187,17 @@ closed link does not count. At Summary and Mini the same door keeps the compact 
 blocker that is itself blocked or overdue gives the door an amber tone; the card's own **Blocked**
 badge remains the hard stop, because waiting and blocked are different facts.
 
-A Full card also names its dependency links explicitly in a **Links (N)** section below the
-footer and exit-criteria checklist. **Depends on** (*must finish first*) lists the non-archived
-work this card waits on, then **Waiting on this** (*waiting on this card*) lists the work waiting
-on it. Each row names the linked item with its current stage pill — an initiative's derived stage
-or a card's column — and an outward arrow marks a link on another board. Every non-archived link is
-listed, including satisfied and closed ones, while **Waiting on N** stays the live open-wait count.
-Pressing a row opens that item where it lives, navigating to its board when needed, without opening
-the card carrying the row; the rows stay readable but disabled on a locked or read-only card.
+A Full card also names its open dependency links explicitly in a **Links (N)** section below the
+footer and exit-criteria checklist. **Depends on** (amber accent) lists the
+open work this card waits on, then **Waiting on this** (*waiting on this card*, indigo accent)
+lists the open work waiting on it. Closed and satisfied links stay in the drawer; if every link is
+closed, the section is not drawn. Each row names the linked item with its current stage pill — an
+initiative's derived stage or a card's column — and a small rose **Blocked** badge when the linked
+item is marked blocked, with the reason in the row's hover title; a blocked linked item also takes
+a rose row edge. Pressing a row opens that item in the side drawer on the current board without
+opening the card carrying the row; when the item lives on another board the drawer carries its
+normal off-board notice and **Open on board** action instead of navigating away. The rows stay
+readable but disabled on a locked or read-only card.
 Summary, Compact and Mini do not draw the list.
 
 At Full the body's last row carries the card's tags and sub-task progress on the left. The
@@ -246,18 +249,20 @@ the directory reads **Former member**.
 Cross-team dependency chains follow open upstream links from the team's initiatives and the live
 delivery cards beneath them, through as many boards as the chain reaches, with a cycle guard. Work
 on the current board stays local rather than becoming a blocker, and completed, closed or archived
-dependencies disappear. Each external item is one amber dashed **external blocker** node naming
+dependencies disappear. Each external item is one rose/red dashed **external blocker** node naming
 its title, derived stage, owning board/team and kind (Team, Program or Portfolio) and its
 assignees, or an **Unassigned** marker when nobody owns it; an unplaced blocker reads **No board**.
-A dependency edge runs from the waiting initiative (or upstream blocker) to the blocker it needs.
+A rose/red dashed dependency edge runs from the waiting initiative (or upstream blocker) to the blocker it needs, distinct from the amber Discovery group.
 The graph is derived from the workspace's existing items, placements, assignments, decomposition
 edges and dependency links — there is no Work map table, field, migration or saved layout.
 
 On a **program** board the map is team-level. Its own live initiatives are the only initiative
 nodes; each live team board with live delivery work beneath one of those initiatives becomes a
 **team** node, connected by a solid **contributes** edge. Live cross-team dependency chains among
-that work (or from the initiative itself) become dashed team-to-team edges scoped to the program
-initiative that owns the work. Linked boards' own initiatives are not program initiative nodes,
+that work (or from the initiative itself) become dashed rose team-to-team edges scoped to the
+program initiative that owns the work. Selecting a **Team dependencies** row opens a dependency
+inspector naming the two teams, the program initiative, the waiting work and the blocking work
+behind that edge; each work item opens in the normal drawer while the map stays team-level. Linked boards' own initiatives are not program initiative nodes,
 archived work, sub-tasks and discovery options contribute nothing, and **no individual people,
 assignees or avatars appear** anywhere in the map, list or inspector.
 
@@ -269,7 +274,7 @@ assignees or avatars appear** anywhere in the map, list or inspector.
   card to a nearby clear pocket, or shifting a whole connected cluster when no single card can
   clear a crossing between clusters — and each edge bends
   around cards when its direct line would cross one. The Discovery group is a larger amber dashed
-  card with a lightbulb mark and its people count; external blockers are dashed amber cards with a
+  card with a lightbulb mark and its people count; external blockers are dashed rose/red cards with a
   chain-link mark. A person's badge counts their connections, with Discovery counting as one.
   Selecting a person, initiative, blocker, team, the Discovery group or a program initiative lights
   its connections and recedes the rest. On a team board, the person inspector groups a person's
@@ -278,9 +283,10 @@ assignees or avatars appear** anywhere in the map, list or inspector.
   with the live option count when they shape options. An initiative inspector shows **Everyone
   involved** — the same reading as the Relationships tab, with each person's work beneath their
   name and unassigned leaf work under **Unassigned** — and any external blockers it waits on. A
-  blocker's inspector shows team, stage, owners or an **Unassigned** notice, the blockers it
-  **Waits on**, and the local or external work that **Requires** it, naming local waiter cards
-  beneath their initiative. Selecting the Discovery group names it with its people and live option
+  blocker's inspector shows team, stage, owners or an **Unassigned** notice, its description,
+  priority, dates, blocked reason and external link when present, plus an **Open dependency** action;
+  it also lists the blockers it **Waits on** and the local or external work that **Requires** it,
+  opening related items from their rows without leaving the map. Selecting the Discovery group names it with its people and live option
   count, lists each connected person as a selectable node with their assigned live options beneath
   their name (title and stage, in placement order), gathers live options with nobody assigned under
   **Unassigned**, and offers no **Open initiative** action. Selecting a listed person who is on the
@@ -828,13 +834,12 @@ and the cards here that still wait on it are named beside it.*
   card's panel names them. Selecting that badge opens the card's **Relationships** tab and scopes the
   **Connections** lens to that item; selecting the same badge again closes the drawer and ends the
   reading. Selecting a dependency card highlights its dependents.
-- External dependency cards follow the board's **Detail** level: **Full** names the dependent
-  cards, **Summary** keeps the type, title, home board and dependent count, **Compact** is one line
-  with the title and home board, and **Mini** is a type-coloured tile. On Full and Summary their
-  type or category is the same `3px` cap and soft-tinted header strip as a card's, so its name is never
-  cut off. Selection and the **linked**
-  badge work at every level; the badge wears the same connector icon as an initiative card's
-  connections badge.
+- External dependencies are a compact summary list inside each stage, not full card chrome, at
+  every board **Detail** level. Each compact row names the dependency title, its type or category
+  identity when present (with a slim colour strip), its home board, the **Waited on by** count, up
+  to three waiting-card links with a **+N more** count, and an **Open** action. Selection and the
+  **linked** badge work at every level; the badge wears the same connector icon as an initiative
+  card's connections badge. The row never renders a full card header, footer or Mini hover layer.
 - Selecting an external dependency card — the one wearing the **linked** badge — draws the same
   dependency string the Connections lens draws for each open link: from the card here that waits to
   the external card, with the circle on the waiting card and the arrow on the external card. It also

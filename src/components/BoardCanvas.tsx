@@ -73,7 +73,6 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
   const storeEdit = useStore((s) => s.editMode)
   const openItem = useStore((s) => s.openItem)
   const openItemDependencies = useStore((s) => s.openItemDependencies)
-  const revealItem = useStore((s) => s.revealItem)
   const splitLane = useStore((s) => s.splitLane)
   const addLane = useStore((s) => s.addLane)
   const insertLaneAfter = useStore((s) => s.insertLaneAfter)
@@ -389,7 +388,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
     },
     openItem, splitLane, addLane, insertLaneAfter, duplicateLane, toggleCollapse, collapsedLanes, moveLane, setLaneOrientation, setLaneWip, setLaneKind, setLaneDescription, setLaneExitCriteria, removeLane, renameLane,
     openDependencies: openItemDependencies,
-    openLink: revealItem,
+    openLink: (itemId) => openItem(itemId),
     onAddCard: (laneId) => {
       if (discovery) {
         addCard({ boardId, typeId: NONE_TYPE_ID, laneId, title: 'New option' })

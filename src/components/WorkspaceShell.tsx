@@ -190,8 +190,9 @@ function WorkspaceRail({ active }: { active: WorkspacePlace }) {
     <aside
       data-home-rail
       aria-label="Workspace organization"
-      className="shrink-0 border-b border-slate-200 bg-home-rail p-3 md:h-full md:w-72 md:overflow-y-auto md:border-b-0 md:border-r"
+      className="flex shrink-0 flex-col border-b border-slate-200 bg-home-rail p-3 md:h-full md:w-72 md:overflow-hidden md:border-b-0 md:border-r"
     >
+      <div data-home-rail-scroll className="min-h-0 flex-1 md:overflow-y-auto">
       <nav aria-label="Workspace home sections" className="space-y-0.5">
         <RailNavButton
           active={active === 'boards'}
@@ -423,8 +424,9 @@ function WorkspaceRail({ active }: { active: WorkspacePlace }) {
           })}
         </ul>
       </section>
+      </div>
 
-      <div className="mt-4 space-y-1 border-t border-slate-200 pt-3">
+      <div data-home-rail-footer className="mt-3 shrink-0 space-y-1 border-t border-slate-200 pt-2">
         <button
           type="button"
           onClick={() => setView('admin')}

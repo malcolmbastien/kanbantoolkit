@@ -2060,7 +2060,9 @@ const linkListEqual = (a: CardLinks['dependencies'], b: CardLinks['dependencies'
         link.id === b[index].id &&
         link.title === b[index].title &&
         link.stage === b[index].stage &&
-        link.away === b[index].away,
+        link.away === b[index].away &&
+        link.blocked === b[index].blocked &&
+        link.blockedReason === b[index].blockedReason,
     ))
 
 const dependencyLinksEqual = (a?: CardLinks, b?: CardLinks) =>

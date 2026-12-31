@@ -147,11 +147,13 @@ test('a board card reads fixed factual work and portfolio readings', async ({ pa
   await expect(portfolioReading.locator('[data-board-reading-stat="onTrack"]')).toContainText('0')
   await expect(portfolioReading.locator('[data-board-reading-stat="watch"]')).toContainText('0')
   await expect(portfolioReading.locator('[data-board-reading-stat="atRisk"]')).toContainText('2')
-  await expect(portfolioReading.locator('[data-board-reading-stat="unserved"]')).toContainText('1')
-  await expect(portfolioReading.locator('[data-board-reading-stat="unserved"]')).toContainText('No coverage')
-  const noCoverage = portfolioReading.locator('[data-board-reading-stat="unserved"] > div').first()
-  const fits = await noCoverage.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
-  expect(fits, 'the No coverage label is never clipped').toBe(true)
+  // Portfolio cards carry four equal reading cells; No coverage stays on the board itself.
+  const portfolioCells = portfolioReading.locator('[data-board-reading-stat]')
+  await expect(portfolioCells).toHaveCount(4)
+  await expect(portfolioReading.locator('[data-board-reading-stat="unserved"]')).toHaveCount(0)
+  await expect(portfolioReading).not.toContainText('No coverage')
+  const cellWidths = await portfolioCells.evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().width)))
+  expect(Math.max(...cellWidths) - Math.min(...cellWidths)).toBeLessThanOrEqual(2)
   const readingValue = portfolioReading.locator('[data-board-reading-stat="objectives"] > div').nth(1)
   expect(await readingValue.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13)
   await expect(portfolioReading.locator('[data-board-reading-stat="open"]')).toHaveCount(0)
@@ -217,6 +219,25 @@ test('categories and labels are single selections that replace the title and res
   await expect(page.locator('[data-home-title]')).toHaveText('Workspace Home')
   await expect(page).not.toHaveURL(/category=|label=/)
   await expect(allBoards(page).locator('[data-board-card="b-nova"]')).toBeVisible()
+})
+
+test('Workspace settings stays pinned at the foot while the rail scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 460 })
+  await page.goto(HOME)
+  const railEl = rail(page)
+  const scroll = railEl.locator('[data-home-rail-scroll]')
+  const settings = railEl.locator('[data-home-rail-footer]').getByRole('button', { name: 'Workspace settings' })
+  await expect(settings).toBeInViewport()
+  expect(await scroll.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
+  const before = (await settings.boundingBox())!
+  await scroll.evaluate((element) => {
+    element.scrollTop = element.scrollHeight
+  })
+  const after = (await settings.boundingBox())!
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1)
+  await expect(settings).toBeInViewport()
+  await settings.click()
+  await expect(page.getByRole('heading', { name: 'Workspace settings' })).toBeVisible()
 })
 
 test('rail counts are factual and aligned', async ({ page }) => {

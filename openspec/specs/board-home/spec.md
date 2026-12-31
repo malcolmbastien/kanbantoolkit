@@ -83,7 +83,7 @@ Every board card SHALL use one compact fixed-height anatomy: a clear kind badge 
 and Team, Program or Portfolio words separate from the board title; a reserved 2-line description
 area; a structured reading strip; and a category/labels footer. Only a favourite star and kebab
 SHALL be card actions. Work reading shows Open, Blocked, Waiting and Discovery; portfolios show
-Objectives, On track, Watch, At risk and No coverage. No verdict copy like “All healthy” appears.
+Objectives, On track, Watch and At risk. No verdict copy like “All healthy” appears.
 
 #### Scenario: A board has blocked work
 
@@ -109,9 +109,9 @@ Objectives, On track, Watch, At risk and No coverage. No verdict copy like “Al
 
 #### Scenario: A long reading label
 
-- **WHEN** a portfolio card reads No coverage in its five-cell strip
-- **THEN** the label wraps inside its cell and is never truncated or clipped
-- **AND** the cells keep their values aligned across the strip
+- **WHEN** a portfolio card reads its four-cell strip
+- **THEN** every label wraps inside its cell and is never truncated or clipped
+- **AND** the four cells keep equal widths and their values aligned across the strip
 
 ### Requirement: Board descriptions sit in a fixed area on every card
 
@@ -154,15 +154,15 @@ feed it and SHALL NOT enter Open, Blocked or Waiting.
 
 ### Requirement: A portfolio card reads its objectives and health
 
-A portfolio card SHALL use the same compact card anatomy and a five-cell factual reading strip:
-**Objectives**, **On track**, **Watch**, **At risk** and **No coverage**, including zero counts. It
-SHALL show no open, blocked or waiting counts and no judgemental summary.
+A portfolio card SHALL use the same compact card anatomy and a four-cell factual reading strip:
+**Objectives**, **On track**, **Watch** and **At risk**, including zero counts. It SHALL show no
+open, blocked, waiting or No coverage counts and no judgemental summary.
 
 #### Scenario: A portfolio card reads its objectives and health
 
 - **WHEN** a portfolio board has objectives in its focused period
-- **THEN** its card shows five factual reading cells matching the portfolio period summary
-- **AND** it shows no open, blocked or waiting counts and no “All healthy” wording
+- **THEN** its card shows four equal factual reading cells matching the portfolio period summary
+- **AND** it shows no open, blocked, waiting, No coverage or “All healthy” wording
 
 #### Scenario: A portfolio with no objectives
 
@@ -360,7 +360,10 @@ on screen.
 
 ### Requirement: Workspace views share the Workspace Home rail
 
-Today, Files and Workspace settings SHALL render inside the same workspace shell and left rail as Workspace Home. The active place SHALL be marked, the foot entry SHALL read **Workspace settings**, and choosing a category or label from another workspace view SHALL open Workspace Home showing that selection.
+Today, Files and Workspace settings SHALL render inside the same workspace shell and left rail as
+Workspace Home. The active place SHALL be marked, the foot entry SHALL read **Workspace settings**
+and SHALL stay pinned in a sticky footer while the rest of the rail scrolls, and choosing a
+category or label from another workspace view SHALL open Workspace Home showing that selection.
 
 #### Scenario: Today and Files keep the rail
 
@@ -372,6 +375,12 @@ Today, Files and Workspace settings SHALL render inside the same workspace shell
 
 - **WHEN** a person opens Workspace settings
 - **THEN** the rail is present with Workspace settings marked as current
+
+#### Scenario: Workspace settings stays pinned in the rail
+
+- **WHEN** the rail is taller than the window or the Categories and Labels lists overflow
+- **THEN** Workspace settings stays visible in a footer pinned to the bottom of the rail
+- **AND** the rail's navigation, Categories and Labels scroll above it
 
 #### Scenario: A category chosen from Today
 

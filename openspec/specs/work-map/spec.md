@@ -373,3 +373,57 @@ initiative's inspector.
 - **THEN** matching teams and initiatives light with their connected edges
 - **AND** List groups the same program initiatives, teams and team dependencies without people
 - **AND** the phone view meets the shared target, field and overflow rules
+
+### Requirement: External dependencies wear a red accent
+
+The Work map SHALL render external dependency nodes, dashed dependency edges, list sections and
+legend in a red/rose accent distinct from the amber **Discovery** group on team boards. A Program
+Work map SHALL use the same rose accent for team dependency edges and rows.
+
+#### Scenario: Red dependency accent distinct from Discovery
+
+- **WHEN** a team Work map has an external blocker beside a Discovery group
+- **THEN** blocker nodes, dashed dependency edges and the dependency legend use the red/rose accent
+- **AND** Discovery keeps its amber styling
+- **AND** Program team dependency edges use the same rose dependency accent
+
+### Requirement: External blocker details and open actions
+
+Selecting an external blocker SHALL show its team, stage, owners or **Unassigned**, description,
+priority, target and due dates, blocked reason and external link when present. The inspector SHALL
+offer an **Open dependency** action, and its **Waits on** and **Required by** rows SHALL offer open
+actions to open related items in the normal drawer while keeping the Work map reading.
+
+#### Scenario: Reading and opening an external blocker
+
+- **WHEN** a person selects an external dependency card with a description, priority, dates, blocked reason and external link
+- **THEN** the inspector shows those details and the external link
+- **AND** **Open dependency** opens the dependency in the normal drawer while keeping the Work map reading
+
+#### Scenario: Opening related dependency links
+
+- **WHEN** a person uses an open action on a **Waits on** or **Required by** row
+- **THEN** that related external blocker or local initiative opens in the normal drawer
+- **AND** the Work map itself remains read-only and the selection stays in place
+
+### Requirement: Program team dependencies open into their work
+
+The Program Work map SHALL let a person select a team-dependency row to open a dependency inspector
+for that edge. It SHALL show the source and target teams, the program initiative context, the
+waiting work items and the blocking work items behind the connection. Selecting a work item SHALL
+open it in the normal drawer while keeping the Program Work map team-level, read-only and free of
+people.
+
+#### Scenario: Drilling into a team dependency
+
+- **WHEN** a person selects a Team dependencies row on the Program Work map
+- **THEN** the dependency inspector names the source and target teams and the program initiative
+- **AND** it lists the waiting work items and blocking work items behind the edge
+- **AND** the edge and its endpoint teams stay highlighted
+
+#### Scenario: Opening dependency work
+
+- **WHEN** a person selects a waiting or blocking work item from the dependency inspector
+- **THEN** that item opens in the normal drawer with its off-board notice when it lives on a team board
+- **AND** closing the drawer leaves the Program Work map and dependency inspector in place
+- **AND** no individual person, assignee or avatar appears in the Program Work map reading

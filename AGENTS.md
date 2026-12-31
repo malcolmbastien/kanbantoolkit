@@ -278,11 +278,14 @@ task-master list            # terminal 2
   adds no check marker or other element to the header strip, and the frame stays inside the card
   so a column edge cannot clip it. The tickable exit-criteria checklist stays below the footer with
   `px-1.5 pb-0.5 pt-0.5` padding and a `py-px` row. At Full a **Links (N)** section sits below the
-  exit-criteria checklist with the same `px-1.5` inset: **Depends on** (must finish first) then
-  **Waiting on this** (waiting on this card), each row a button naming the non-archived linked item
-  and its stage pill, with an outward arrow for another board; pressing a row opens that item where
-  it lives without opening or dragging the source card, rows are disabled when the card is locked,
-  read-only or inert, and archived targets stay in the drawer. Blocked cards take the same rose-50
+  exit-criteria checklist with the same `px-1.5` inset: **Depends on** (amber accent) then **Waiting on this** (waiting on this card, indigo accent), listing only open links;
+  closed/satisfied links stay in the drawer and the section disappears when none are open. Each
+  row is a button naming the linked item and its stage pill plus a rose **Blocked** badge and rose
+  row edge when the linked item is marked blocked (reason in the title), with no away-arrow icon;
+  pressing a row opens that item in the side drawer on the current board without opening or
+  dragging the source card (an off-board item keeps its notice), rows are disabled when the card
+  is locked, read-only or inert, and archived targets stay in the drawer. The boundary workflow renders external dependencies as compact summary rows in their
+  stage columns at every board detail level, never full card chrome or a Mini hover tile. Blocked cards take the same rose-50
   section and rose-100 rows. Summary's title row uses `4px` top and bottom
   padding so the title sits higher between the header and footer; a wide initiative's Summary
   title row uses `4px` top padding so the selected inset frame clears its label, and its title
@@ -412,12 +415,15 @@ task-master list            # terminal 2
   aging (`Nd in lane`/`Stale`) or **Unowned**.
 - **The Work map is a read-only derived reading on team and program boards, never on a portfolio.**
   A team board's Work map shows its live initiatives, the people on their cards, one Discovery
-  group, and live upstream cross-team dependency chains as external blocker nodes carrying work
-  title, team, stage and assignees or **Unassigned**, with a read-only inspector for team, owner,
-  **Waits on** and **Required by**; same-board, finished or archived blockers are excluded and
-  cycles stop. A program board's Work map is team-level: its own initiatives, contributing team
-  boards and team-to-team dependencies, with no people, assignees or person nodes in map, list or
-  inspector. Nothing on either map writes work.
+  group, and live upstream cross-team dependency chains as red/rose external blocker nodes carrying
+  work title, team, stage and assignees or **Unassigned** (distinct from amber Discovery), with a
+  read-only inspector for team, owner, description, priority, dates, blocked reason, external link,
+  **Waits on** and **Required by**, and open actions for the blocker and related work; same-board,
+  finished or archived blockers are excluded and cycles stop. A program board's Work map is
+  team-level: its own initiatives, contributing team boards and team-to-team dependencies, with no
+  people, assignees or person nodes in map, list or inspector; selecting a team dependency names
+  its source/target teams, program initiative, waiting work and blocking work, and each work item
+  opens in the normal drawer. Nothing on either map writes work.
 - **At Mini on a wide window the top-level columns share the board width equally.** The cards
   flows, discovery flow, initiatives flow and dependency workflow use `minmax(max-content, 1fr)`
   tracks at Mini, so every delivery flow's Committed / In Progress / Done columns line up down the board and tiles
@@ -926,7 +932,7 @@ task-master list            # terminal 2
   toggle — with a clear kind badge (Team emerald Users, Program sky Network, Portfolio violet
   Layers) separate from the board title, a fixed reserved description area, a factual reading
   strip — work: Open, Blocked, Waiting, Discovery; portfolio: Objectives, On track, Watch, At
-  risk, No coverage, including zeroes and never a judgement like **All healthy** — labels wrap
+  risk, including zeroes and never a judgement like **All healthy** — labels wrap
   instead of clipping, a category/label footer, and only favourite + kebab actions. No page stats
   bar, local Filter boards field, Sort or Organize control; Templates is a rail destination of
   compact blueprint drafting cards (blue graph-paper surface with inset plate line, a
@@ -950,7 +956,9 @@ task-master list            # terminal 2
   flows, lanes, placements, cards,
   comments, attachments and relationships refuse writes in UI, store and server (`409
   board_archived`), and unarchiving is the only write (and cannot bundle other changes). The same workspace shell
-  and rail stay on Today, Files and Workspace settings (view=admin), with the current place lit;
+  and rail stay on Today, Files and Workspace settings (view=admin), with the current place lit and
+  Workspace settings pinned as the rail's sticky footer while navigation, Categories and Labels
+  scroll above it;
   Today and Files warm their chunks after the shell settles and on rail hover/focus/press, and a cold
   workspace screen shows a shell-shaped placeholder (rail plus page shape) rather than a blank main region;
   the command palette reaches Workspace Home, Today, Files and every category and label from

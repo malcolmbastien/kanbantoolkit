@@ -22,6 +22,9 @@ export interface CardLink {
   stage: Stage
   /** True when the linked item lives on a board other than the link's card. */
   away: boolean
+  /** True when the linked item is currently marked blocked. */
+  blocked?: boolean
+  blockedReason?: string
 }
 
 /** The dependency links touching one card, in both directions. */
@@ -265,12 +268,17 @@ export function buildBoardModel(graph: Graph): BoardModel {
         title: target.title,
         stage: linkStage(id),
         away: Boolean(ownBoard && targetBoard && ownBoard !== targetBoard),
+        blocked: Boolean(target.blocked),
+        ...(target.blocked && target.blockedReason ? { blockedReason: target.blockedReason } : {}),
       }
     }
+    // Only live waits belong on the card face; satisfied and closed links stay in the drawer.
     const dependencies = (dependencyIds ?? [])
+      .filter((id) => isOpen(dependencyState(id, item.id, graph)))
       .map(readLink)
       .filter((link): link is CardLink => link !== undefined)
     const dependents = (dependentIds ?? [])
+      .filter((id) => isOpen(dependencyState(item.id, id, graph)))
       .map(readLink)
       .filter((link): link is CardLink => link !== undefined)
     if (dependencies.length || dependents.length) cardLinks.set(item.id, { dependencies, dependents })

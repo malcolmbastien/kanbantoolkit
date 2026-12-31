@@ -722,7 +722,7 @@ describe('card face — dependency links', () => {
     expect(html).toContain('data-card-link-group="dependencies"')
     expect(html).toContain('data-card-link-group="dependents"')
     expect(html).toContain('Depends on')
-    expect(html).toContain('must finish first')
+    expect(html).not.toContain('must finish first')
     expect(html).toContain('Waiting on this')
     expect(html).toContain('waiting on this card')
     expect(html).toContain('data-card-link-id="dep-done"')

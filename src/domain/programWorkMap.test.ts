@@ -156,6 +156,7 @@ describe('buildProgramWorkMap', () => {
         to: 'team:b-nova',
         initiativeNodeId: 'work:init-checkout',
         itemIds: ['card-billing'],
+        blockerItemIds: ['card-nova'],
       },
       {
         id: 'dependency:team:b-nova->team:b-platform:init-checkout',
@@ -164,6 +165,7 @@ describe('buildProgramWorkMap', () => {
         to: 'team:b-platform',
         initiativeNodeId: 'work:init-checkout',
         itemIds: ['card-nova'],
+        blockerItemIds: ['card-platform'],
       },
     ])
   })
@@ -241,6 +243,7 @@ describe('buildProgramWorkMap', () => {
         to: programTeamNodeId('b-atlas'),
         initiativeNodeId: programInitiativeNodeId('init-checkout'),
         itemIds: ['init-checkout'],
+        blockerItemIds: ['card-atlas'],
       },
     ])
   })

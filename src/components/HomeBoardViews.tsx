@@ -39,10 +39,7 @@ function ReadingStrip({ reading }: { reading: HomeBoardReading }) {
   return (
     <div
       data-board-reading
-      className={cn(
-        'mt-1.5 grid gap-1 border-t border-slate-100 pt-1.5',
-        reading.cells.length === 5 ? 'grid-cols-[1fr_1fr_1fr_1fr_1.35fr]' : 'grid-cols-4',
-      )}
+      className="mt-1.5 grid grid-cols-4 gap-1 border-t border-slate-100 pt-1.5"
     >
       {reading.cells.map((cell) => (
         <ReadingCell key={cell.key} cell={cell} />

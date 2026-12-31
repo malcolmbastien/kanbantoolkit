@@ -129,7 +129,7 @@ describe('the board model', () => {
       laneId,
     })
     const graph: Graph = {
-      items: [item('a', 'A'), item('b', 'B'), item('c', 'C'), item('d', 'D'), item('e', 'E', { archived: true }), item('f', 'F')],
+      items: [item('a', 'A'), item('b', 'B'), item('c', 'C', { blocked: true, blockedReason: 'Waiting on vendor' }), item('d', 'D'), item('e', 'E', { archived: true }), item('f', 'F')],
       edges: [{ id: 'e-c-d', kind: 'decomposition', from: 'c', to: 'd' }],
       links: [
         { id: 'l-b-a', from: 'b', to: 'a' },
@@ -157,18 +157,16 @@ describe('the board model', () => {
 
     expect(model.cardLinks.get('a')).toEqual({
       dependencies: [
-        { id: 'b', title: 'B', stage: 'done', away: true },
-        { id: 'c', title: 'C', stage: 'inProgress', away: true },
+        { id: 'c', title: 'C', stage: 'inProgress', away: true, blocked: true, blockedReason: 'Waiting on vendor' },
       ],
-      dependents: [{ id: 'f', title: 'F', stage: 'committed', away: false }],
+      dependents: [{ id: 'f', title: 'F', stage: 'committed', away: false, blocked: false }],
     })
     // The same link read from the other endpoint: archived targets are left to the drawer.
     expect(model.cardLinks.get('f')?.dependencies).toEqual([
-      { id: 'a', title: 'A', stage: 'inProgress', away: false },
+      { id: 'a', title: 'A', stage: 'inProgress', away: false, blocked: false },
     ])
-    expect(model.cardLinks.get('b')?.dependents).toEqual([
-      { id: 'a', title: 'A', stage: 'inProgress', away: true },
-    ])
+    // A Done blocker resolves its link; the drawer keeps it, the card face does not.
+    expect(model.cardLinks.get('b')).toBeUndefined()
     expect(model.cardLinks.get('e')).toBeUndefined()
     expect(model.cardLinks.get('d')).toBeUndefined()
   })

@@ -620,57 +620,34 @@ test('a Compact initiative always carries its accent, stack cue and Initiative r
   await expect(hover.locator('[data-mini-hover-initiative]')).toContainText('Initiative')
 })
 
-test('boundary cards follow the board detail level too', async ({ page }) => {
+test('boundary dependencies stay a compact summary at every board detail level', async ({ page }) => {
   await openBoard(page)
   const identity = page.locator('[data-boundary-card="init-identity"]')
-  await expect(identity).toHaveAttribute('data-boundary-detail', 'full')
-
-  await choose(page, 'Summary')
-  await expect(identity).toHaveAttribute('data-boundary-detail', 'summary')
-  await expect(identity).toContainText('Identity platform')
-  await expect(identity).not.toContainText('Open · live blockage')
-  await expect(identity).toContainText('Waited on by 1 card')
-
-  await choose(page, 'Compact')
-  await expect(identity).toHaveAttribute('data-boundary-detail', 'compact')
-  await expect(identity).toContainText('Identity platform')
-  await expect(identity).toHaveAttribute('aria-label', /Identity platform/)
-  // A typed dependency card embeds its coloured icon in the same tinted left accent slice too.
+  for (const level of ['Full', 'Summary', 'Compact', 'Mini'] as const) {
+    if (level !== 'Full') await choose(page, level)
+    await expect(identity).toHaveAttribute('data-boundary-detail', 'summary')
+    await expect(identity).toContainText('Identity platform')
+    await expect(identity).not.toContainText('Open · live blockage')
+    await expect(identity).toContainText('Waited on by 1 card')
+    await expect(identity.getByRole('button', { name: 'Identity platform', exact: true })).toBeVisible()
+    await expect(identity.locator('[data-boundary-type]')).toHaveCount(0)
+  }
   const typed = page.locator('[data-boundary-card="st-identity-contract"]')
-  await expect(typed.locator('[data-boundary-accent] [data-card-type-icon]')).toBeVisible()
-  // The reading layer replaces the native tooltip, which would overlap it.
-  await expect(identity).not.toHaveAttribute('title')
-
-  await choose(page, 'Mini')
-  await expect(identity).toHaveAttribute('data-boundary-detail', 'mini')
-  await expect(identity).toHaveAttribute('aria-label', /Identity platform/)
-  await identity.click()
-  await expect(identity).toHaveAttribute('aria-pressed', 'true')
+  await expect(typed.locator('[data-boundary-accent]')).toHaveCount(1)
+  await expect(typed.locator('[data-boundary-type]')).toContainText('User Story')
+  await expect(typed.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 })
 
-test('a boundary Mini tile explains the external work it stands for', async ({ page }) => {
+test('a boundary dependency keeps its compact summary at Mini', async ({ page }) => {
   await openBoard(page)
   await choose(page, 'Mini')
-
-  const tile = page.locator('[data-boundary-card="init-identity"]')
-  await tile.scrollIntoViewIfNeeded()
-  await tile.hover()
-
-  const hover = page.locator('[data-mini-hover-card]')
-  await expect(hover).toBeVisible()
-  await expect(hover).toContainText('Identity platform')
-  // The initiative has no kind badge; None is the absence of a type badge elsewhere.
-  await expect(hover.locator('[data-boundary-type]')).toHaveCount(0)
-  await expect(hover).not.toContainText('Open · live blockage')
-  await expect(hover).toContainText('On Team Nova')
-  await expect(hover).toContainText('Waited on by 1 card')
-  await expect(hover.locator('[data-mini-hover-reason="risk"]')).toHaveCount(0)
-
-  // Selecting the tile still works, and closes the reading layer rather than leaving it over the
-  // cards it highlights.
-  await tile.click()
-  await expect(tile).toHaveAttribute('aria-pressed', 'true')
-  await expect(hover).toHaveCount(0)
+  const card = page.locator('[data-boundary-card="init-identity"]')
+  await card.scrollIntoViewIfNeeded()
+  await expect(card).toHaveAttribute('data-boundary-detail', 'summary')
+  await card.hover()
+  await expect(page.locator('[data-mini-hover-card]')).toHaveCount(0)
+  await card.getByRole('button', { name: 'Identity platform', exact: true }).click()
+  await expect(card).toContainText('linked')
 })
 
 test('a Mini tile is still dragged between cells', async ({ page }) => {
@@ -761,14 +738,6 @@ test('a Compact row explains itself on hover, as a Mini tile does', async ({ pag
   await blocked.blur()
   await expect(hover).toHaveCount(0)
 
-  // An external dependency row gets the same reading as its Mini tile.
-  const boundary = page.locator('[data-boundary-card="init-identity"]')
-  await boundary.scrollIntoViewIfNeeded()
-  await boundary.hover()
-  await expect(hover).toBeVisible()
-  await expect(hover).toContainText('Identity platform')
-  await expect(hover).toContainText('On Team Nova')
-  await expect(hover.locator('[data-boundary-type]')).toHaveCount(0)
 })
 
 test('the dial reaches Compact with the arrow keys, between Mini and Summary', async ({ page }) => {

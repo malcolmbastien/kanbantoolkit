@@ -21,7 +21,7 @@ describe('homeBoardReadings', () => {
     expect(atlas.cells.map((cell) => cell.value)).toEqual([9, 2, 1, 3])
     const strategy = readings.get('b-strategy')!
     expect(strategy.kind).toBe('portfolio')
-    expect(strategy.cells.map((cell) => cell.key)).toEqual(['objectives', 'onTrack', 'watch', 'atRisk', 'unserved'])
-    expect(strategy.cells.map((cell) => cell.value)).toEqual([3, 0, 0, 2, 1])
+    expect(strategy.cells.map((cell) => cell.key)).toEqual(['objectives', 'onTrack', 'watch', 'atRisk'])
+    expect(strategy.cells.map((cell) => cell.value)).toEqual([3, 0, 0, 2])
   })
 })

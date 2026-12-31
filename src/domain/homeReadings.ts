@@ -35,8 +35,8 @@ export interface HomeReadingsInput {
  * One structured factual reading per board, shared by Workspace Home cards and List rows.
  *
  * Work boards always carry Open, Blocked, Waiting and Discovery (including zeroes); portfolios
- * always carry Objectives, On track, Watch, At risk and No coverage. Nothing summarizes a verdict:
- * the counts are the counts.
+ * always carry Objectives, On track, Watch and At risk. Nothing summarizes a verdict: the counts
+ * are the counts.
  */
 export function homeBoardReadings(input: HomeReadingsInput): Map<string, HomeBoardReading> {
   const { boards, graph, issueTypes, flows, objectives, periods, keyResults } = input
@@ -55,7 +55,6 @@ export function homeBoardReadings(input: HomeReadingsInput): Map<string, HomeBoa
           { key: 'onTrack', label: 'On track', value: summary.onTrack, tone: 'success' },
           { key: 'watch', label: 'Watch', value: summary.watch, tone: 'watch' },
           { key: 'atRisk', label: 'At risk', value: summary.atRisk, tone: 'risk' },
-          { key: 'unserved', label: 'No coverage', value: summary.unserved, tone: 'waiting' },
         ],
       })
       continue

@@ -61,25 +61,43 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
   const [view, setView] = useState<'map' | 'list'>(() => (phone ? 'list' : 'map'))
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedDependencyId, setSelectedDependencyId] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setSelectedId(null)
+    setSelectedDependencyId(null)
     setQuery('')
   }, [boardId])
 
   const initiativeById = useMemo(() => new Map(map.initiatives.map((node) => [node.id, node])), [map.initiatives])
   const teamById = useMemo(() => new Map(map.teams.map((node) => [node.id, node])), [map.teams])
+  const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
+  const boardsById = useMemo(() => new Map(boards.map((entry) => [entry.id, entry])), [boards])
 
   useEffect(() => {
     if (!selectedId) return
     if (!initiativeById.has(selectedId) && !teamById.has(selectedId)) setSelectedId(null)
   }, [initiativeById, selectedId, teamById])
+  useEffect(() => {
+    if (!selectedDependencyId) return
+    if (!map.edges.some((edge) => edge.id === selectedDependencyId && edge.kind === 'dependency')) {
+      setSelectedDependencyId(null)
+    }
+  }, [map.edges, selectedDependencyId])
 
   const matches = useMemo(() => matchProgramWorkMap(map, query), [map, query])
   const trimmedQuery = query.trim()
   const related = useMemo(() => {
     const ids = new Set<string>()
+    if (selectedDependencyId) {
+      const dependency = map.edges.find((edge) => edge.id === selectedDependencyId && edge.kind === 'dependency')
+      if (dependency) {
+        ids.add(dependency.from)
+        ids.add(dependency.to)
+      }
+      return ids
+    }
     if (!selectedId) return ids
     ids.add(selectedId)
     const initiative = map.initiatives.find((node) => node.id === selectedId)
@@ -97,7 +115,7 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
       if (edge.to === selectedId) ids.add(edge.from)
     }
     return ids
-  }, [map.edges, map.initiatives, selectedId])
+  }, [map.edges, map.initiatives, selectedDependencyId, selectedId])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -105,6 +123,7 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
       const target = event.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
       setSelectedId(null)
+      setSelectedDependencyId(null)
     }
     const onSlash = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
@@ -121,10 +140,20 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
     }
   }, [])
 
-  const select = (id: string) => setSelectedId((current) => (current === id ? null : id))
+  const select = (id: string) => {
+    setSelectedDependencyId(null)
+    setSelectedId((current) => (current === id ? null : id))
+  }
+  const selectDependency = (id: string) => {
+    setSelectedId(null)
+    setSelectedDependencyId((current) => (current === id ? null : id))
+  }
   const empty = map.initiatives.length === 0
   const selectedInitiative = selectedId ? initiativeById.get(selectedId) : undefined
   const selectedTeam = selectedId ? teamById.get(selectedId) : undefined
+  const selectedDependency = selectedDependencyId
+    ? map.edges.find((edge) => edge.id === selectedDependencyId && edge.kind === 'dependency')
+    : undefined
 
   return (
     <div data-workmap data-program-workmap className="flex h-full min-h-0 flex-col bg-ground text-meta text-slate-700">
@@ -154,13 +183,19 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
                   if (event.key === 'Escape') {
                     event.stopPropagation()
                     if (query) setQuery('')
-                    else setSelectedId(null)
+                    else {
+                      setSelectedId(null)
+                      setSelectedDependencyId(null)
+                    }
                   }
                   if (event.key === 'Enter') {
                     const first =
                       map.initiatives.find((node) => matches?.initiativeNodeIds.has(node.id))?.id ??
                       map.teams.find((node) => matches?.teamNodeIds.has(node.id))?.id
-                    if (first) setSelectedId(first)
+                    if (first) {
+                      setSelectedDependencyId(null)
+                      setSelectedId(first)
+                    }
                   }
                 }}
                 placeholder="Find a team or initiative…"
@@ -247,7 +282,9 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
               map={map}
               matches={matches}
               selectedId={selectedId}
+              selectedDependencyId={selectedDependencyId}
               onSelect={select}
+              onSelectDependency={selectDependency}
             />
           ) : (
             <ProgramWorkMapCanvas
@@ -256,9 +293,13 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
               matches={matches}
               query={trimmedQuery}
               selectedId={selectedId}
+              selectedDependencyId={selectedDependencyId}
               related={related}
               onSelect={select}
-              onClear={() => setSelectedId(null)}
+              onClear={() => {
+                setSelectedId(null)
+                setSelectedDependencyId(null)
+              }}
             />
           )}
         </section>
@@ -268,14 +309,27 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
           aria-label="Work map details"
           className="shrink-0 border-t border-slate-300 bg-surface p-4 lg:h-full lg:w-[320px] lg:overflow-y-auto lg:border-l lg:border-t-0"
         >
-          {selectedTeam ? (
+          {selectedDependency ? (
+            <ProgramDependencyInspector
+              dependency={selectedDependency}
+              itemsById={itemsById}
+              boardsById={boardsById}
+              initiativeById={initiativeById}
+              teamById={teamById}
+              onSelectInitiative={select}
+              onSelectTeam={select}
+              onOpenItem={(itemId) => openItem(itemId)}
+            />
+          ) : selectedTeam ? (
             <ProgramTeamInspector
               team={selectedTeam}
               map={map}
               initiativeById={initiativeById}
               teamById={teamById}
               selectedId={selectedId}
+              selectedDependencyId={selectedDependencyId}
               onSelect={select}
+              onSelectDependency={selectDependency}
             />
           ) : selectedInitiative ? (
             <ProgramInitiativeInspector
@@ -283,7 +337,9 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
               map={map}
               teamById={teamById}
               selectedId={selectedId}
+              selectedDependencyId={selectedDependencyId}
               onSelect={select}
+              onSelectDependency={selectDependency}
               onOpenInitiative={(itemId) => openItem(itemId, boardId)}
             />
           ) : (
@@ -358,14 +414,18 @@ function ProgramInitiativeInspector({
   map,
   teamById,
   selectedId,
+  selectedDependencyId,
   onSelect,
+  onSelectDependency,
   onOpenInitiative,
 }: {
   initiative: ProgramWorkMapInitiativeNode
   map: ProgramWorkMap
   teamById: Map<string, ProgramWorkMapTeamNode>
   selectedId: string | null
+  selectedDependencyId: string | null
   onSelect: (id: string) => void
+  onSelectDependency: (id: string) => void
   onOpenInitiative: (itemId: string) => void
 }) {
   const contributions = initiativeTeamRows(map, initiative.id)
@@ -432,7 +492,7 @@ function ProgramInitiativeInspector({
       </section>
       {dependencies.length > 0 && (
         <section data-program-initiative-dependencies={initiative.itemId} className="mt-4">
-          <h4 className="text-micro font-semibold uppercase tracking-wide text-amber-800">Team dependencies</h4>
+          <h4 className="text-micro font-semibold uppercase tracking-wide text-rose-700">Team dependencies</h4>
           <ul className="mt-1.5 space-y-1.5">
             {dependencies.map((edge) => {
               const fromTeam = teamById.get(edge.from)
@@ -442,13 +502,19 @@ function ProgramInitiativeInspector({
                   <button
                     type="button"
                     data-program-dependency-row={edge.id}
-                    onClick={() => onSelect(edge.to)}
-                    className="tap flex w-full items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/50 px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-amber-300 hover:bg-amber-50"
+                    onClick={() => onSelectDependency(edge.id)}
+                    aria-pressed={selectedDependencyId === edge.id}
+                    className={cn(
+                      'tap flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-meta transition',
+                      selectedDependencyId === edge.id
+                        ? 'border-rose-400 bg-rose-50 text-rose-950 ring-2 ring-rose-200'
+                        : 'border-rose-200 bg-rose-50/50 text-slate-700 hover:border-rose-300 hover:bg-rose-50',
+                    )}
                   >
-                    <Link2 size={12} aria-hidden className="shrink-0 text-amber-700" />
+                    <Link2 size={12} aria-hidden className="shrink-0 text-rose-700" />
                     <span className="min-w-0 flex-1 truncate">
                       <span className="font-semibold">{fromTeam?.name ?? 'This initiative'}</span>
-                      <span className="mx-1 text-amber-700">depends on</span>
+                      <span className="mx-1 text-rose-700">depends on</span>
                       <span className="font-semibold">{toTeam?.name ?? 'a team'}</span>
                     </span>
                   </button>
@@ -468,14 +534,18 @@ function ProgramTeamInspector({
   initiativeById,
   teamById,
   selectedId,
+  selectedDependencyId,
   onSelect,
+  onSelectDependency,
 }: {
   team: ProgramWorkMapTeamNode
   map: ProgramWorkMap
   initiativeById: Map<string, ProgramWorkMapInitiativeNode>
   teamById: Map<string, ProgramWorkMapTeamNode>
   selectedId: string | null
+  selectedDependencyId: string | null
   onSelect: (id: string) => void
+  onSelectDependency: (id: string) => void
 }) {
   const contributions = map.edges.filter((edge) => edge.kind === 'contribution' && edge.from === team.id)
   const dependsOn = map.edges.filter((edge) => edge.kind === 'dependency' && edge.from === team.id)
@@ -531,17 +601,23 @@ function ProgramTeamInspector({
       </section>
       {(dependsOn.length > 0 || waitedOnBy.length > 0) && (
         <section data-program-team-dependencies={team.boardId} className="mt-4">
-          <h4 className="text-micro font-semibold uppercase tracking-wide text-amber-800">Team dependencies</h4>
+          <h4 className="text-micro font-semibold uppercase tracking-wide text-rose-700">Team dependencies</h4>
           <ul className="mt-1.5 space-y-1.5">
             {dependsOn.map((edge) => (
               <li key={edge.id}>
                 <button
                   type="button"
                   data-program-team-depends-on={edge.to.replace('team:', '')}
-                  onClick={() => onSelect(edge.to)}
-                  className="tap flex w-full items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/50 px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-amber-300 hover:bg-amber-50"
+                  onClick={() => onSelectDependency(edge.id)}
+                  aria-pressed={selectedDependencyId === edge.id}
+                  className={cn(
+                    'tap flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-meta transition',
+                    selectedDependencyId === edge.id
+                      ? 'border-rose-400 bg-rose-50 text-rose-950 ring-2 ring-rose-200'
+                      : 'border-rose-200 bg-rose-50/50 text-slate-700 hover:border-rose-300 hover:bg-rose-50',
+                  )}
                 >
-                  <Link2 size={12} aria-hidden className="shrink-0 text-amber-700" />
+                  <Link2 size={12} aria-hidden className="shrink-0 text-rose-700" />
                   <span className="min-w-0 flex-1 truncate">
                     <span className="font-semibold">Depends on</span> {teamById.get(edge.to)?.name ?? 'a team'}
                   </span>
@@ -557,10 +633,16 @@ function ProgramTeamInspector({
                   <button
                     type="button"
                     data-program-team-waited-on-by={edge.from.replace(/^(team|work):/, '')}
-                    onClick={() => onSelect(edge.from)}
-                    className="tap flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-amber-300 hover:bg-amber-50"
+                    onClick={() => onSelectDependency(edge.id)}
+                    aria-pressed={selectedDependencyId === edge.id}
+                    className={cn(
+                      'tap flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-meta transition',
+                      selectedDependencyId === edge.id
+                        ? 'border-rose-400 bg-rose-50 text-rose-950 ring-2 ring-rose-200'
+                        : 'border-rose-200 bg-rose-50/30 text-slate-700 hover:border-rose-300 hover:bg-rose-50',
+                    )}
                   >
-                    <Link2 size={12} aria-hidden className="shrink-0 text-slate-500" />
+                    <Link2 size={12} aria-hidden className="shrink-0 text-rose-600" />
                     <span className="min-w-0 flex-1 truncate">
                       <span className="font-semibold">Waited on by</span> {fromLabel}
                     </span>
@@ -575,16 +657,160 @@ function ProgramTeamInspector({
   )
 }
 
+function ProgramDependencyInspector({
+  dependency,
+  itemsById,
+  boardsById,
+  initiativeById,
+  teamById,
+  onSelectInitiative,
+  onSelectTeam,
+  onOpenItem,
+}: {
+  dependency: ProgramWorkMapEdge
+  itemsById: Map<string, import('@/domain/types').Item>
+  boardsById: Map<string, import('@/domain/types').Board>
+  initiativeById: Map<string, ProgramWorkMapInitiativeNode>
+  teamById: Map<string, ProgramWorkMapTeamNode>
+  onSelectInitiative: (id: string) => void
+  onSelectTeam: (id: string) => void
+  onOpenItem: (itemId: string) => void
+}) {
+  const fromTeam = teamById.get(dependency.from)
+  const toTeam = teamById.get(dependency.to)
+  const initiative = initiativeById.get(dependency.initiativeNodeId)
+  const fromBoard = fromTeam ? boardsById.get(fromTeam.boardId) : undefined
+  const toBoard = toTeam ? boardsById.get(toTeam.boardId) : undefined
+  const sourceItems = dependency.itemIds.map((id) => ({ id, item: itemsById.get(id) })).filter((entry) => entry.item)
+  const blockerItems = (dependency.blockerItemIds ?? [])
+    .map((id) => ({ id, item: itemsById.get(id) }))
+    .filter((entry) => entry.item)
+  const fromLabel = fromTeam?.name ?? initiative?.title ?? 'This initiative'
+  const toLabel = toTeam?.name ?? 'a team'
+  return (
+    <div data-program-inspector="dependency" data-program-dependency-inspector={dependency.id}>
+      <p className="text-micro font-semibold uppercase tracking-wide text-rose-700">Team dependency</p>
+      <h3 className="mt-1 break-words text-title font-semibold leading-snug text-slate-900">
+        {fromLabel} <span className="font-normal text-rose-700">depends on</span> {toLabel}
+      </h3>
+      {initiative && (
+        <div className="mt-3">
+          <p className="text-micro font-semibold uppercase tracking-wide text-slate-600">For program initiative</p>
+          <button
+            type="button"
+            data-program-dependency-initiative={initiative.itemId}
+            onClick={() => onSelectInitiative(initiative.id)}
+            className="tap mt-1.5 flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+          >
+            <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STAGE_DOT[initiative.stage])} aria-hidden />
+            <span className="min-w-0 flex-1 truncate font-semibold">{initiative.title}</span>
+          </button>
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        {fromTeam && (
+          <button
+            type="button"
+            onClick={() => onSelectTeam(fromTeam.id)}
+            className="tap inline-flex items-center gap-1 rounded-full border border-slate-200 bg-surface px-2 py-0.5 text-micro font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+          >
+            <Users size={11} aria-hidden /> {fromTeam.name}
+          </button>
+        )}
+        <span className="text-micro font-semibold text-rose-700">→</span>
+        {toTeam && (
+          <button
+            type="button"
+            onClick={() => onSelectTeam(toTeam.id)}
+            className="tap inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-micro font-semibold text-rose-800 transition hover:border-rose-300 hover:bg-rose-100"
+          >
+            <Users size={11} aria-hidden /> {toTeam.name}
+          </button>
+        )}
+      </div>
+      <section data-program-dependency-waiting={dependency.id} className="mt-4">
+        <h4 className="text-micro font-semibold uppercase tracking-wide text-slate-600">
+          Waiting work ({sourceItems.length})
+        </h4>
+        {sourceItems.length === 0 ? (
+          <p className="mt-1.5 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-2.5 text-meta text-slate-600">
+            No live waiting work is recorded for this dependency.
+          </p>
+        ) : (
+          <div className="mt-1.5 space-y-1.5">
+            {sourceItems.map(({ id, item }) => (
+              <button
+                key={id}
+                type="button"
+                data-program-dependency-source-item={id}
+                onClick={() => onOpenItem(id)}
+                title={`Open ${item!.title}`}
+                className="tap flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{item!.title}</span>
+                  <span className="mt-0.5 block text-micro text-slate-600">
+                    {fromTeam?.name ?? (fromBoard?.name ?? 'Program initiative')}
+                  </span>
+                </span>
+                <PanelRight size={13} aria-hidden className="shrink-0 text-slate-500" />
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+      <section data-program-dependency-blocking={dependency.id} className="mt-4">
+        <h4 className="text-micro font-semibold uppercase tracking-wide text-rose-700">
+          Blocking work ({blockerItems.length})
+        </h4>
+        {blockerItems.length === 0 ? (
+          <p className="mt-1.5 rounded-lg border border-dashed border-rose-200 bg-rose-50/40 p-2.5 text-meta text-slate-600">
+            No blocking item is recorded for this team dependency.
+          </p>
+        ) : (
+          <div className="mt-1.5 space-y-1.5">
+            {blockerItems.map(({ id, item }) => (
+              <button
+                key={id}
+                type="button"
+                data-program-dependency-blocker-item={id}
+                onClick={() => onOpenItem(id)}
+                title={`Open ${item!.title}`}
+                className="tap flex w-full items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/40 px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-rose-300 hover:bg-rose-50"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{item!.title}</span>
+                  <span className="mt-0.5 block text-micro text-slate-600">
+                    {toTeam?.name ?? (toBoard?.name ?? 'Team')}
+                  </span>
+                </span>
+                <PanelRight size={13} aria-hidden className="shrink-0 text-rose-600" />
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+      <p className="mt-4 text-micro leading-snug text-slate-600">
+        Open a work item to read its full details. The Program Work map stays team-level and never lists people.
+      </p>
+    </div>
+  )
+}
+
 function ProgramWorkMapList({
   map,
   matches,
   selectedId,
+  selectedDependencyId,
   onSelect,
+  onSelectDependency,
 }: {
   map: ProgramWorkMap
   matches: ReturnType<typeof matchProgramWorkMap>
   selectedId: string | null
+  selectedDependencyId: string | null
   onSelect: (id: string) => void
+  onSelectDependency: (id: string) => void
 }) {
   const teamById = new Map(map.teams.map((team) => [team.id, team]))
   const visible = map.initiatives.filter((initiative) => {
@@ -675,17 +901,24 @@ function ProgramWorkMapList({
                 )}
               </ul>
               {dependencies.length > 0 && (
-                <div data-program-workmap-list-dependencies={initiative.itemId} className="mt-2 border-t border-amber-200/70 pt-2">
-                  <p className="text-micro font-semibold uppercase tracking-wide text-amber-800">Team dependencies</p>
+                <div data-program-workmap-list-dependencies={initiative.itemId} className="mt-2 border-t border-rose-200/70 pt-2">
+                  <p className="text-micro font-semibold uppercase tracking-wide text-rose-700">Team dependencies</p>
                   <ul className="mt-1 space-y-1">
                     {dependencies.map((edge) => (
                       <li key={edge.id}>
                         <button
                           type="button"
-                          onClick={() => onSelect(edge.to)}
-                          className="tap flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-micro text-slate-700 transition hover:bg-amber-50"
+                          data-program-list-dependency={edge.id}
+                          onClick={() => onSelectDependency(edge.id)}
+                          aria-pressed={selectedDependencyId === edge.id}
+                          className={cn(
+                            'tap flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-micro transition',
+                            selectedDependencyId === edge.id
+                              ? 'bg-rose-100 font-semibold text-rose-950'
+                              : 'text-slate-700 hover:bg-rose-50',
+                          )}
                         >
-                          <Link2 size={11} aria-hidden className="shrink-0 text-amber-700" />
+                          <Link2 size={11} aria-hidden className="shrink-0 text-rose-700" />
                           <span className="min-w-0 flex-1 truncate">
                             {teamById.get(edge.from)?.name ?? 'Initiative'} → {teamById.get(edge.to)?.name ?? 'team'}
                           </span>
@@ -709,6 +942,7 @@ function ProgramWorkMapCanvas({
   matches,
   query,
   selectedId,
+  selectedDependencyId,
   related,
   onSelect,
   onClear,
@@ -718,6 +952,7 @@ function ProgramWorkMapCanvas({
   matches: ReturnType<typeof matchProgramWorkMap>
   query: string
   selectedId: string | null
+  selectedDependencyId: string | null
   related: Set<string>
   onSelect: (id: string) => void
   onClear: () => void
@@ -881,6 +1116,7 @@ function ProgramWorkMapCanvas({
 
   const selectedInitiative = Boolean(selectedId && map.initiatives.some((node) => node.id === selectedId))
   const edgeActive = (edge: ProgramWorkMapEdge) => {
+    if (selectedDependencyId) return edge.id === selectedDependencyId
     if (selectedId) {
       if (!related.has(edge.from) || !related.has(edge.to)) return false
       if (selectedInitiative) return edge.initiativeNodeId === selectedId
@@ -892,9 +1128,10 @@ function ProgramWorkMapCanvas({
     }
     return false
   }
-  const edgeDim = (edge: ProgramWorkMapEdge) => (selectedId || (query && matches) ? !edgeActive(edge) : false)
+  const edgeDim = (edge: ProgramWorkMapEdge) =>
+    selectedId || selectedDependencyId || (query && matches) ? !edgeActive(edge) : false
   const nodeDim = (id: string) => {
-    if (selectedId) return !related.has(id)
+    if (selectedId || selectedDependencyId) return !related.has(id)
     if (query && matches) return !(matches.initiativeNodeIds.has(id) || matches.teamNodeIds.has(id))
     return false
   }
@@ -949,8 +1186,8 @@ function ProgramWorkMapCanvas({
                   'transition-opacity duration-150 motion-reduce:transition-none',
                   dependency
                     ? active
-                      ? 'stroke-amber-600 opacity-100'
-                      : 'stroke-amber-500 opacity-70'
+                      ? 'stroke-rose-600 opacity-100'
+                      : 'stroke-rose-400 opacity-70'
                     : active
                       ? 'stroke-indigo-600 opacity-100'
                       : 'stroke-indigo-300 opacity-60',
@@ -1056,7 +1293,7 @@ function ProgramWorkMapCanvas({
           Contributes
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0 w-5 border-t-2 border-dashed border-amber-500" aria-hidden />
+          <span className="h-0 w-5 border-t-2 border-dashed border-rose-500" aria-hidden />
           Depends on
         </span>
       </div>

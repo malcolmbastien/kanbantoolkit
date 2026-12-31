@@ -571,7 +571,7 @@ export function DependencyLinks({
   const total = links.dependencies.length + links.dependents.length
   if (total === 0) return null
   const groups = [
-    { key: 'dependencies', title: 'Depends on', hint: 'must finish first', entries: links.dependencies },
+    { key: 'dependencies', title: 'Depends on', hint: '', entries: links.dependencies },
     { key: 'dependents', title: 'Waiting on this', hint: 'waiting on this card', entries: links.dependents },
   ] as const
   return (
@@ -599,15 +599,15 @@ export function DependencyLinks({
                   aria-hidden
                   className={cn(
                     'grid h-4 w-4 shrink-0 place-items-center rounded-full',
-                    depends ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800',
+                    depends ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800',
                   )}
                 >
                   {depends ? <ArrowDownLeft size={10} strokeWidth={2.5} /> : <ArrowUpRight size={10} strokeWidth={2.5} />}
                 </span>
-                <span className={cn('text-micro font-bold uppercase tracking-wide', depends ? 'text-emerald-800' : 'text-indigo-800')}>
+                <span className={cn('text-micro font-bold uppercase tracking-wide', depends ? 'text-amber-800' : 'text-indigo-800')}>
                   {group.title}
                 </span>
-                <span className="text-micro text-slate-600">{group.hint}</span>
+                {group.hint && <span className="text-micro text-slate-600">{group.hint}</span>}
               </div>
               <ul className="mt-1 space-y-0.5">
                 {group.entries.map((link) => {
@@ -620,8 +620,9 @@ export function DependencyLinks({
                         data-card-link-id={link.id}
                         data-card-link-stage={link.stage}
                         data-card-link-away={link.away ? '' : undefined}
+                        data-card-link-blocked={link.blocked ? 'true' : undefined}
                         disabled={!onOpen}
-                        title={`Open ${link.title} — ${stage}${link.away ? ' on another board' : ''}`}
+                        title={`Open ${link.title} — ${stage}${link.blocked ? `, blocked${link.blockedReason ? `: ${link.blockedReason}` : ''}` : ''}${link.away ? ' on another board' : ''}`}
                         onClick={(event) => {
                           event.stopPropagation()
                           onOpen?.(link.id)
@@ -632,13 +633,21 @@ export function DependencyLinks({
                         }}
                         className={cn(
                           'flex w-full items-center gap-1.5 rounded-md border-l-2 py-1 pl-1.5 pr-1 text-left transition pointer-coarse:min-h-6',
-                          depends ? 'border-emerald-400' : 'border-indigo-400',
+                          link.blocked ? 'border-rose-400' : depends ? 'border-amber-400' : 'border-indigo-400',
                           blocked ? 'bg-rose-100' : 'bg-slate-50',
                           onOpen ? (blocked ? 'cursor-pointer hover:bg-rose-200/70' : 'cursor-pointer hover:bg-slate-100') : 'cursor-default',
                         )}
                       >
                         <span className="min-w-0 flex-1 break-words text-meta font-medium leading-snug text-slate-800">{link.title}</span>
-                        {link.away && <ArrowUpRight size={10} className="shrink-0 text-slate-500" aria-hidden />}
+                        {link.blocked && (
+                          <span
+                            data-card-link-blocked-badge
+                            title={link.blockedReason ? `Blocked: ${link.blockedReason}` : 'Blocked'}
+                            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-rose-200 bg-surface px-1.5 py-px text-micro font-semibold text-rose-800"
+                          >
+                            <TriangleAlert size={10} aria-hidden /> Blocked
+                          </span>
+                        )}
                         <span className={cn('shrink-0 whitespace-nowrap rounded-md px-1.5 py-px text-micro font-semibold', stageChip(link.stage))}>
                           {stage}
                         </span>

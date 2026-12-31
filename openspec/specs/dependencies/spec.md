@@ -247,32 +247,47 @@ and workspace import SHALL remove stored links touching a discovery option.
 
 ### Requirement: A Full card lists its dependency links
 
-A Full card with at least one non-archived dependency link SHALL show a **Links (N)** section
-below its footer, and below its exit-criteria checklist when both are drawn. It SHALL list the
-links in two ordered groups: **Depends on** (*must finish first*) for items this card waits on,
-then **Waiting on this** (*waiting on this card*) for items that wait on it.
+A Full card with at least one open dependency link SHALL show a **Links (N)** section below its
+footer, and below its exit-criteria checklist when both are drawn. It SHALL list only open links in
+two ordered groups: **Depends on** for items this card waits on, then
+**Waiting on this** (*waiting on this card*) for items that wait on it. When no open link touches
+the card, no Links section SHALL be drawn.
 
 #### Scenario: Both directions on a Full card
 
-- **WHEN** a Full card waits on one item and another item waits on it
+- **WHEN** a Full card has an open dependency and another item openly waits on it
 - **THEN** its **Links (2)** section lists the blocker under **Depends on** and the dependent under **Waiting on this**, each with its stage pill
+
+#### Scenario: All dependency links are closed
+
+- **WHEN** every dependency touching a Full card is satisfied or closed
+- **THEN** no **Links** section is drawn on the card face
+- **AND** those links remain readable in the Relationships drawer
 
 ### Requirement: A card-face link row names its item and stage
 
 Each link row SHALL name the linked item with its current stage pill, using the Relationships
-drawer's stage labels and palette. Satisfied and closed links SHALL be listed; archived linked
-items SHALL stay in the drawer only. Summary, Compact and Mini SHALL NOT draw the list.
+drawer's stage labels and palette, and SHALL show a **Blocked** badge when that linked item is
+marked blocked. The row's hover reading SHALL include its blocked reason when present. Only open
+links SHALL appear on the card face; satisfied and closed linked items SHALL stay in the drawer
+only. Summary, Compact and Mini SHALL NOT draw the list.
 
 #### Scenario: Satisfied and closed links
 
 - **WHEN** a linked item has reached Done or the card itself has finished
-- **THEN** the link still appears in **Links (N)** with its stage pill
-- **AND** it does not increase the open **Waiting on N** count
+- **THEN** the link does not appear in the card-face **Links** section
+- **AND** it remains readable in the Relationships drawer
 
 #### Scenario: Archived links
 
 - **WHEN** a dependency points to an archived item
 - **THEN** the archived item does not appear in the card-face **Links** section and remains in the drawer
+
+#### Scenario: Blocked linked item
+
+- **WHEN** a linked item in **Depends on** or **Waiting on this** is marked blocked
+- **THEN** its link row shows the **Blocked** badge and includes the blocked reason in its hover title
+- **AND** an unblocked linked item shows no Blocked badge
 
 #### Scenario: Other detail levels
 
@@ -281,18 +296,52 @@ items SHALL stay in the drawer only. Summary, Compact and Mini SHALL NOT draw th
 
 ### Requirement: Dependency link rows open the linked item
 
-Each card-face dependency link row SHALL mark when the linked item lives on another board and
-SHALL open that item where it lives, navigating to its board when needed, without opening or
-dragging the card the row sits on. Rows SHALL be disabled when the card is locked, inert or
-read-only.
+Each card-face dependency link row SHALL open the linked item in the side drawer on the current
+board without opening or dragging the card the row sits on. When the linked item lives on another
+board, the drawer SHALL carry its normal off-board notice and **Open on board** action instead of
+navigating away. Rows SHALL be disabled when the card is locked, inert or read-only.
 
 #### Scenario: Opening a linked item
 
 - **WHEN** a person presses a link row for an item on another board
-- **THEN** that board opens with the linked item's drawer open
+- **THEN** the current board stays in front and the linked item's drawer opens with its off-board notice
 - **AND** the card carrying the row does not open or drag
 
 #### Scenario: Locked, filtered or read-only
 
 - **WHEN** the card is locked, inert or read-only
 - **THEN** its Full link rows remain readable but disabled
+
+### Requirement: Boundary dependencies render as compact summary rows
+
+The **Dependencies from other boards** workflow SHALL render each external dependency as a compact
+summary row within its stage column rather than full card chrome, at every board detail level. The
+row SHALL name its title, identity when present, home board, waited-on count, compact waiting-card
+links, and an Open action; selecting it SHALL keep highlighting its dependents and drawing its
+Connections string.
+
+#### Scenario: Reading a compact dependency row
+
+- **WHEN** a board shows the Dependencies from other boards workflow at Full or any other detail level
+- **THEN** each external dependency appears as a compact summary row with its title, home board, waited-on count and waiting-card links
+- **AND** its Open action opens the external item in the drawer
+- **AND** selecting the row still highlights its dependent cards and its Connections string
+
+#### Scenario: No full card chrome
+
+- **WHEN** the board detail changes between Full, Summary, Compact and Mini
+- **THEN** dependency rows keep the compact summary height and layout
+- **AND** they never render the full card header, footer or Mini hover layer
+
+### Requirement: Card-face dependency colours signal direction and blockage
+
+On the card face, **Depends on** SHALL use an amber accent for its label, arrow mark and row edge;
+**Waiting on this** SHALL use indigo; and a row whose linked item is blocked SHALL use a rose row
+edge with its rose **Blocked** badge. Green SHALL NOT be used for the dependency group accent.
+
+#### Scenario: Reading dependency direction and blockage
+
+- **WHEN** a Full card shows open links in both directions and one linked item is blocked
+- **THEN** the Depends on group and its normal row edges are amber
+- **AND** Waiting on this is indigo
+- **AND** the blocked linked item's row edge and badge are rose

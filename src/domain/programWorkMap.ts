@@ -48,6 +48,8 @@ export interface ProgramWorkMapEdge {
   initiativeNodeId: string
   /** Contributing work items for a contribution; the dependent source items for a dependency. */
   itemIds: string[]
+  /** For a dependency, the blocking items owned by the target team. */
+  blockerItemIds?: string[]
 }
 
 export interface ProgramWorkMap {
@@ -102,6 +104,7 @@ export function buildProgramWorkMap(input: ProgramWorkMapInput): ProgramWorkMap 
     to: string,
     initiativeNodeId: string,
     itemId: string,
+    blockerItemId?: string,
   ): ProgramWorkMapEdge => {
     let edge = edgeByKey.get(key)
     if (!edge) {
@@ -110,6 +113,10 @@ export function buildProgramWorkMap(input: ProgramWorkMapInput): ProgramWorkMap 
       edgesOut.push(edge)
     }
     if (!edge.itemIds.includes(itemId)) edge.itemIds.push(itemId)
+    if (blockerItemId) {
+      edge.blockerItemIds ??= []
+      if (!edge.blockerItemIds.includes(blockerItemId)) edge.blockerItemIds.push(blockerItemId)
+    }
     return edge
   }
 
@@ -182,6 +189,7 @@ export function buildProgramWorkMap(input: ProgramWorkMapInput): ProgramWorkMap 
             targetTeamNode.id,
             initiativeNodeId,
             sourceItem.id,
+            target.id,
           )
           const key = `${target.id}|${targetTeam.id}`
           if (expanded.has(key)) continue
