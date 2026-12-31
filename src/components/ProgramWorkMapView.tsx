@@ -764,7 +764,7 @@ function ProgramDependencyInspector({
           Blocking work ({blockerItems.length})
         </h4>
         {blockerItems.length === 0 ? (
-          <p className="mt-1.5 rounded-lg border border-dashed border-rose-200 bg-rose-50/40 p-2.5 text-meta text-slate-600">
+          <p className="mt-1.5 rounded-lg border border-rose-200 bg-rose-50/40 p-2.5 text-meta text-slate-600">
             No blocking item is recorded for this team dependency.
           </p>
         ) : (
@@ -1180,7 +1180,6 @@ function ProgramWorkMapCanvas({
                 d={edgePaths.get(edge.id) ?? ''}
                 fill="none"
                 strokeWidth={active ? 2.4 : 1.5}
-                strokeDasharray={dependency ? '6 4' : undefined}
                 strokeLinecap="round"
                 className={cn(
                   'transition-opacity duration-150 motion-reduce:transition-none',
@@ -1293,7 +1292,7 @@ function ProgramWorkMapCanvas({
           Contributes
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0 w-5 border-t-2 border-dashed border-rose-500" aria-hidden />
+          <span data-workmap-legend-line="dependency" className="h-0 w-5 border-t-2 border-rose-500" aria-hidden />
           Depends on
         </span>
       </div>

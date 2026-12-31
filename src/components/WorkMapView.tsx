@@ -386,7 +386,7 @@ function TeamWorkMapView({ boardId }: { boardId: string }) {
                           type="button"
                           data-workmap-overview-dependency={node.itemId}
                           onClick={() => select(node.id)}
-                          className="tap flex w-full items-center gap-2 rounded-lg border border-dashed border-rose-300 bg-rose-50/50 px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-rose-400 hover:bg-rose-50"
+                          className="tap flex w-full items-center gap-2 rounded-lg border border-rose-300 bg-rose-50/50 px-2 py-1.5 text-left text-meta text-slate-700 transition hover:border-rose-400 hover:bg-rose-50"
                         >
                           <Link2 size={12} aria-hidden className="shrink-0 text-rose-700" />
                           <span className="min-w-0 flex-1 truncate font-medium">{node.title}</span>
@@ -1646,7 +1646,6 @@ function WorkMapCanvas({
                 d={edgePaths.get(edge.id) ?? ''}
                 fill="none"
                 strokeWidth={active ? 2.2 : 1.5}
-                strokeDasharray="6 4"
                 strokeLinecap="round"
                 className={cn(
                   'transition-opacity duration-150 motion-reduce:transition-none',
@@ -1784,7 +1783,7 @@ function WorkMapCanvas({
               onClick={() => onSelect(dependency.id)}
               style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
               className={cn(
-                'workmap-node absolute z-[2] flex flex-col justify-center gap-1 rounded-xl border-2 border-dashed px-2.5 text-left shadow-sm transition duration-150 motion-reduce:transition-none',
+                'workmap-node absolute z-[2] flex flex-col justify-center gap-1 rounded-xl border-2 px-2.5 text-left shadow-sm transition duration-150 motion-reduce:transition-none',
                 selected
                   ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-300'
                   : isMatch
@@ -1879,7 +1878,7 @@ function WorkMapCanvas({
           Person
         </span>
         <span data-workmap-legend="dependency" className="inline-flex items-center gap-1.5">
-          <span className="grid h-4 w-4 place-items-center rounded border border-dashed border-rose-400 bg-rose-50 text-rose-700" aria-hidden>
+          <span className="grid h-4 w-4 place-items-center rounded border border-rose-400 bg-rose-50 text-rose-700" aria-hidden>
             <Link2 size={10} />
           </span>
           External blocker
@@ -1889,7 +1888,7 @@ function WorkMapCanvas({
           Works on (direct, via cards or in Discovery)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0 w-5 border-t-2 border-dashed border-rose-500" aria-hidden />
+          <span data-workmap-legend-line="dependency" className="h-0 w-5 border-t-2 border-rose-500" aria-hidden />
           Depends on (cross-team)
         </span>
       </div>

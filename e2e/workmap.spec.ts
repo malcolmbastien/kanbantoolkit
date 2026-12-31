@@ -571,11 +571,20 @@ test('team Work map follows live cross-team dependency chains and keeps unassign
   await expect(
     workmap.locator('[data-workmap-dependency-edge="depends:dependency:init-identity->dependency:ext-nova-security"]'),
   ).toHaveCount(1)
-  // Cross-team dependencies are rose, distinct from the amber Discovery group.
+  // Cross-team dependencies are solid rose work edges/blockers, while only Discovery stays dashed.
   await expect(identity).toHaveClass(/border-rose-/)
-  await expect(workmap.locator('[data-workmap-dependency-edge]').first()).toHaveClass(/stroke-rose-/)
+  await expect(identity).not.toHaveClass(/border-dashed/)
+  const dependencyEdge = workmap.locator('[data-workmap-dependency-edge]').first()
+  await expect(dependencyEdge).toHaveClass(/stroke-rose-/)
+  await expect(dependencyEdge).not.toHaveAttribute('stroke-dasharray')
   await expect(workmap.locator('[data-workmap-node="discovery"]')).toHaveClass(/border-amber-/)
-  await expect(workmap.locator('[data-workmap-legend="dependency"] span').first()).toHaveClass(/border-rose-/)
+  await expect(workmap.locator('[data-workmap-node="discovery"]')).toHaveClass(/border-dashed/)
+  const dependencyLegend = workmap.locator('[data-workmap-legend="dependency"] span')
+  await expect(dependencyLegend.first()).toHaveClass(/border-rose-/)
+  await expect(dependencyLegend.first()).not.toHaveClass(/border-dashed/)
+  const dependencyLineLegend = workmap.locator('[data-workmap-legend-line="dependency"]')
+  await expect(dependencyLineLegend).toHaveClass(/border-rose-/)
+  await expect(dependencyLineLegend).not.toHaveClass(/border-dashed/)
 
   // Selecting the assigned blocker shows its owners, its dependent local initiative and its own chain.
   await identity.click()
@@ -707,6 +716,8 @@ test('a Program Work map connects teams to the program’s own initiatives, neve
   await expect(dependencyEdge).toHaveCount(1)
   await expect(dependencyEdge).toHaveAttribute('data-program-workmap-edge-kind', 'dependency')
   await expect(dependencyEdge).toHaveClass(/stroke-rose-/)
+  await expect(dependencyEdge).not.toHaveAttribute('stroke-dasharray')
+  await expect(workmap.locator('[data-workmap-legend-line="dependency"]')).not.toHaveClass(/border-dashed/)
 
   // Selecting the program initiative lights the whole chain and names the teams delivering it.
   await checkout.click()

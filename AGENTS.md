@@ -415,12 +415,13 @@ task-master list            # terminal 2
   aging (`Nd in lane`/`Stale`) or **Unowned**.
 - **The Work map is a read-only derived reading on team and program boards, never on a portfolio.**
   A team board's Work map shows its live initiatives, the people on their cards, one Discovery
-  group, and live upstream cross-team dependency chains as red/rose external blocker nodes carrying
+  group, and live upstream cross-team dependency chains as solid red/rose external blocker nodes carrying
   work title, team, stage and assignees or **Unassigned** (distinct from amber Discovery), with a
   read-only inspector for team, owner, description, priority, dates, blocked reason, external link,
   **Waits on** and **Required by**, and open actions for the blocker and related work; same-board,
   finished or archived blockers are excluded and cycles stop. A program board's Work map is
-  team-level: its own initiatives, contributing team boards and team-to-team dependencies, with no
+  team-level: its own initiatives, contributing team boards and solid rose team-to-team dependency
+  edges (dashes stay reserved for Discovery), with no
   people, assignees or person nodes in map, list or inspector; selecting a team dependency names
   its source/target teams, program initiative, waiting work and blocking work, and each work item
   opens in the normal drawer. Nothing on either map writes work.
@@ -477,8 +478,11 @@ task-master list            # terminal 2
 - **A blocked item states itself once in the drawer.** A rose `data-blocked-callout` under the
   title carries **Blocked**, the blocker reason when recorded, and **Unblock** while editable,
   staying above the tabs on every tab; the warning summary counts and lists only the remaining
-  findings, never a duplicate **Blocked** row. Without a reason there is no empty line; archived
-  items draw neither callout nor warnings. The drawer header is two rows: the utility row holds the
+  findings, never a duplicate **Blocked** row. A card's **Waiting on** warning lists its open
+  dependency items as selectable rows with their stage and a rose **Blocked** marker; the
+  **Depends on** group in Relationships marks a blocked linked item in place on its one row
+  (pale rose surface, rose **Blocked** badge, reason in the title) with no separate notice row.
+  Without a reason there is no empty line; archived items draw neither callout nor warnings. The drawer header is two rows: the utility row holds the
   type chip when present beside watch, **Connections**, **More** and Close, and the title row holds
   the heading with **Mark blocked** beside it; the title is a wrapping, auto-growing field rather
   than a clipped single line, and an untyped card never reserves a blank band for a type chip. A

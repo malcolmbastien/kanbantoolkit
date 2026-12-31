@@ -345,3 +345,48 @@ edge with its rose **Blocked** badge. Green SHALL NOT be used for the dependency
 - **THEN** the Depends on group and its normal row edges are amber
 - **AND** Waiting on this is indigo
 - **AND** the blocked linked item's row edge and badge are rose
+
+### Requirement: Overview lists a card's open dependencies as rows
+
+A card's **Waiting on** warning on **Overview** SHALL list its open dependency items as a vertical
+list of selectable rows instead of inline quoted titles. Each row SHALL name the dependency item and
+show its stage, plus a rose **Blocked** badge and blocker reason in its title when the linked item
+is blocked. Selecting a row SHALL open that item through the drawer's normal dependency-row path.
+
+#### Scenario: Card waits on multiple items
+
+- **WHEN** a person opens Overview for a card waiting on two open items
+- **THEN** its Waiting on warning shows both items as separate list rows
+- **AND** each row shows the item's stage
+
+#### Scenario: A dependency item is blocked
+
+- **WHEN** one of the open dependency items is marked blocked with a reason
+- **THEN** its row carries a rose Blocked badge and the reason in its title
+- **AND** unblocked dependency rows show no Blocked badge
+
+#### Scenario: Opening a listed dependency
+
+- **WHEN** a person selects a dependency row in the warning list
+- **THEN** the drawer opens that dependency item through the normal dependency path
+
+### Requirement: Relationships marks a blocked dependency on its own row
+
+In the side drawer's **Relationships** tab, a linked dependency item marked blocked SHALL be marked
+in place on its one **Depends on** row: a pale rose row surface, a rose **Blocked** badge, and the
+blocker reason in the row title when present. It SHALL NOT be repeated in a separate notice or
+duplicate row. Unblocked dependency rows SHALL keep their ordinary surface and no Blocked badge, and
+each row SHALL keep its remove control.
+
+#### Scenario: A dependency item is blocked
+
+- **WHEN** a person opens Relationships for a card with one blocked dependency item
+- **THEN** the blocked item appears once as an ordinary dependency row
+- **AND** that row carries a pale rose surface, a rose Blocked badge and the reason in its title
+- **AND** no separate blocked-dependency notice is drawn
+
+#### Scenario: No dependency item is blocked
+
+- **WHEN** a card's dependency items are open or done but none is marked blocked
+- **THEN** every dependency row keeps its ordinary surface and shows no Blocked badge
+- **AND** the dependency links remain readable in the drawer

@@ -249,17 +249,17 @@ the directory reads **Former member**.
 Cross-team dependency chains follow open upstream links from the team's initiatives and the live
 delivery cards beneath them, through as many boards as the chain reaches, with a cycle guard. Work
 on the current board stays local rather than becoming a blocker, and completed, closed or archived
-dependencies disappear. Each external item is one rose/red dashed **external blocker** node naming
+dependencies disappear. Each external item is one rose/red **external blocker** node naming
 its title, derived stage, owning board/team and kind (Team, Program or Portfolio) and its
 assignees, or an **Unassigned** marker when nobody owns it; an unplaced blocker reads **No board**.
-A rose/red dashed dependency edge runs from the waiting initiative (or upstream blocker) to the blocker it needs, distinct from the amber Discovery group.
+A solid rose/red dependency edge runs from the waiting initiative (or upstream blocker) to the blocker it needs, distinct from the amber Discovery group and its dashed pre-delivery treatment.
 The graph is derived from the workspace's existing items, placements, assignments, decomposition
 edges and dependency links — there is no Work map table, field, migration or saved layout.
 
 On a **program** board the map is team-level. Its own live initiatives are the only initiative
 nodes; each live team board with live delivery work beneath one of those initiatives becomes a
 **team** node, connected by a solid **contributes** edge. Live cross-team dependency chains among
-that work (or from the initiative itself) become dashed rose team-to-team edges scoped to the
+that work (or from the initiative itself) become solid rose team-to-team edges scoped to the
 program initiative that owns the work. Selecting a **Team dependencies** row opens a dependency
 inspector naming the two teams, the program initiative, the waiting work and the blocking work
 behind that edge; each work item opens in the normal drawer while the map stays team-level. Linked boards' own initiatives are not program initiative nodes,
@@ -274,7 +274,7 @@ assignees or avatars appear** anywhere in the map, list or inspector.
   card to a nearby clear pocket, or shifting a whole connected cluster when no single card can
   clear a crossing between clusters — and each edge bends
   around cards when its direct line would cross one. The Discovery group is a larger amber dashed
-  card with a lightbulb mark and its people count; external blockers are dashed rose/red cards with a
+  card with a lightbulb mark and its people count; external blockers are solid rose/red cards with a
   chain-link mark. A person's badge counts their connections, with Discovery counting as one.
   Selecting a person, initiative, blocker, team, the Discovery group or a program initiative lights
   its connections and recedes the rest. On a team board, the person inspector groups a person's
@@ -607,9 +607,14 @@ chip.
   for: active work. An archived item — completed, cancelled or discarded — is not offered as a dependency, and an archived item
   cannot be given one. A parent link still points only at an active initiative, and the selector
   may also choose from the boards its bands show.
-  In **Dependencies**, **Depends on** lists what the item waits for, with **Add a dependency**
-  directly beneath it; **Waiting on this** follows. A dependency is a plan, not a block. It never
-  stops a move, and it clears itself when the item it waits on reaches Done. **Card mentions** are derived from the descriptions: **Mentions** lists
+  In **Dependencies**, **Depends on** lists what the item waits for. A linked dependency item
+  that is marked blocked keeps its one ordinary row, which takes a pale rose surface and a rose
+  **Blocked** badge with the reason in its title instead of appearing again in a separate notice.
+  **Add a dependency** sits directly beneath **Depends on**; **Waiting on this** follows. The
+  card's own **Waiting on** warning on Overview lists its open dependency items as selectable rows
+  with title, stage and blocked marker, rather than inlining their titles in prose. A dependency
+  is a plan, not a block. It never stops a move, and it clears itself when the item it waits on
+  reaches Done. **Card mentions** are derived from the descriptions: **Mentions** lists
   the cards this description references, and **Mentioned by** lists cards whose descriptions
   reference this one, with the matching sentence as context. A card mention is context, never a
   hierarchy or dependency: it changes no status, rollup, WIP or flow, and removing the reference

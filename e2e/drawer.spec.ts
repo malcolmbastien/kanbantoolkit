@@ -819,8 +819,7 @@ test('card warning rows stack labels above reasons with dividers and wrap warnin
     }
   }
   const waiting = warnings.locator('[data-card-warning="waiting"]')
-  const longReason = waiting.locator('xpath=./p')
-  await expect(longReason).toContainText(longTitle)
+  await expect(waiting).toContainText(longTitle)
   const longLayout = layout.find((row) => row.key === 'waiting')!
   expect(longLayout.reasonHeight, 'the long reason wraps onto several lines').toBeGreaterThan(40)
   const reference = waiting.locator('[data-warning-reference="st-lakehouse-ingest"]')
@@ -1583,7 +1582,7 @@ test('the Files section says files need a server in the demo', async ({ page }) 
 })
 
 
-test('a waiting warning names the item the card waits on', async ({ page }) => {
+test('a waiting warning lists the items the card waits on', async ({ page }) => {
   await page.goto('/app?board=b-nova&item=st-error-budget')
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
@@ -1591,11 +1590,68 @@ test('a waiting warning names the item the card waits on', async ({ page }) => {
   await expect(warning).toContainText('Lakehouse ingest pipeline')
   await expect(warning).toContainText('not done yet')
   await expect(warning).not.toContainText('Waits on 1 item')
+  await expect(warning.locator('[data-dependency-warning-list] [data-warning-reference]')).toHaveCount(1)
 
-  // The named item in the reason is a way to open it, like the cards a parent warning lists.
+  // The named item in the list is a way to open it, like the cards a parent warning lists.
   const blocker = warning.locator('[data-warning-reference="st-lakehouse-ingest"]')
-  await expect(blocker).toHaveText('“Lakehouse ingest pipeline”')
+  await expect(blocker).toContainText('Lakehouse ingest pipeline')
   await expect(blocker).toHaveCSS('cursor', 'pointer')
   await blocker.click()
   await expect(panel.getByLabel('Title')).toHaveValue('Lakehouse ingest pipeline')
+})
+
+test('Relationships marks a blocked dependency on its own Depends on row', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&item=st-enterprise-sso')
+  await page.waitForFunction(() => Boolean(localStorage.getItem('kanbantoolkit-state-v3')))
+  const changed = await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const parsed = JSON.parse(localStorage.getItem(key)!) as {
+      state?: { items?: Array<{ id: string; blocked?: boolean; blockedReason?: string }> }
+    }
+    const dependency = parsed.state?.items?.find((item) => item.id === 'init-identity')
+    if (!dependency) return false
+    dependency.blocked = true
+    dependency.blockedReason = 'Waiting on the gateway contract'
+    localStorage.setItem(key, JSON.stringify(parsed))
+    return true
+  })
+  expect(changed).toBe(true)
+  await page.reload()
+
+  const panel = page.locator('[data-item-panel]')
+  // Overview lists the two open dependencies as a vertical list instead of inline prose.
+  const warning = panel.locator('[data-card-warning="waiting"]')
+  await expect(warning).toContainText('Waits on 2 items that are not done:')
+  const overviewItems = warning.locator('[data-dependency-warning-list] [data-warning-reference]')
+  await expect(overviewItems).toHaveCount(2)
+  await expect(overviewItems.nth(0)).toContainText('Identity platform')
+  await expect(overviewItems.nth(0).locator('[data-dependency-blocked-badge]')).toContainText('Blocked')
+  await expect(overviewItems.nth(0)).toContainText('In Progress')
+  await expect(overviewItems.nth(1)).toContainText('Define the identity contract')
+  await expect(overviewItems.nth(1)).not.toContainText('Blocked')
+
+  // Relationships marks the blocked dependency in place on its own Depends on row.
+  await panel.getByRole('button', { name: 'Relationships', exact: true }).click()
+  await expect(panel.locator('[data-dependency-blocked-notice]')).toHaveCount(0)
+  const blockedRow = panel.locator('[data-link-blocked="true"]')
+  await expect(blockedRow).toHaveCount(1)
+  await expect(blockedRow).toContainText('Identity platform')
+  await expect(blockedRow.locator('[data-link-blocked-badge]')).toContainText('Blocked')
+  await expect(blockedRow.locator('button[title^="Open Identity platform"]')).toHaveClass(/bg-rose-50/)
+  // The unblocked dependency keeps its ordinary row without a Blocked badge.
+  const openButton = panel.getByRole('button', { name: /^Define the identity contract/ })
+  await expect(openButton).toBeVisible()
+  const openRow = openButton.locator('xpath=..')
+  await expect(openRow).not.toHaveAttribute('data-link-blocked', 'true')
+  await expect(openRow.locator('[data-link-blocked-badge]')).toHaveCount(0)
+  // The blocked dependency appears once, on its row, with the reason in the row title.
+  await expect(panel.getByText('Identity platform', { exact: true })).toHaveCount(1)
+  await expect(blockedRow.locator('button[title^="Open Identity platform"]')).toHaveAttribute(
+    'title',
+    /blocked: Waiting on the gateway contract/,
+  )
+
+  // The blocked row still opens the dependency item like any dependency row.
+  await blockedRow.locator('button[title^="Open Identity platform"]').click()
+  await expect(panel.getByLabel('Title')).toHaveValue('Identity platform')
 })

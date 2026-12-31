@@ -111,7 +111,10 @@ not repeat the blocker as a warning row; the remaining findings are gathered und
 warnings** heading. Every warning box — a card's, its parent initiative's and an initiative's —
 stacks each warning's pill above its explanation, with a subtle divider between rows: every pill
 and reason shares one left edge, so long labels never crowd the copy and reasons or named
-references wrap within the box however long they are. An initiative's warning lists any affected
+references wrap within the box however long they are. A card's **Waiting on** warning lists each
+open dependency as its own selectable row with its stage and a rose **Blocked** badge when the
+linked item is blocked, rather than inlining quoted titles in the sentence; the Relationships
+**Depends on** section marks a blocked linked item in place on its one row. An initiative's warning lists any affected
 cards directly beneath its reason without a chip strip or expand control, so its reasons stay
 readable in a read-only drawer; the warning box never repeats the board link, which belongs to the
 off-board notice. The flags also live on the dashboard, while the initiative face relies on the

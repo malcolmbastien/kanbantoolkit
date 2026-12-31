@@ -626,7 +626,11 @@ The card's sub-tasks are its own lines of work, under **Sub-tasks** in the drawe
 be given to a person and a due day right in its row — the person icon opens the people list, the
 calendar icon opens the date picker — and ticking it records when it was done. A sub-task still
 open past its due day warns on the card, the way the card's own missed due date does. A card can wait on another: the waiting state is read from
-the two ends, so it clears when the blocker reaches Done.
+the two ends, so it clears when the blocker reaches Done. The drawer's **Waiting on** warning
+lists those open dependency items as a list, each row showing its stage and a rose **Blocked**
+badge when the linked item is blocked. In **Relationships → Depends on**, a blocked dependency
+item is marked on its own ordinary row — pale rose surface, rose **Blocked** badge, reason in the
+title — rather than duplicated in a separate notice.
 **Mark blocked** records a reason when the work is stopped for something that is not another card.
 A blocked item shows its state once in a **Blocked** callout under the title, with the reason and
 **Unblock**; any other findings stay under the warning summary, which leaves the blocker out.
@@ -831,7 +835,7 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   group for people assigned to live discovery options on the board (never one node per option, and
   option titles stay off the map and list cards). Cards stay on the board; a delivery card with no initiative
   parent contributes nobody, and people only on such cards do not appear unless they also work in
-  Discovery. Live upstream dependency chains across teams appear as dashed red/rose **external
+  Discovery. Live upstream dependency chains across teams appear as solid red/rose **external
   blocker** nodes carrying the work title, team and assignees, or **Unassigned** when nobody owns
   it; selecting a blocker shows its team, stage, owners, description, priority, dates, blocked
   reason and external link when present, with an **Open dependency** action and open actions on its

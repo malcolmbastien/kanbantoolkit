@@ -1445,16 +1445,65 @@ export function ItemPanel({ itemId }: Props) {
    * on is done; no leading dot repeats it. The remove action sits on top at the row's edge: the
    * row is one target, and the action that takes it away is deliberately not part of it.
    */
+  /**
+   * The named dependency items behind a waiting warning: one row per dependency, with its stage
+   * and a rose Blocked pill when that linked item is blocked.
+   */
+  const dependencyReferenceList = (refs: Array<{ id: string; title: string }> | undefined) => {
+    if (!refs || refs.length === 0) return null
+    return (
+      <ul data-dependency-warning-list className="w-full space-y-1">
+        {refs.map((ref) => {
+          const target = model.itemsById.get(ref.id)
+          const there = boardOf(ref.id)
+          const bucket = statusStageOf(ref.id, graph)
+          return (
+            <li key={ref.id}>
+              <button
+                type="button"
+                data-warning-reference={ref.id}
+                onClick={() => openOrGo(ref.id)}
+                title={`Open ${ref.title}${there ? ` — on ${there.name}` : ''}${target?.blocked ? `, blocked${target.blockedReason ? `: ${target.blockedReason}` : ''}` : ''}`}
+                className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg bg-surface px-2 py-1.5 text-left text-meta text-slate-700 ring-1 ring-amber-200/80 transition hover:bg-amber-100/60 pointer-coarse:min-h-11"
+              >
+                <span className="min-w-0 flex-1 break-words font-medium text-indigo-700">{ref.title}</span>
+                {target?.blocked && (
+                  <span
+                    data-dependency-blocked-badge
+                    title={target.blockedReason ? `Blocked: ${target.blockedReason}` : 'Blocked'}
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-rose-200 bg-surface px-1.5 py-px text-micro font-semibold text-rose-800"
+                  >
+                    <TriangleAlert size={10} aria-hidden /> Blocked
+                  </span>
+                )}
+                {bucket && (
+                  <span className={cn('shrink-0 whitespace-nowrap rounded-md px-1.5 py-px text-micro font-semibold', stageChip(bucket))}>
+                    {STAGE_LABELS[bucket]}
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    )
+  }
+
+  const waitingDependencyLead = (count: number) =>
+    count === 1 ? 'Waits on an item that is not done yet:' : `Waits on ${count} items that are not done:`
+
   const linkRow = (c: Item, opts: { onRemove?: () => void; context?: string } = {}) => {
     const there = boardOf(c.id)
     const bucket = statusStageOf(c.id, graph) ?? 'committed'
+    const blocked = c.blocked === true
     return (
-      <div key={c.id} className="group relative">
+      <div key={c.id} data-link-blocked={blocked ? 'true' : undefined} className="group relative">
         <button
           onClick={() => openOrGo(c.id)}
-          title={`Open ${c.title}${there ? ` — on ${there.name}` : ''}`}
+          title={`Open ${c.title}${there ? ` — on ${there.name}` : ''}${blocked ? `, blocked${c.blockedReason ? `: ${c.blockedReason}` : ''}` : ''}`}
           className={cn(
-            'flex w-full items-center gap-2 py-2 pl-2.5 text-left transition hover:bg-slate-50 pointer-coarse:min-h-11',
+            'flex w-full items-center gap-2 py-2 pl-2.5 text-left transition pointer-coarse:min-h-11',
+            blocked ? 'bg-rose-50 hover:bg-rose-100/70' : 'hover:bg-slate-50',
             opts.onRemove ? 'pr-8 pointer-coarse:pr-12' : 'pr-2.5',
           )}
         >
@@ -1462,6 +1511,15 @@ export function ItemPanel({ itemId }: Props) {
           {c.archived && (
             <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-micro font-semibold text-amber-800">
               {archiveBadge(archiveOutcome(c, graph))}
+            </span>
+          )}
+          {blocked && (
+            <span
+              data-link-blocked-badge
+              title={c.blockedReason ? `Blocked: ${c.blockedReason}` : 'Blocked'}
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-rose-200 bg-surface px-1.5 py-0.5 text-micro font-semibold text-rose-800"
+            >
+              <TriangleAlert size={10} aria-hidden /> Blocked
             </span>
           )}
           <span className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-micro font-semibold', stageChip(bucket))}>{STAGE_LABELS[bucket]}</span>
@@ -2345,9 +2403,18 @@ export function ItemPanel({ itemId }: Props) {
                       >
                         {warning.label}
                       </span>
-                      <p className="min-w-0 break-words text-meta leading-relaxed text-slate-700">
-                        <WarningReason why={warning.why} refs={'refs' in warning ? warning.refs : undefined} onOpen={openOrGo} />
-                      </p>
+                      {warning.key === 'waiting' && 'refs' in warning && warning.refs && warning.refs.length > 0 ? (
+                        <div className="w-full min-w-0 space-y-1">
+                          <p className="min-w-0 break-words text-meta leading-relaxed text-slate-700">
+                            {waitingDependencyLead(warning.refs.length)}
+                          </p>
+                          {dependencyReferenceList(warning.refs)}
+                        </div>
+                      ) : (
+                        <p className="min-w-0 break-words text-meta leading-relaxed text-slate-700">
+                          <WarningReason why={warning.why} refs={'refs' in warning ? warning.refs : undefined} onOpen={openOrGo} />
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>
