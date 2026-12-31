@@ -52,6 +52,7 @@ import {
 import { peopleOf } from '@/domain/users'
 import { parseDay } from '@/domain/filters'
 import { STAGE_LABELS } from '@/domain/lanes'
+import { isIsoDay } from '@/domain/dates'
 import { useStore } from '@/store'
 import { announce } from '@/lib/announce'
 import { usePhone } from '@/lib/viewport'
@@ -1306,7 +1307,6 @@ export function TimelineView({ boardId }: { boardId: string }) {
   const exportRows = labelRows
     .filter((row) => !row.entry.isGroup)
     .map((row) => {
-      const item = model.itemsById.get(row.entry.id)
       const people = peopleByBar.get(row.entry.id) ?? []
       return {
         title: row.entry.title,
@@ -1314,9 +1314,9 @@ export function TimelineView({ boardId }: { boardId: string }) {
         typeName: row.entry.itemKind === 'initiative' ? row.entry.categoryName : row.entry.typeName,
         status: STAGE_LABELS[row.entry.bucket],
         owners: people.map((person) => person.name).join('; '),
-        targetStartDate: item?.targetStartDate ?? row.entry.targetStartDate,
-        targetEndDate: item?.targetEndDate ?? row.entry.targetEndDate,
-        dueDate: item?.dueDate ?? row.entry.dueDate,
+        targetStartDate: row.entry.targetStartDate,
+        targetEndDate: row.entry.targetEndDate,
+        dueDate: row.entry.dueDate,
         progress: model.rollup.get(row.entry.id)?.percent,
       }
     })
@@ -2048,9 +2048,9 @@ export function TimelineView({ boardId }: { boardId: string }) {
             key={dateEditor.id}
             title={dateEditorItem.title}
             dates={{
-              targetStartDate: dateEditorItem.targetStartDate,
-              targetEndDate: dateEditorItem.targetEndDate,
-              dueDate: dateEditorItem.dueDate,
+              targetStartDate: isIsoDay(dateEditorItem.targetStartDate) ? dateEditorItem.targetStartDate : undefined,
+              targetEndDate: isIsoDay(dateEditorItem.targetEndDate) ? dateEditorItem.targetEndDate : undefined,
+              dueDate: isIsoDay(dateEditorItem.dueDate) ? dateEditorItem.dueDate : undefined,
             }}
             anchor={dateEditor.anchor}
             onSave={(patch) => setSchedule([{ id: dateEditorItem.id, patch }])}
@@ -2718,9 +2718,9 @@ export function TimelineView({ boardId }: { boardId: string }) {
                             itemId={item.id}
                             itemTitle={item.title}
                             dates={{
-                              targetStartDate: item.targetStartDate,
-                              targetEndDate: item.targetEndDate,
-                              dueDate: item.dueDate,
+                              targetStartDate: isIsoDay(item.targetStartDate) ? item.targetStartDate : undefined,
+                              targetEndDate: isIsoDay(item.targetEndDate) ? item.targetEndDate : undefined,
+                              dueDate: isIsoDay(item.dueDate) ? item.dueDate : undefined,
                             }}
                             editable={canEditItem(item.id)}
                             onSave={saveDates}

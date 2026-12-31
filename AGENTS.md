@@ -547,7 +547,7 @@ task-master list            # terminal 2
   (`src/domain/due.ts`, `DUE_SOON_DAYS`) and never written down. Overview pairs **Target start**
   and **Target end** on one two-column row; its **Due** row spans both columns with the label and
   explanation left, the date and due/overdue chip in the right column under **Target end**, and
-  stacks on a phone. Target start, target end and due date accept only real `YYYY-MM-DD` days or
+  stacks on a phone. Target start, target end and due date accept only real `YYYY-MM-DD` days in the supported 1900–2100 range or
   empty. Both target dates present must satisfy `targetStartDate <= targetEndDate` — equal days
   are a one-day plan and either side alone is open-ended — refused in `setItemFields`, the bulk
   target setters (which refuse the whole selection atomically), `createItem`/`updateItem` and the
@@ -599,8 +599,9 @@ task-master list            # terminal 2
 - **The timeline edits dates inline on its rows and keeps drag and link authoring off.** Every
   dated label row shows `TimelineInlineDates` controls for **Target start**, **Target end** and
   **Due date**; same-row edits save immediately through the validated `timelineSchedule.ts` /
-  `setSchedule` seam, invalid windows show a reason and leave stored dates unchanged, and
-  read-only or locked fields are disabled. **Items with no dates** is a bottom Timeline section of
+  `setSchedule` seam, invalid windows show a reason and leave stored dates unchanged, and a stored
+  out-of-range date is treated as undated so it cannot freeze the axis; read-only or locked fields
+  are disabled. **Items with no dates** is a bottom Timeline section of
   rows with the same fields, committing the row's changes together when focus leaves. No date
   popup appears on the main Timeline; a narrow phone column keeps the compact `TimelineDateEditor`
   sheet opened by tapping a bar. The side drawer opens deliberately from a label title, a

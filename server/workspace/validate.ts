@@ -34,6 +34,7 @@ import type {
 } from '../../src/domain/types'
 import { MAX_CRITERIA_CHECKS } from '../../src/domain/exitCriteria'
 import { effectiveStage, isDiscoveryStage } from '../../src/domain/lanes'
+import { isIsoDay } from '../../src/domain/dates'
 import { safeExternalUrl } from '../../src/domain/externalLink'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import { isFlowColor } from '../../src/domain/flows'
@@ -44,7 +45,6 @@ const LIMITS = { id: 100, title: 300, description: 20_000, text: 2_000, list: 20
 
 const PRIORITIES = new Set(['urgent', 'high', 'medium', 'low'])
 /** An ISO day, and nothing else: the shape a due date is stored and compared in. */
-const DAY = /^\d{4}-\d{2}-\d{2}$/
 const STAGES = new Set<Stage>(['backlog', 'notStarted', 'inProgress', 'done', 'ideas', 'explore', 'readyToCommit', 'committed'])
 const KINDS = new Set<ItemLogKind>([
   'created',
@@ -106,7 +106,7 @@ function checklist(value: unknown): ChecklistEntry[] | undefined {
       const assigneeId = requiredText(raw.assigneeId, LIMITS.id)
       if (assigneeId !== undefined) point.assigneeId = assigneeId
       const dueDate = text(raw.dueDate, LIMITS.id)
-      if (dueDate !== undefined && DAY.test(dueDate)) point.dueDate = dueDate
+      if (isIsoDay(dueDate)) point.dueDate = dueDate
       const doneAt = number(raw.doneAt)
       if (doneAt !== undefined) point.doneAt = doneAt
       return point
@@ -211,7 +211,7 @@ export function parseItem(input: unknown): Item | null {
   // something no reader can compare (the target dates keep their looser rule, so an old file is
   // not rejected for them).
   const dueDate = text(raw.dueDate, 10)
-  if (dueDate !== undefined && DAY.test(dueDate)) item.dueDate = dueDate
+  if (isIsoDay(dueDate)) item.dueDate = dueDate
   // A link is an address a browser may follow, and a label that belongs to one: an address with no
   // label is still a link (the chip shows the host), and a label with no address is not.
   const externalUrl = safeExternalUrl(typeof raw.externalUrl === 'string' ? raw.externalUrl.slice(0, 2000) : undefined)

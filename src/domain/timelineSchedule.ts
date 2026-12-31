@@ -91,7 +91,7 @@ export function scheduleValidationError(dates: ScheduleDates): ScheduleRefusal |
 export function scheduleRefusalMessage(refusal: ScheduleRefusal): string {
   return refusal === 'reversed'
     ? 'Target start cannot be after target end.'
-    : 'That date is not a real calendar day.'
+    : 'Enter a real calendar day between 1900 and 2100.'
 }
 
 const shift = (value: string | undefined, days: number): string | undefined =>

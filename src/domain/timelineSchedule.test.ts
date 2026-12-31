@@ -89,6 +89,8 @@ describe('timeline scheduling arithmetic', () => {
   it('validates real days and one ordered target window', () => {
     expect(scheduleValidationError(dates)).toBeNull()
     expect(scheduleValidationError({ targetStartDate: '2026-02-30' })).toBe('invalid-date')
+    expect(scheduleValidationError({ targetStartDate: '9999-12-31' })).toBe('invalid-date')
+    expect(scheduleValidationError({ dueDate: '1899-12-31' })).toBe('invalid-date')
     expect(scheduleValidationError({ targetStartDate: '2026-11-20', targetEndDate: '2026-11-10' })).toBe('reversed')
     expect(scheduleRefusalMessage('reversed')).toMatch(/Target start/)
   })

@@ -66,6 +66,55 @@ test('a block names its people, and the frozen column keeps to the name', async 
   expect(first!.x + first!.width).toBeLessThanOrEqual(second!.x)
 })
 
+test('an out-of-range timeline date is refused without freezing and a stored bad date is ignored', async ({
+  page,
+}) => {
+  await openTimeline(page)
+  const row = page.locator('[data-timeline-label-id="init-signup-redesign"]')
+  const input = row.locator('[data-timeline-inline-date-start]')
+  const original = await input.inputValue()
+  await input.fill('9999-12-31')
+  await expect(row.locator('[data-timeline-date-error]')).toContainText(
+    'Enter a real calendar day between 1900 and 2100.',
+  )
+  // The page still responds and the stored date did not change.
+  await expect(page.locator('[data-timeline-zoom]')).toBeVisible()
+  expect(
+    await page.evaluate(
+      () =>
+        (
+          JSON.parse(localStorage.getItem('kanbantoolkit-state-v3')!) as {
+            state: { items: Array<{ id: string; targetStartDate?: string }> }
+          }
+        ).state.items.find((item) => item.id === 'init-signup-redesign')?.targetStartDate ?? '',
+    ),
+  ).toBe(original)
+  await page.reload()
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  await expect(page.locator('[data-timeline-label-id="init-signup-redesign"] [data-timeline-inline-date-start]')).toHaveValue(
+    original,
+  )
+
+  // A value saved by an older build (or arriving from another client) is treated as undated
+  // rather than turning the axis into millions of days.
+  await page.goto('/app?board=b-nova&view=timeline')
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  await page.evaluate(() => {
+    const key = 'kanbantoolkit-state-v3'
+    const stored = JSON.parse(localStorage.getItem(key)!) as {
+      state: { items: Array<{ id: string; targetStartDate?: string; targetEndDate?: string }> }
+    }
+    const item = stored.state.items.find((entry) => entry.id === 'init-data-quality')!
+    item.targetStartDate = '9999-12-31'
+    item.targetEndDate = '9999-12-31'
+    localStorage.setItem(key, JSON.stringify(stored))
+  })
+  await page.reload()
+  await expect(page.locator('[data-timeline-body]')).toBeVisible()
+  await expect(page.locator('[data-timeline-unscheduled="init-data-quality"]')).toBeVisible()
+  await expect(page.locator('[data-timeline-unscheduled="init-data-quality"] [data-timeline-inline-date-start]')).toHaveValue('')
+})
+
 test('timeline rows keep their metadata on the title line and take less vertical space', async ({ page }) => {
   await page.goto('/app?board=b-lob&view=timeline')
   await expect(page.locator('[data-timeline-body]')).toBeVisible()

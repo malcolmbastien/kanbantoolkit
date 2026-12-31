@@ -1,5 +1,6 @@
 import type { Graph } from './derive'
 import { effectiveStage, isDeliveryWorkStage } from './lanes'
+import { isIsoDay } from './dates'
 import type { Item } from './types'
 
 /**
@@ -21,7 +22,7 @@ export interface ChildWindow {
 
 /** The days an item itself occupies, from its target window and its promise. */
 function spanOf(item: Item): ChildWindow | undefined {
-  const dates = [item.targetStartDate, item.targetEndDate, item.dueDate].filter((day): day is string => Boolean(day))
+  const dates = [item.targetStartDate, item.targetEndDate, item.dueDate].filter((day): day is string => isIsoDay(day))
   if (dates.length === 0) return undefined
   // ISO 'YYYY-MM-DD' sorts lexicographically, which is the same order the calendar has.
   const sorted = [...dates].sort()

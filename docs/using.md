@@ -494,7 +494,7 @@ group the lane cannot take is refused whole rather than half-moved. The bulk bar
 and target dates), **Organize** (roll up to and assign) and **File** (cancel/discard/archive and delete),
 with the selection count and **Clear selection** above them. The **Triage** controls set or clear **Priority**, add one of the board’s **Tags** (or clear them
 all), set the promised **Due** date and set or clear the **Target dates** window. A date is a real
-calendar day, and **Target start** must be on or before **Target end**; a reversed or malformed date
+calendar day between 1900 and 2100, and **Target start** must be on or before **Target end**; a reversed, malformed or out-of-range date
 is refused with an inline message and changes no card in the selection. The controls carry the same icons and colours as the cards — type
 colour/icon, priority chevron and tone badge, tag colour/icon and calendar-tinted dates — and their
 menus open above the bar and close on Escape without clearing the selection. These are field edits
@@ -573,7 +573,7 @@ formatting toolbar) follows directly below the Details card, then the sub-tasks,
 files. A tag or person chip is removed by its own
 X; pressing the chip's name leaves it in place. The creator is recorded and is not editable; it
 appears only when Details is expanded, never in the collapsed summary.
-**Target start** must be on or before **Target end**: only real calendar days are accepted, and a
+**Target start** must be on or before **Target end**: only real calendar days between 1900 and 2100 are accepted, and a
 reversed pair is refused with a message beneath the fields while the previous value stays; the card
 menu and bulk bar apply the same rule. A due date before the plan is a warning, not an error:
 **Due before target** names whether the promise falls before the planned start or finish.
@@ -787,7 +787,8 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   secondary menu.
   Dates edit inline on every Timeline row: each dated label row shows **Target start**, **Target
   end** and **Due date** fields directly, and valid changes save at once. Invalid windows show a
-  reason and leave stored dates unchanged. On a narrow phone column dates keep the compact date
+  reason and leave stored dates unchanged; a stored date outside 1900–2100 is treated as undated
+  rather than freezing the chart. On a narrow phone column dates keep the compact date
   sheet opened by tapping a bar. The side drawer opens deliberately from an item's title, a
   bar or marker click, or an undated row title — not from editing date fields or clicking row
   background. **Items with no dates** is a bottom Timeline section of rows with type, parent,

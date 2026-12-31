@@ -2,6 +2,7 @@ import { boardInitiatives, initiativeCategoryById, isInitiativeItem } from './bo
 import { effectiveStage, isDeliveryWorkStage } from './lanes'
 import type { Graph, RollupBucket } from './derive'
 import type { TimelineEntry, TimelineGroupInput } from './timelineLayout'
+import { isIsoDay } from './dates'
 import type { Board, IssueType, Item } from './types'
 
 /**
@@ -64,12 +65,13 @@ export function timelineGroupsFor(
     const initiative = isInitiative(item)
     const typeName = initiative ? undefined : typeNameById.get(item.typeId)
     const category = initiative ? initiativeCategoryById(boards, item.initiativeCategoryId) : undefined
+    const day = (value: string | undefined) => (isIsoDay(value) ? value : undefined)
     return {
       id: item.id,
       title: item.title,
-      targetStartDate: item.targetStartDate,
-      targetEndDate: item.targetEndDate,
-      dueDate: item.dueDate,
+      targetStartDate: day(item.targetStartDate),
+      targetEndDate: day(item.targetEndDate),
+      dueDate: day(item.dueDate),
       bucket: bucketOf(item.id),
       depth,
       itemKind: initiative ? 'initiative' : 'card',
@@ -83,7 +85,8 @@ export function timelineGroupsFor(
   }
 
   /** The date a sibling is ordered by; undated work sorts after dated work. */
-  const dateKey = (item: Item): string => item.targetStartDate ?? item.targetEndDate ?? '\uffff'
+  const dateKey = (item: Item): string =>
+    [item.targetStartDate, item.targetEndDate].find((value) => isIsoDay(value)) ?? '\uffff'
 
   /** Top of the board's own subforest: a parent that lives on another board is not this lane. */
   const roots = population.filter((item) => {

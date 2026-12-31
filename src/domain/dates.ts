@@ -8,16 +8,25 @@
 
 import type { Item, Placement } from './types'
 
+/** The supported planning range. Dates outside it are not schedulable days. */
+export const MIN_SUPPORTED_DAY = '1900-01-01'
+export const MAX_SUPPORTED_DAY = '2100-12-31'
+
 /** Parse an ISO 'YYYY-MM-DD' as a local date so it doesn't shift a day. */
 export function parseDay(iso?: string): Date | undefined {
-  return iso ? new Date(`${iso}T00:00:00`) : undefined
+  return isIsoDay(iso) ? new Date(`${iso}T00:00:00`) : undefined
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 
-/** Whether a value is a real calendar day written as `YYYY-MM-DD`. */
+/**
+ * Whether a value is a real, supported calendar day written as `YYYY-MM-DD`. Extremes such as a
+ * year 9999 plan would make the timeline Axis span millions of days, so they are refused like any
+ * other impossible date.
+ */
 export function isIsoDay(value: string | undefined): value is string {
   if (!value || !ISO_DAY.test(value)) return false
+  if (value < MIN_SUPPORTED_DAY || value > MAX_SUPPORTED_DAY) return false
   const [year, month, day] = value.split('-').map(Number)
   const date = new Date(year, month - 1, day)
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
