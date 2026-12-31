@@ -277,7 +277,11 @@ assignees or avatars appear** anywhere in the map, list or inspector.
   card with a lightbulb mark and its people count; external blockers are solid rose/red cards with a
   chain-link mark. A person's badge counts their connections, with Discovery counting as one.
   Selecting a person, initiative, blocker, team, the Discovery group or a program initiative lights
-  its connections and recedes the rest. On a team board, the person inspector groups a person's
+  its connections and recedes the rest. Work map open actions switch the card drawer to another work
+  item without closing it, pressing the same open action again dismisses the drawer, and pressing
+  elsewhere in the Work map dismisses it like the board's empty ground. Those Work map changes
+happen together on click, never on pointer-down: pressing the empty canvas first leaves the
+selection and drawer in place, and releasing clears the selection and drawer together. On a team board, the person inspector groups a person's
   connected initiatives, marking direct assignment with a compact **Direct** badge in the
   initiative header and listing the live work beneath each assigned to them, plus one Discovery row
   with the live option count when they shape options. An initiative inspector shows **Everyone

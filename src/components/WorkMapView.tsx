@@ -66,6 +66,11 @@ function TeamWorkMapView({ boardId }: { boardId: string }) {
   const issueTypes = useStore((s) => s.issueTypes)
   const users = useStore((s) => s.users)
   const openItem = useStore((s) => s.openItem)
+  const selectedItemId = useStore((s) => s.selectedItemId)
+  const toggleOpen = (itemId: string, itemBoardId?: string) => {
+    if (selectedItemId === itemId) openItem(null)
+    else openItem(itemId, itemBoardId)
+  }
 
   const board = boards.find((candidate) => candidate.id === boardId)
   const map = useMemo(
@@ -157,8 +162,16 @@ function TeamWorkMapView({ boardId }: { boardId: string }) {
 
   const select = (id: string) => setSelectedId((current) => (current === id ? null : id))
 
+  // One click completes the whole interaction: map selection changes in the child handler and a
+  // work-item open action toggles or switches the card drawer, while any other press dismisses
+  // that drawer on the same click rather than on the way down.
+  const onWorkMapClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if ((event.target as Element | null)?.closest('[data-workmap-open-dependency], [data-workmap-open-source], [data-workmap-open-initiative], [data-program-open-initiative], [data-program-dependency-source-item], [data-program-dependency-blocker-item]')) return
+    if (selectedItemId !== null) openItem(null)
+  }
+
   return (
-    <div data-workmap className="flex h-full min-h-0 flex-col bg-ground text-meta text-slate-700">
+    <div data-workmap onClick={onWorkMapClick} className="flex h-full min-h-0 flex-col bg-ground text-meta text-slate-700">
       <header className="shrink-0 border-b border-slate-200 bg-surface px-4 py-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
@@ -297,7 +310,7 @@ function TeamWorkMapView({ boardId }: { boardId: string }) {
               matches={matches}
               selectedId={selectedId}
               onSelect={select}
-              onOpenDependency={(itemId) => openItem(itemId)}
+              onOpenDependency={(itemId) => toggleOpen(itemId)}
             />
           ) : (
             <WorkMapCanvas
@@ -332,8 +345,8 @@ function TeamWorkMapView({ boardId }: { boardId: string }) {
               graph={graph}
               users={users}
               onSelect={select}
-              onOpenInitiative={(itemId) => openItem(itemId, boardId)}
-              onOpenDependency={(itemId) => openItem(itemId)}
+              onOpenInitiative={(itemId) => toggleOpen(itemId, boardId)}
+              onOpenDependency={(itemId) => toggleOpen(itemId)}
             />
           ) : selectedDependency ? (
             <DependencyInspector
@@ -342,8 +355,8 @@ function TeamWorkMapView({ boardId }: { boardId: string }) {
               graph={graph}
               onSelect={select}
               selectedId={selectedId}
-              onOpenDependency={(itemId) => openItem(itemId)}
-              onOpenInitiative={(itemId) => openItem(itemId, boardId)}
+              onOpenDependency={(itemId) => toggleOpen(itemId)}
+              onOpenInitiative={(itemId) => toggleOpen(itemId, boardId)}
             />
           ) : selectedPerson ? (
             <PersonInspector person={selectedPerson} map={map} graph={graph} onSelect={select} selectedId={selectedId} />

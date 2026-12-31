@@ -40,6 +40,11 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
   const lanes = useStore((s) => s.lanes)
   const issueTypes = useStore((s) => s.issueTypes)
   const openItem = useStore((s) => s.openItem)
+  const selectedItemId = useStore((s) => s.selectedItemId)
+  const toggleOpen = (itemId: string, itemBoardId?: string) => {
+    if (selectedItemId === itemId) openItem(null)
+    else openItem(itemId, itemBoardId)
+  }
 
   const board = boards.find((candidate) => candidate.id === boardId)
   const map = useMemo(
@@ -148,6 +153,13 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
     setSelectedId(null)
     setSelectedDependencyId((current) => (current === id ? null : id))
   }
+  // One click completes the whole interaction: map selection changes in the child handler and a
+  // work-item open action toggles or switches the card drawer, while any other press dismisses
+  // that drawer on the same click rather than on the way down.
+  const onWorkMapClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if ((event.target as Element | null)?.closest('[data-workmap-open-dependency], [data-workmap-open-source], [data-workmap-open-initiative], [data-program-open-initiative], [data-program-dependency-source-item], [data-program-dependency-blocker-item]')) return
+    if (selectedItemId !== null) openItem(null)
+  }
   const empty = map.initiatives.length === 0
   const selectedInitiative = selectedId ? initiativeById.get(selectedId) : undefined
   const selectedTeam = selectedId ? teamById.get(selectedId) : undefined
@@ -156,7 +168,7 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
     : undefined
 
   return (
-    <div data-workmap data-program-workmap className="flex h-full min-h-0 flex-col bg-ground text-meta text-slate-700">
+    <div data-workmap data-program-workmap onClick={onWorkMapClick} className="flex h-full min-h-0 flex-col bg-ground text-meta text-slate-700">
       <header className="shrink-0 border-b border-slate-200 bg-surface px-4 py-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
@@ -318,7 +330,7 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
               teamById={teamById}
               onSelectInitiative={select}
               onSelectTeam={select}
-              onOpenItem={(itemId) => openItem(itemId)}
+              onOpenItem={(itemId) => toggleOpen(itemId)}
             />
           ) : selectedTeam ? (
             <ProgramTeamInspector
@@ -340,7 +352,7 @@ export function ProgramWorkMapView({ boardId }: { boardId: string }) {
               selectedDependencyId={selectedDependencyId}
               onSelect={select}
               onSelectDependency={selectDependency}
-              onOpenInitiative={(itemId) => openItem(itemId, boardId)}
+              onOpenInitiative={(itemId) => toggleOpen(itemId, boardId)}
             />
           ) : (
             <div>
@@ -790,9 +802,6 @@ function ProgramDependencyInspector({
           </div>
         )}
       </section>
-      <p className="mt-4 text-micro leading-snug text-slate-600">
-        Open a work item to read its full details. The Program Work map stays team-level and never lists people.
-      </p>
     </div>
   )
 }

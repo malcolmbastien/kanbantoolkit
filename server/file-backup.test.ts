@@ -42,6 +42,25 @@ describe('the Node filesystem backup runtime', () => {
     expect(await backups.read('../kanbantoolkit.db')).toBeUndefined()
   })
 
+  it('reports its directory and switches future copies to a chosen path', async () => {
+    const live = working()
+    const backups = fileBackups(live)
+    expect(backups.directory?.()).toBe(join(scratch!, 'backups'))
+
+    const chosen = join(scratch!, 'chosen-backups')
+    expect(await backups.setDirectory?.(chosen)).toBe(chosen)
+    expect(backups.directory?.()).toBe(chosen)
+    expect(existsSync(chosen)).toBe(true)
+
+    const copy = await backups.create(new Date('2026-10-30T02:00:00Z'))
+    expect(existsSync(join(chosen, copy.name))).toBe(true)
+    expect((await backups.list()).map((entry) => entry.name)).toEqual([copy.name])
+    expect(await backups.read(copy.name)).toBeDefined()
+
+    const restored = fileBackups(live, chosen)
+    expect(restored.directory?.()).toBe(chosen)
+  })
+
   it('verifies an upload and stages it, without touching the live database', async () => {
     const live = working()
     const backups = fileBackups(live)

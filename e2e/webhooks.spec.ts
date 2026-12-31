@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { addCardTo, openInstanceBoard } from './support'
 
@@ -78,7 +79,18 @@ test('an instance administrator takes a database copy from Admin', async ({ page
   await page.getByRole('tab', { name: 'Backups' }).click()
   const panel = page.locator('[data-backups-panel]')
   await expect(panel).toContainText('files on this machine')
+
+  // The panel names the server directory and lets the administrator choose another path.
+  const directoryInput = panel.getByLabel('Backup directory on the server')
+  await expect(directoryInput).toHaveValue(/node_modules\/.tmp\/backups$/)
+  const chosen = join(process.cwd(), 'node_modules/.tmp/e2e-webhooks-custom-backups')
+  await directoryInput.fill('node_modules/.tmp/e2e-webhooks-custom-backups')
+  await panel.getByRole('button', { name: 'Save directory' }).click()
+  await expect(panel).toContainText(`New copies will be saved in ${chosen}.`)
+  await expect(directoryInput).toHaveValue(chosen)
+  await expect(panel).toContainText(`Copies are saved on this server at ${chosen}.`)
+
   await panel.getByRole('button', { name: 'Take a copy' }).click()
-  await expect(panel).toContainText(/Copy taken: kanbantoolkit-/)
+  await expect(panel).toContainText(new RegExp(`Copy taken: kanbantoolkit-.* in ${chosen.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.`))
   await expect(panel.getByRole('link', { name: /Download/ }).first()).toBeVisible()
 })

@@ -14,6 +14,7 @@ import { isBoardSurface } from '@/store'
 import { usePhone } from '@/lib/viewport'
 import { PhoneTopBar } from './PhoneTopBar'
 import { BrandMark } from './BrandMark'
+import { useAuth } from '@/lib/auth'
 import type { BoardViewEntry, BoardViewId } from './boardViews'
 import type { Board } from '@/domain/types'
 
@@ -374,6 +375,8 @@ export function TopBar(props: TopBarProps) {
 }
 
 function WideTopBar(props: TopBarProps) {
+  const workspaceName = useAuth((state) => state.workspaceName)
+  const brandName = workspaceName?.trim() || 'Kanban Toolkit'
   // A Viewer reads and comments; the controls that write are not offered, because the server would
   // refuse them and a button that answers 403 is a lie about what the product does.
   const { boards, boardId, editMode, showDashboard, showTimeline, showArchive, showSearch, showMetrics, showPlanning, showWorkMap, showDiscovery, showEndToEnd, showBoards, showToday, showFiles, showAdmin, onSelectBoard, views, onGoToBoards } = props
@@ -466,7 +469,7 @@ function WideTopBar(props: TopBarProps) {
     >
       <button
         onClick={onGoToBoards}
-        aria-label="Kanban Toolkit"
+        aria-label={brandName === 'Kanban Toolkit' ? 'Kanban Toolkit' : `${brandName} · Kanban Toolkit`}
         className={cn(
           'tap flex shrink-0 items-center justify-center gap-2 rounded-md px-1.5 py-0.5 transition',
           showBoards ? 'bg-surface' : 'hover:bg-surface',
@@ -474,7 +477,9 @@ function WideTopBar(props: TopBarProps) {
         title="Workspace home"
       >
         <BrandMark className="h-6 w-6" />
-        <span className="hidden text-title font-semibold tracking-tight text-slate-900 lg:inline">Kanban Toolkit</span>
+        <span className="hidden max-w-[12rem] truncate text-title font-semibold tracking-tight text-slate-900 lg:inline">
+          {brandName}
+        </span>
       </button>
 
       {/* The navigation is always here on a board: where you can go does not depend on where you

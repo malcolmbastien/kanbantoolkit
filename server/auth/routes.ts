@@ -22,6 +22,7 @@ import { record, statement } from '../audit'
 import { deadline } from '../deadline'
 import { admitsDomain, settings } from '../instance'
 import { resolveWorkspace } from '../access'
+import { workspaceNameOf } from '../workspace/account'
 import { byToken, stateOf } from '../invites'
 import type { AuthUser } from './session'
 
@@ -332,6 +333,8 @@ export function authRoutes(runtime: Runtime) {
       : false
     return c.json({
       providers: providers(c.env).map(({ id, label }) => ({ id, label })),
+      // The workspace's own name, so the shell and sign-in surface reflect a rename at once.
+      workspaceName: db ? await workspaceNameOf(db, WORKSPACE_ID) : null,
       password: withPassword,
       // A deployment with no accounts is an installation, not a sign-in: the client draws the first
       // run instead of a form nobody could complete.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Building2 } from 'lucide-react'
+import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
 /**
@@ -63,6 +64,9 @@ export function WorkspacePanel() {
         setMessage({ tone: 'bad', text: body?.error ?? 'That could not be saved.' })
         return
       }
+      const saved = name.trim()
+      setName(saved)
+      useAuth.setState({ workspaceName: saved })
       setMessage({ tone: 'ok', text: 'Saved.' })
     } catch {
       setMessage({ tone: 'bad', text: 'The server could not be reached.' })
@@ -82,8 +86,8 @@ export function WorkspacePanel() {
         <h2 className="text-body font-semibold text-slate-900">This workspace</h2>
       </header>
       <p className="mt-1 text-meta text-slate-600">
-        Its name. An administrator of this workspace sees this; an instance administrator sees the
-        rest of Workspace settings beside it.
+        Its name, shown in the top bar and page title. An administrator of this workspace sees this;
+        an instance administrator sees the rest of Workspace settings beside it.
       </p>
 
       <div className="mt-3 flex flex-wrap items-end gap-2">

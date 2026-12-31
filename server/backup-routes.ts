@@ -34,6 +34,8 @@ function knownBackupFailure(error: unknown): string | undefined {
   if (/no database at|ENOENT.*database/i.test(message)) return 'the database file was not found'
   if (/no backup at/i.test(message)) return 'that backup file was not found'
   if (/EACCES|EPERM|permission denied|not permitted/i.test(message)) return 'the backup directory cannot be written'
+  if (/EEXIST|ENOTDIR|EINVAL/i.test(message)) return 'the backup directory could not be used'
+  if (/backup directory.*(required|not valid)/i.test(message)) return 'that backup directory is not valid'
   if (/not a database|malformed database|not sound|file is encrypted/i.test(message)) {
     return 'that file is not a database this instance can read'
   }
@@ -56,7 +58,54 @@ export function backupRoutes(runtime: Runtime) {
     const caller = await callerOf(c)
     if (caller instanceof Response) return caller
     if (!runtime.backups) return c.json({ mode: 'provider', backups: [] })
-    return c.json({ mode: 'file', backups: await runtime.backups.list() })
+    const directory = runtime.backups.directory ? await runtime.backups.directory() : undefined
+    return c.json({
+      mode: 'file',
+      ...(directory ? { directory } : {}),
+      backups: await runtime.backups.list(),
+    })
+  })
+
+  /** Choose where future copies are written. Existing files stay where they are. */
+  routes.patch('/backups', async (c) => {
+    const caller = await callerOf(c)
+    if (caller instanceof Response) return caller
+    if (!runtime.backups?.setDirectory) {
+      return c.json(
+        { error: 'this deployment uses the database provider’s own backups', code: 'provider_backup' },
+        409,
+      )
+    }
+    const body = (await c.req.json().catch(() => null)) as { directory?: unknown } | null
+    if (typeof body?.directory !== 'string' || !body.directory.trim()) {
+      return c.json({ error: 'a backup directory is required' }, 400)
+    }
+    const previous = (await runtime.backups.directory?.()) ?? ''
+    try {
+      const directory = await runtime.backups.setDirectory(body.directory)
+      try {
+        await caller.db.run(
+          `INSERT INTO instance_settings (id, backup_dir, updated_at) VALUES ('instance', ?1, ?2)
+           ON CONFLICT (id) DO UPDATE SET backup_dir = excluded.backup_dir, updated_at = excluded.updated_at`,
+          [directory, new Date().toISOString()],
+        )
+      } catch (error) {
+        if (previous) await runtime.backups.setDirectory(previous)
+        throw error
+      }
+      await record(caller.db, {
+        actorId: caller.user.id,
+        action: 'backup.configure',
+        targetType: 'backup',
+        data: { directory },
+      })
+      return c.json({ mode: 'file', directory, backups: await runtime.backups.list() })
+    } catch (error) {
+      const known = knownBackupFailure(error)
+      if (known) return c.json({ error: known }, 422)
+      logError('backup.configure.failed', { error })
+      return c.json({ error: 'the backup directory could not be used' }, 500)
+    }
   })
 
   routes.post('/backups', async (c) => {

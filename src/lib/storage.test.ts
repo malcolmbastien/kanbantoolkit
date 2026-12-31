@@ -25,7 +25,7 @@ describe('the storage the workspace lives in', () => {
     data.clear()
     throwing = false
     silent = false
-    useStorageStatus.setState({ failed: false, persisted: null, usage: null, quota: null })
+    useStorageStatus.setState({ failed: false, usage: null, quota: null })
   })
 
   it('knows a write landed, and never claims one did when it threw', () => {

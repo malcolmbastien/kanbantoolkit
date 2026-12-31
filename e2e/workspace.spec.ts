@@ -383,6 +383,17 @@ test('the exported file is the workspace, and importing it into a clean origin r
   }
 })
 
+test('workspace data keeps storage figures without browser persistence controls', async ({ page }) => {
+  await openBoard(page)
+  await openWorkspace(page)
+  const panel = page.locator('[data-workspace-data]')
+  await expect(panel.locator('[data-storage-figures]')).toContainText('Storage used')
+  await expect(panel.locator('[data-storage-figures]')).toContainText('Quota')
+  await expect(panel).not.toContainText('Persistence')
+  await expect(panel).not.toContainText('May evict')
+  await expect(panel).not.toContainText('Ask the browser to keep it')
+})
+
 test('a file that is not a workspace is refused, and changes nothing', async ({ page }) => {
   await openBoard(page)
   await openWorkspace(page)

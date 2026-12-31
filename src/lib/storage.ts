@@ -16,8 +16,6 @@ export interface StorageStatus {
    * that is the one storage failure that can cost somebody work; the cache failing is not.
    */
   queueFailed: boolean
-  /** Whether the browser has promised not to evict the origin. `null` until it is asked. */
-  persisted: boolean | null
   /** Bytes used, from the browser's own estimate. */
   usage: number | null
   /** Bytes available, from the browser's own estimate. */
@@ -27,14 +25,12 @@ export interface StorageStatus {
 export const useStorageStatus = create<StorageStatus>(() => ({
   failed: false,
   queueFailed: false,
-  persisted: null,
   usage: null,
   quota: null,
 }))
 
 /** The last value a write claimed to store, kept for the read-back check. */
 let lastWritten: { name: string; value: string } | null = null
-let asked = false
 
 function setFailed(failed: boolean) {
   if (useStorageStatus.getState().failed !== failed) useStorageStatus.setState({ failed })
@@ -58,7 +54,6 @@ export function guardedStorage(): StateStorage {
         localStorage.setItem(name, value)
         lastWritten = { name, value }
         setFailed(false)
-        void requestPersistence()
       } catch {
         setFailed(true)
       }
@@ -100,26 +95,6 @@ export function verifyStorage(): void {
     setFailed(!(written !== undefined && kept !== undefined && kept > written))
   } catch {
     setFailed(true)
-  }
-}
-
-/**
- * Ask the browser to keep this origin's data. Safari evicts a non-persistent origin after about a
- * week of non-use, which is a holiday erasing a workspace; this is the answer to that. Asked once,
- * after the first successful save — and again on demand, from a control, because some browsers
- * only grant it in response to a gesture.
- */
-export async function requestPersistence(force = false): Promise<void> {
-  if (asked && !force) return
-  asked = true
-  try {
-    const storage = navigator.storage
-    if (!storage) return
-    const already = (await storage.persisted?.()) ?? false
-    const granted = already || ((await storage.persist?.()) ?? false)
-    useStorageStatus.setState({ persisted: granted })
-  } catch {
-    // A browser that refuses is not an error the person can act on.
   }
 }
 

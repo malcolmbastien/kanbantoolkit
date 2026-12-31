@@ -187,6 +187,7 @@ describe('the provider registry', () => {
     // A development switch is a way in, so this is not an installation waiting to be set up.
     expect(await answer.json()).toEqual({
       providers: [],
+      workspaceName: 'Kanban Toolkit',
       password: false,
       setup: false,
       mail: false,

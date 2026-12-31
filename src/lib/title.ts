@@ -39,7 +39,8 @@ export function headingFor(place: { view: ViewName; board?: string }): string {
   return said.join(' · ') || PRODUCT
 }
 
-export function titleFor(place: { view: ViewName; board?: string }): string {
+export function titleFor(place: { view: ViewName; board?: string }, workspaceName?: string | null): string {
   const heading = headingFor(place)
-  return heading === PRODUCT ? PRODUCT : `${heading} · ${PRODUCT}`
+  const product = workspaceName?.trim() || PRODUCT
+  return heading === PRODUCT ? product : `${heading} · ${product}`
 }

@@ -46,6 +46,8 @@ export function PhoneTopBar(props: TopBarProps) {
   const maySettings = may('board.settings')
   const coarse = useCoarsePointer()
   const user = useAuth((state) => state.user)
+  const workspaceName = useAuth((state) => state.workspaceName)
+  const brandName = workspaceName?.trim() || 'Kanban Toolkit'
   const accountOffered = useAccountOffered()
   const syncNotice = useSyncNotice()
   const importNotice = useImportNoticeShown()
@@ -118,7 +120,7 @@ export function PhoneTopBar(props: TopBarProps) {
         <button
           type="button"
           onClick={onGoToBoards}
-          aria-label="Kanban Toolkit"
+          aria-label={brandName === 'Kanban Toolkit' ? 'Kanban Toolkit' : `${brandName} · Kanban Toolkit`}
           title="Workspace home"
           className={cn(ICON_BUTTON, (showBoards || showToday || showFiles || showAdmin) && 'bg-surface')}
         >
@@ -130,7 +132,9 @@ export function PhoneTopBar(props: TopBarProps) {
             <BoardPicker boards={boards} boardId={boardId} onSelect={onSelectBoard} disabled={editMode} />
           </nav>
         ) : (
-          <span className="min-w-0 flex-1 truncate px-1 text-title font-semibold tracking-tight text-slate-900">Kanban Toolkit</span>
+          <span className="min-w-0 flex-1 truncate px-1 text-title font-semibold tracking-tight text-slate-900">
+            {brandName}
+          </span>
         )}
 
         {workingBoard && inEditMode ? (

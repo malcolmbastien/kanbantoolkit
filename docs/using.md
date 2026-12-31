@@ -852,7 +852,10 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   live work beneath it assigned to them is listed under the header. Selecting the Discovery group
   lists its people, each selectable, with the live options assigned to each person beneath their
   name — title and stage — and live options with nobody assigned under **Unassigned**. With an
-  initiative selected, **Open initiative** opens its full item drawer beside the map. The map pans
+  initiative selected, **Open initiative** opens its full item drawer beside the map; opening
+  another work item switches that drawer, pressing the same open action again closes it, and
+  clicking elsewhere in the Work map closes it. Those changes happen on click, not on pointer-down;
+pressing the empty canvas alone leaves both in place until the click completes. The map pans
   by left- or right-button dragging, including a right-button drag started over a node, and zooms
   by wheel, pinch or the zoom and Fit map controls. On a **program** board the Work map is
   team-level: its own initiatives connect to the live team boards delivering them and to
@@ -991,11 +994,15 @@ name and a board type.
 
 **Workspace settings → Workspace data → Export** downloads the whole workspace as JSON; **Import…** replaces it with a file, after
 a confirmation. A workspace administrator's **Workspace** tab is a two-column overview: the
-workspace name under **This workspace** and **Workspace data** with storage, quota, persistence,
+workspace name under **This workspace** and **Workspace data** with storage used, quota,
 import and export on the left; factual **At a glance** counts for boards, cards, initiatives and
-people and the three newest **Recent snapshots** with **Restore** on the right. The demo keeps its
-Snapshots and Workspace data tabs. **Board settings → Export → Export CSV** writes a board’s cards as a table. On an instance the server holds
-the same workspace, and [backup](backup.md) is the operator's copy of it.
+people and the three newest **Recent snapshots** with **Restore** on the right. Saving a new workspace
+name updates the top bar, the instance sign-in surface and the browser page title straight away,
+and survives a reload; the demo keeps **Kanban Toolkit** as its name. The demo keeps its Snapshots
+and Workspace data tabs. **Board settings → Export → Export CSV** writes a board’s cards as a table. On an instance the server holds
+the same workspace, and [backup](backup.md) is the operator's copy of it. **Workspace settings →
+Backups** names the server directory holding database copies and lets an instance administrator
+choose another path for future copies.
 
 ## What the server keeps, and what it does not
 

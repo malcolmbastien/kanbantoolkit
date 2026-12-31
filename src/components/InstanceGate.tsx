@@ -21,6 +21,8 @@ const SignInPanel = lazy(() => import('./SignInPanel').then((module) => ({ defau
  */
 export function InstanceGate({ children }: { children: React.ReactNode }) {
   const loaded = useAuth((s) => s.loaded)
+  const workspaceName = useAuth((s) => s.workspaceName)
+  const brandName = workspaceName?.trim() || 'Kanban Toolkit'
   const instance = useAuth((s) => s.instance)
   const user = useAuth((s) => s.user)
   // A door is what makes an instance a place to sign in to. A deployment with a server and *no*
@@ -64,7 +66,9 @@ export function InstanceGate({ children }: { children: React.ReactNode }) {
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-surface p-6 shadow-xl shadow-slate-200/60 sm:p-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <BrandMark className="h-9 w-9" />
-            <p className="truncate text-body font-semibold tracking-tight text-slate-900">Kanban Toolkit</p>
+            <p data-instance-name className="truncate text-body font-semibold tracking-tight text-slate-900">
+              {brandName}
+            </p>
           </div>
 
           <h1 className="mt-6 text-2xl font-semibold tracking-tight text-slate-900">Sign in to your instance</h1>

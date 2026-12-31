@@ -33,9 +33,13 @@ Daily, from cron:
 
 ### From Admin
 
-**Workspace settings → Backups** takes the same copy, in `BACKUP_DIR` (beside the database by default), and lists
-the files with their size and time. **Download** saves one; **Restore from a file** verifies an
-uploaded database and stages it. It does **not** replace the live file while connections are open.
+**Workspace settings → Backups** takes the same copy and lists the files with their size and time.
+The panel states the directory on the server where copies are saved — `BACKUP_DIR` beside the
+database by default — and lets an instance administrator choose another path. The chosen path is
+resolved on the server, created if needed and remembered in the database for later restarts; it
+applies to new copies, while files already written stay where they were. **Download** saves one;
+**Restore from a file** verifies an uploaded database and stages it. It does **not** replace the
+live file while connections are open.
 The copy, download and verification run in a worker thread, so `/api/health` and the change feed keep
 answering while a large database is being copied or checked. The screen says what was verified and
 what to do next.

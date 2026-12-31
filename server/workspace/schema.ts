@@ -213,5 +213,9 @@ export const WORKSPACE_SCHEMA = 1
  *
  * 75 makes General a built-in category every workspace has, and moves boards without a category
  * (or with a removed one) under it, replacing the virtual Uncategorized placeholder.
+ *
+ * 76 adds `instance_settings.backup_dir`: the administrator's chosen backup directory. A database
+ * without it cannot remember a path chosen from Backups, so it is refused rather than silently
+ * resetting the directory to the default on every restart.
  */
-export const REQUIRED_SCHEMA = 75
+export const REQUIRED_SCHEMA = 76

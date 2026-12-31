@@ -602,12 +602,18 @@ test('team Work map follows live cross-team dependency chains and keeps unassign
   )
   await expect(identityInspector.locator('[data-workmap-dependency-row="ext-nova-security"]')).toContainText('Security review')
 
-  // A related local item can be opened directly from the blocker inspector.
-  await identityInspector.locator('[data-workmap-open-source="work:init-signup-redesign"]').click()
+  // A related local item opens from the blocker inspector; the same button toggles it closed,
+  // and a press elsewhere in the inspector also dismisses the drawer.
+  const openSource = identityInspector.locator('[data-workmap-open-source="work:init-signup-redesign"]')
+  await openSource.click()
   let panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
   await expect(panel).toHaveAttribute('aria-label', 'Card details: Signup redesign')
-  await panel.getByRole('button', { name: 'Close' }).click()
+  await openSource.click()
+  await expect(panel).toHaveCount(0)
+  await openSource.click()
+  await expect(panel).toBeVisible()
+  await identityInspector.getByText('External dependency', { exact: true }).click()
   await expect(panel).toHaveCount(0)
 
   // Following the chain to the unassigned blocker shows its full details and open actions.
@@ -744,16 +750,40 @@ test('a Program Work map connects teams to the program’s own initiatives, neve
   await expect(dependencyInspector.locator('[data-program-dependency-source-item="st-payment-retries"]')).toContainText(
     'Payment retries on soft decline',
   )
+  const waitingWork = dependencyInspector.locator('[data-program-dependency-source-item="st-payment-retries"]')
   const blockingWork = dependencyInspector.locator('[data-program-dependency-blocker-item="init-identity"]')
   await expect(blockingWork).toContainText('Identity platform')
-  await blockingWork.click()
+  await waitingWork.click()
   const dependencyPanel = page.locator('[data-item-panel]')
+  await expect(dependencyPanel).toBeVisible()
+  await expect(dependencyPanel).toHaveAttribute('aria-label', 'Card details: Payment retries on soft decline')
+  // Pressing another work item switches the open drawer instead of closing it first.
+  await blockingWork.click()
   await expect(dependencyPanel).toBeVisible()
   await expect(dependencyPanel).toHaveAttribute('aria-label', 'Card details: Identity platform')
   await expect(dependencyPanel.locator('[data-panel-offboard]')).toBeVisible()
-  await dependencyPanel.getByRole('button', { name: 'Close' }).click()
+  // Pressing the same work item again dismisses the drawer.
+  await blockingWork.click()
+  await expect(dependencyPanel).toHaveCount(0)
+  // Pressing elsewhere in the team-dependency sidebar dismisses the drawer too.
+  await waitingWork.click()
+  await expect(dependencyPanel).toBeVisible()
+  await dependencyInspector.getByText('Team dependency', { exact: true }).click()
   await expect(dependencyPanel).toHaveCount(0)
   await expect(dependencyInspector).toBeVisible()
+
+  // Pressing the empty canvas changes nothing on the way down; one click clears both panels.
+  await waitingWork.click()
+  await expect(dependencyPanel).toBeVisible()
+  const canvas = workmap.locator('[data-workmap-canvas]')
+  const canvasBox = (await canvas.boundingBox())!
+  await page.mouse.move(canvasBox.x + 12, canvasBox.y + 12)
+  await page.mouse.down()
+  await expect(dependencyPanel).toBeVisible()
+  await expect(dependencyInspector).toBeVisible()
+  await page.mouse.up()
+  await expect(dependencyPanel).toHaveCount(0)
+  await expect(dependencyInspector).toHaveCount(0)
 
   // A team inspector names the program initiative it serves and the team dependency chain.
   await atlas.click()

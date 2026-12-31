@@ -265,6 +265,10 @@ export default function App() {
         target?.closest('[data-detail-dial]') ||
         target?.closest('[data-detail-menu]') ||
         target?.closest('[data-connections-toggle]') ||
+        // The Work map completes its own click actions — switching or toggling the drawer for open
+        // actions, or dismissing it alongside a map selection or empty-canvas click — so a press
+        // never closes one panel before the map's click can close or change the other.
+        target?.closest('[data-workmap]') ||
         target?.closest('[data-board-actions]') ||
         target?.closest('[data-timeline-controls]') ||
         // How a finger reaches another column — the strip, a column's header, the flow's — so a

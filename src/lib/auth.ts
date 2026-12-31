@@ -27,6 +27,8 @@ export interface AuthUser {
 
 export interface AuthState {
   providers: AuthProvider[]
+  /** The workspace's own name, when an instance answered. Null on the browser-only demo. */
+  workspaceName: string | null
   user: AuthUser | null
   /** Which transport the live feed uses here: a socket where the deployment has one, else polling. */
   live: 'socket' | 'poll'
@@ -51,6 +53,7 @@ export interface AuthState {
 
 const NONE: AuthState = {
   providers: [],
+  workspaceName: null,
   user: null,
   live: 'poll',
   dev: false,
@@ -83,6 +86,7 @@ async function read<T>(path: string): Promise<T | null> {
 export async function loadAuth(): Promise<AuthState> {
   const offered = await read<{
     providers?: AuthProvider[]
+    workspaceName?: string | null
     dev?: boolean
     password?: boolean
     setup?: boolean
@@ -105,6 +109,10 @@ export async function loadAuth(): Promise<AuthState> {
 
   const next: AuthState = {
     providers: offered.providers,
+    workspaceName:
+      typeof offered.workspaceName === 'string' && offered.workspaceName.trim()
+        ? offered.workspaceName.trim()
+        : null,
     live: session?.live === 'socket' ? 'socket' : 'poll',
     user: session?.user
       ? {

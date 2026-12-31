@@ -44,11 +44,16 @@ test('the workspace has a name and an end, and no bill at all', async ({ page })
   const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'This workspace' }) })
 
   // The name is the administrator's to set, and the server is what remembers it.
+  await expect(panel).toContainText('shown in the top bar and page title')
   await panel.getByLabel('Name').fill('Atlas Delivery')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(panel.getByText('Saved.')).toBeVisible()
+  // The rename lands immediately in the shell and the tab, and survives a reload.
+  await expect(page.locator('[data-top-bar]')).toContainText('Atlas Delivery')
+  await expect.poll(() => page.title()).toBe('Workspace settings · Atlas Delivery')
   await page.reload()
   await openAdmin(page)
+  await expect(page.locator('[data-top-bar]')).toContainText('Atlas Delivery')
   await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'This workspace' }) }).getByLabel('Name')).toHaveValue('Atlas Delivery')
 
   // Nothing is sold, so there is nothing to bill: no owner, no address, no plan (task 166).

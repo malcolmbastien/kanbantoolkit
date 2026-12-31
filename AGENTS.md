@@ -424,7 +424,10 @@ task-master list            # terminal 2
   edges (dashes stay reserved for Discovery), with no
   people, assignees or person nodes in map, list or inspector; selecting a team dependency names
   its source/target teams, program initiative, waiting work and blocking work, and each work item
-  opens in the normal drawer. Nothing on either map writes work.
+  opens in the normal drawer. Work map open actions switch the card drawer to another item,
+  clicking the same action again dismisses it, and clicking elsewhere in the Work map dismisses
+  it while leaving the map and selection in place. Work map selection and drawer changes happen
+  together on click, never on pointer-down. Nothing on either map writes work.
 - **At Mini on a wide window the top-level columns share the board width equally.** The cards
   flows, discovery flow, initiatives flow and dependency workflow use `minmax(max-content, 1fr)`
   tracks at Mini, so every delivery flow's Committed / In Progress / Done columns line up down the board and tiles
@@ -969,7 +972,14 @@ task-master list            # terminal 2
   anywhere, and while a board is the surface it also lists that board's views from `boardViews`
   (Discovery and Delivery flows included), omitting them on workspace views;
   Today and Files wear the same tinted canvas, kind badges and reading cells; Today's High
-  Priority pulse tile wears a soft warm accent, never the red Overdue/Blocked warning surface, and
+  Priority pulse tile wears a soft warm accent, never the red Overdue/Blocked warning surface.
+  The workspace name is public to the signed-in shell and sign-in gate: it replaces the top-bar brand
+  label, the phone workspace label, the instance gate name and the browser title suffix, falling back
+  to Kanban Toolkit on the browser-only demo. Saving a new name updates both `workspace` and
+  `workspaces`, the shell and title immediately, and must not re-trigger the account workspace load
+  (the store subscribes only when the auth user object changes). Backups in Workspace settings show
+  the server backup directory, let an instance admin choose another path persisted in
+  `instance_settings.backup_dir`, and apply it to future copies without moving existing files.
   Workspace settings opens with the Workspace tab's two-column overview (This workspace and Workspace data;
   At a glance counts and Recent snapshots) while keeping its permitted tabs. Attribution rides
   `POST`/`DELETE /api/workspace/objectives/:objectiveId/initiatives/:itemId` (`item.attribute`)

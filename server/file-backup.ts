@@ -8,7 +8,9 @@
  * work on the request's thread.
  */
 
-import { basename, dirname, join } from 'node:path'
+import { mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import type { BackupAnswer, BackupWork } from './backup-worker.ts'
 import type { BackupFile, BackupRuntime, RestoreStage } from './runtime'
@@ -50,13 +52,33 @@ function run<T>(work: BackupWork): Promise<T> {
   })
 }
 
+/** Resolve a person-entered server path, expanding a leading `~` and refusing an empty or NUL path. */
+function resolveDirectory(value: string): string {
+  const trimmed = value.trim()
+  if (!trimmed) throw new Error('a backup directory is required')
+  if (trimmed.includes('\0')) throw new Error('that backup directory is not valid')
+  const expanded = trimmed === '~' ? homedir() : trimmed.startsWith('~/') ? join(homedir(), trimmed.slice(2)) : trimmed
+  return resolve(expanded)
+}
+
 /** A filesystem-backed `BackupRuntime` for a database at `path`. */
-export function fileBackups(path: string): BackupRuntime {
-  const directory = process.env.BACKUP_DIR ?? join(dirname(path), 'backups')
+export function fileBackups(path: string, storedDirectory?: string | null): BackupRuntime {
+  let directory = resolveDirectory(
+    storedDirectory?.trim() || process.env.BACKUP_DIR || join(dirname(path), 'backups'),
+  )
   const keepDays = Number(process.env.BACKUP_KEEP_DAYS ?? 30) || 30
   const named = (name: string) => NAME.test(name) && basename(name) === name
 
   return {
+    directory() {
+      return directory
+    },
+    setDirectory(next: string) {
+      const target = resolveDirectory(next)
+      mkdirSync(target, { recursive: true })
+      directory = target
+      return directory
+    },
     create(now = new Date()) {
       return run<BackupFile>({ op: 'create', path, directory, keepDays, now: now.getTime() })
     },

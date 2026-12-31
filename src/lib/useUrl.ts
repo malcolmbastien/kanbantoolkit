@@ -7,6 +7,7 @@ import { DEFAULT_TIMELINE_SCALE } from '@/domain/timelineScale'
 import { DEFAULT_TIMELINE_COLUMNS, EMPTY_TIMELINE_FILTERS } from '@/domain/timelineViewConfig'
 import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE, placeFromQuery, urlQuery, viewOf, type Place } from './url'
 import { titleFor } from './title'
+import { useAuth } from './auth'
 
 /**
  * The URL, read and written.
@@ -64,11 +65,15 @@ export function useUrl() {
   const boardSearch = useStore((s) => s.boardSearch)
   // The document's name, derived the same way the URL is: the board and the view. The open card
   // is deliberately not read here — opening a drawer must not rename the page.
+  const workspaceName = useAuth((s) => s.workspaceName)
   const title = useStore((s) =>
-    titleFor({
-      view: viewOf(s),
-      board: s.boards.find((b) => b.id === s.boardId)?.name,
-    }),
+    titleFor(
+      {
+        view: viewOf(s),
+        board: s.boards.find((b) => b.id === s.boardId)?.name,
+      },
+      workspaceName,
+    ),
   )
 
   useEffect(() => {

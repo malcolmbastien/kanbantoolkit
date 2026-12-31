@@ -124,6 +124,10 @@ export function workspaceMembersRoutes(runtime: Runtime) {
               ON CONFLICT (id) DO UPDATE SET name = excluded.name`,
         params: [WORKSPACE_ID, name],
       },
+      {
+        sql: 'UPDATE workspaces SET name = ?1 WHERE id = ?2',
+        params: [name, WORKSPACE_ID],
+      },
       statement({
         actorId: caller.user.id,
         action: 'workspace.settings',

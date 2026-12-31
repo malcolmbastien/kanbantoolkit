@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -89,7 +89,7 @@ async function world(withFiles: boolean | string) {
       body: JSON.stringify({ email: 'ada@example.com' }),
     }),
   )
-  return { request, signed, live, backups }
+  return { request, signed, live, backups, db }
 }
 
 describe('backups from Admin', () => {
@@ -103,6 +103,37 @@ describe('backups from Admin', () => {
     const create = await request('/api/admin/backups', { method: 'POST', headers: { cookie: signed } })
     expect(create.status).toBe(409)
     expect(await create.json()).toMatchObject({ code: 'provider_backup' })
+  })
+
+  it('reports the backup directory and saves a chosen path', async () => {
+    const { request, signed, db } = await world(true)
+    const before = (await (await request('/api/admin/backups', { headers: { cookie: signed } })).json()) as {
+      directory: string
+    }
+    expect(before.directory).toBe(join(scratch!, 'backups'))
+
+    const chosen = join(scratch!, 'chosen-backups')
+    const changed = await request('/api/admin/backups', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie: signed },
+      body: JSON.stringify({ directory: chosen }),
+    })
+    expect(changed.status).toBe(200)
+    expect(await changed.json()).toMatchObject({ mode: 'file', directory: chosen, backups: [] })
+    expect(await db.get("SELECT backup_dir FROM instance_settings WHERE id = 'instance'")).toEqual({
+      backup_dir: chosen,
+    })
+
+    const copy = (await (await request('/api/admin/backups', { method: 'POST', headers: { cookie: signed } })).json()) as {
+      name: string
+    }
+    expect(existsSync(join(chosen, copy.name))).toBe(true)
+    const listed = (await (await request('/api/admin/backups', { headers: { cookie: signed } })).json()) as {
+      directory: string
+      backups: Array<{ name: string }>
+    }
+    expect(listed.directory).toBe(chosen)
+    expect(listed.backups.map((entry) => entry.name)).toEqual([copy.name])
   })
 
   it('takes, lists, downloads and verifies a file copy', async () => {

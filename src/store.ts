@@ -2620,15 +2620,32 @@ export const useStore = create<Store>()(
         // person is on (a board, the workspace, the timeline) keeps showing, now fed by the
         // imported data. Focus-like state (selection, filters, drafting, settling) resets.
         const s = get()
+        // An empty workspace has nothing else to show, so it says so on the board list — unless a
+        // non-board surface (Workspace settings, Today, Files) was the place being refreshed.
+        const empty = boards.length === 0
+        const nonBoard = s.showAdmin || s.showToday || s.showFiles
+        // A reloaded card URL opened its item before the account workspace arrived; keep that
+        // drawer when the item is still in the workspace rather than closing it on adoption.
+        const incomingItems = Array.isArray(data.items) ? (data.items as Item[]) : []
+        const keptItem = s.selectedItemId && incomingItems.some((item) => item.id === s.selectedItemId) ? s.selectedItemId : null
         const view = {
           ...initialView,
+          selectedItemId: keptItem,
+          itemPanelBoardId: keptItem ? s.itemPanelBoardId : undefined,
+          panelTab: keptItem ? s.panelTab : 'overview',
           showDashboard: s.showDashboard,
           showTimeline: s.showTimeline,
           showArchive: s.showArchive,
-          // An empty workspace has nothing else to show, so it says so on the board list.
-          showBoards: boards.length === 0 ? true : s.showBoards,
-          showToday: boards.length === 0 ? false : s.showToday,
-          showFiles: boards.length === 0 ? false : s.showFiles,
+          showBoards: empty && !nonBoard ? true : s.showBoards,
+          showToday: empty ? false : s.showToday,
+          showFiles: empty ? false : s.showFiles,
+          showMetrics: s.showMetrics,
+          showPlanning: s.showPlanning,
+          showWorkMap: s.showWorkMap,
+          showDiscovery: s.showDiscovery,
+          showEndToEnd: s.showEndToEnd,
+          showSearch: s.showSearch,
+          showAdmin: s.showAdmin,
           showMyWork: s.showMyWork,
         }
         set({ ...view, ...data, boardId } as Partial<Store>)
@@ -4740,7 +4757,10 @@ if (typeof window !== 'undefined') {
 }
 
 // Signing in is what makes a held change sendable at all, and what makes a change elsewhere visible.
-useAuth.subscribe((state) => {
+useAuth.subscribe((state, previous) => {
+  // Only the person signing in or out changes which workspace this is; a rename or another auth
+  // reading (the workspace name in the shell) must not re-read and re-import the workspace.
+  if (state.user === previous.user) return
   if (state.user) {
     const userId = state.user.id
     // What the account holds, once the queue has moved: adopting before the flush would write over

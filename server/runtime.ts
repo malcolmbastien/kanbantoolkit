@@ -37,6 +37,10 @@ export interface BackupRuntime {
   read(name: string): Uint8Array | undefined | Promise<Uint8Array | undefined>
   /** Verify an uploaded database and put it aside for the next boot. It does not replace live. */
   stageRestore(bytes: Uint8Array): RestoreStage | Promise<RestoreStage>
+  /** Where file copies are written, when this runtime can report it. */
+  directory?(): string | Promise<string>
+  /** Choose the directory for future copies, returning the resolved path. */
+  setDirectory?(path: string): string | Promise<string>
 }
 
 export interface Runtime {

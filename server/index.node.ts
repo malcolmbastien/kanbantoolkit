@@ -167,7 +167,14 @@ for (const job of JOBS) {
  * containers on three machines can be told apart by curling them, rather than by remembering.
  */
 const version = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string }).version
-const backups = databasePath === ':memory:' ? undefined : fileBackups(databasePath)
+const backupSetting =
+  databasePath === ':memory:'
+    ? undefined
+    : (await db.get<{ backup_dir: string | null }>(
+        'SELECT backup_dir FROM instance_settings WHERE id = ?1',
+        ['instance'],
+      ))?.backup_dir
+const backups = databasePath === ':memory:' ? undefined : fileBackups(databasePath, backupSetting)
 
 /**
  * A card's files, when the operator named a bucket (`S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`,

@@ -429,3 +429,53 @@ people.
 - **THEN** that item opens in the normal drawer with its off-board notice when it lives on a team board
 - **AND** closing the drawer leaves the Program Work map and dependency inspector in place
 - **AND** no individual person, assignee or avatar appears in the Program Work map reading
+
+### Requirement: Work map open actions switch, toggle and dismiss the card drawer
+
+From a team or Program Work map inspector, pressing an open action for another item SHALL switch the
+open card drawer to that item without first closing it. Pressing the same open action while that item
+is already open SHALL dismiss the card drawer. Pressing anywhere else in the Work map inspector
+SHALL dismiss the card drawer while leaving the Work map and its selection in place.
+
+#### Scenario: Switching work items
+
+- **WHEN** a person opens one work item from a Work map inspector and then presses an open action for another
+- **THEN** the card drawer stays open on the second item
+
+#### Scenario: Pressing the same work item again
+
+- **WHEN** a person presses the open action for the work item already shown in the card drawer
+- **THEN** the card drawer dismisses
+
+#### Scenario: Pressing elsewhere in the inspector
+
+- **WHEN** a card drawer is open beside a Work map inspector and the person presses empty or non-action space in that inspector
+- **THEN** the card drawer dismisses
+- **AND** the Work map and inspector remain in place
+
+### Requirement: Work map panel and selection changes complete on click
+
+The Work map SHALL clear or change map selection and dismiss the card drawer in the same completed
+click. Pointer-down alone SHALL change neither panel.
+
+#### Scenario: Pressing and releasing the empty canvas
+
+- **WHEN** a person presses the Work map canvas while a card drawer and a team-dependency selection are open
+- **THEN** both panels remain in place while the pointer is down
+- **AND** releasing the click clears the map selection and dismisses the card drawer together
+
+#### Scenario: Clicking another Work map control
+
+- **WHEN** a person clicks a Work map control or inspector control that is not a work-item open action while a card drawer is open
+- **THEN** the card drawer dismisses on that click
+- **AND** pointer-down alone changes nothing
+
+### Requirement: Work map open actions act on click
+
+Pressing a Work map work-item open action on pointer-down SHALL change nothing; completing its
+click SHALL switch the card drawer to another work item or dismiss it when the same item is open.
+
+#### Scenario: Work-item open actions switch or toggle
+
+- **WHEN** a person clicks an open action for another work item, or for the same work item
+- **THEN** the card drawer switches to the other item or dismisses, respectively

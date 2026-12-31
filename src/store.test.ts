@@ -5093,13 +5093,20 @@ describe('workspace import', () => {
     expect(s().boardId).toBe('bx')
     expect(s().selectedItemId).toBeNull()
     expect(s().editMode).toBe(false)
-    // Whatever surface the import was started from keeps showing.
-    s().setBoards(true)
-    s().importWorkspace(
-      { boards: [{ id: 'bx', name: 'Imported again', band: 'team', description: '' }], lanes: [], items: [], placements: [], issueTypes: [] },
-      PERSIST_VERSION,
-    )
-    expect(s().showBoards).toBe(true)
+    // Whatever surface the import was started from keeps showing, including views the old
+    // preservation list forgot (Admin, Work map, Planning, Flow, Discovery, Search).
+    const imported = {
+      boards: [{ id: 'bx', name: 'Imported again', band: 'team', description: '' }],
+      lanes: [],
+      items: [],
+      placements: [],
+      issueTypes: [],
+    }
+    for (const view of ['boards', 'today', 'files', 'admin', 'dashboard', 'timeline', 'archive', 'planning', 'flow', 'workmap', 'discovery', 'end-to-end', 'search'] as const) {
+      s().setView(view)
+      s().importWorkspace(imported, PERSIST_VERSION)
+      expect(viewOf(s()), `the ${view} view survives an account refresh`).toBe(view)
+    }
   })
 
   it('restores the vocabulary a migrated file lost, including the Initiative type', () => {

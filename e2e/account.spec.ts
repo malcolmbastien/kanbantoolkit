@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { addCardTo, openInstanceBoard, signInOnInstance } from './support'
+import { addCardTo, chooseBoardView, openInstanceBoard, signInOnInstance } from './support'
 
 // These tests share one instance and its database, and each builds on what the one before made:
 // one account, one board, the cards on it. Run them in order so a rename in one is never a surprise
@@ -554,4 +554,42 @@ test('Admin leaves the board, and the profile stays at the right of the bar', as
 
   await page.getByTitle('Workspace home').click()
   await expect(page.getByRole('heading', { name: 'Workspace Home' })).toBeVisible()
+})
+
+test('a browser refresh keeps the place on an instance', async ({ page }) => {
+  await boardOpen(page)
+  await addCardTo(page, 'Committed')
+  // The board itself keeps its URL through a reload.
+  const boardUrl = new URL(page.url())
+  expect(boardUrl.searchParams.get('board')).toBeTruthy()
+  await page.reload()
+  await expect(page.locator('[data-workflow="cards"]')).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('board')).toBe(boardUrl.searchParams.get('board'))
+
+  // A secondary view on the board survives the server workspace reload too.
+  await chooseBoardView(page, 'Dashboard')
+  await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('dashboard')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('view')).toBe('dashboard')
+
+  // A card deep link reopens the same card after the server workspace arrives.
+  await page.goto(`${SELF_HOSTED}/app?board=${boardUrl.searchParams.get('board')}`)
+  const card = page.locator('[data-workflow="cards"] [data-card-id]').first()
+  await expect(card).toBeVisible()
+  await card.click()
+  const chipId = await card.getAttribute('data-card-id')
+  await expect(page.locator('[data-item-panel]')).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('item')).toBe(chipId)
+  await page.reload()
+  await expect(page.locator('[data-item-panel]')).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('item')).toBe(chipId)
+  await page.locator('[data-item-panel]').getByRole('button', { name: 'Close' }).click()
+
+  // Workspace settings is not rewritten to the board on refresh.
+  await page.goto(`${SELF_HOSTED}/app?view=admin`)
+  await expect(page.getByRole('heading', { name: 'Workspace settings', level: 1 })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Workspace settings', level: 1 })).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('view')).toBe('admin')
 })

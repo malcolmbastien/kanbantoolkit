@@ -28,7 +28,7 @@ describe('where the workspace lives', () => {
   beforeEach(() => {
     data.clear()
     throwing = false
-    useStorageStatus.setState({ failed: false, persisted: null, usage: null, quota: null })
+    useStorageStatus.setState({ failed: false, usage: null, quota: null })
     useTabSync.setState({ stale: false })
   })
 

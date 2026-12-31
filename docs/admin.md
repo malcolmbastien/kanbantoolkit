@@ -535,11 +535,11 @@ Workspace settings
 ├── Invitations       pending / accepted / expired / revoked, copy link, revoke
 ├── Audit log         export the trail as a file
 ├── Webhooks          endpoints, events, signing secrets and deliveries
-├── Backups           take, download, verify and stage a copy of the database
+├── Backups           show or choose the server backup folder, take, download, verify and stage a copy
 ├── Health            schema, database, release, accounts and the client-error inbox
 ├── Directory         SCIM provisioning
 ├── Snapshots         the browser's copies, and the demo reset
-├── Workspace data    export, import a workspace, import a board, and what the browser keeps
+├── Workspace data    export, import a workspace, import a board, and its storage figures
 └── Danger            delete this workspace
 ```
 

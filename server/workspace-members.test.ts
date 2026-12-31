@@ -78,6 +78,20 @@ describe('workspace members', () => {
     expect(body.members.map((member) => `${member.name}:${member.role}`).sort()).toEqual(['Ada:admin', 'Grace:editor'])
   })
 
+  it('renames the workspace on both rows and publishes it to the client', async () => {
+    const { request, adaCookie, db } = await world()
+    const renamed = await request('/api/admin/workspace', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie: adaCookie },
+      body: JSON.stringify({ name: 'Atlas Delivery' }),
+    })
+    expect(renamed.status).toBe(204)
+    expect(await db.get("SELECT name FROM workspace WHERE id = 'workspace'")).toEqual({ name: 'Atlas Delivery' })
+    expect(await db.get("SELECT name FROM workspaces WHERE id = 'workspace'")).toEqual({ name: 'Atlas Delivery' })
+    const providers = (await (await request('/api/auth/providers')).json()) as { workspaceName: string }
+    expect(providers.workspaceName).toBe('Atlas Delivery')
+  })
+
   it('changes a role, and removes somebody, effective on the next request', async () => {
     const { request, adaCookie, graceCookie, id } = await world()
     const grace = await id('grace@example.com')

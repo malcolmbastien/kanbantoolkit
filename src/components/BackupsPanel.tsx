@@ -38,24 +38,39 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 export function BackupsPanel() {
   const [mode, setMode] = useState<'file' | 'provider' | undefined>()
   const [backups, setBackups] = useState<BackupFileView[]>([])
+  const [directory, setDirectory] = useState<string | undefined>()
+  const [directoryDraft, setDirectoryDraft] = useState('')
   const [error, setError] = useState<string | undefined>()
   const [notice, setNotice] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
-  const load = async () => {
-    const body = await json<{ mode: 'file' | 'provider'; backups: BackupFileView[] }>('/api/admin/backups')
+  const [directorySaved, setDirectorySaved] = useState(false)
+
+  const load = async (syncDirectory = false) => {
+    const body = await json<{ mode: 'file' | 'provider'; directory?: string; backups: BackupFileView[] }>(
+      '/api/admin/backups',
+    )
     setMode(body.mode)
     setBackups(body.backups)
+    if (body.directory !== undefined) {
+      setDirectory(body.directory)
+      if (syncDirectory) setDirectoryDraft(body.directory)
+    }
+    setDirectorySaved(false)
   }
 
   useEffect(() => {
     let live = true
-    void json<{ mode: 'file' | 'provider'; backups: BackupFileView[] }>('/api/admin/backups')
+    void json<{ mode: 'file' | 'provider'; directory?: string; backups: BackupFileView[] }>('/api/admin/backups')
       .then((body) => {
         if (!live) return
         setMode(body.mode)
         setBackups(body.backups)
+        if (body.directory !== undefined) {
+          setDirectory(body.directory)
+          setDirectoryDraft(body.directory)
+        }
       })
       .catch((reason: unknown) => {
         if (live) setError(reason instanceof Error ? reason.message : 'The copies could not be read.')
@@ -82,7 +97,25 @@ export function BackupsPanel() {
     act(async () => {
       const copy = await json<BackupFileView>('/api/admin/backups', { method: 'POST', body: '{}' })
       await load()
-      setNotice(`Copy taken: ${copy.name} (${size(copy.bytes)}).`)
+      setNotice(`Copy taken: ${copy.name} (${size(copy.bytes)})${directory ? ` in ${directory}` : ''}.`)
+    })
+
+  const saveDirectory = () =>
+    act(async () => {
+      const body = await json<{
+        mode: 'file' | 'provider'
+        directory?: string
+        backups: BackupFileView[]
+      }>('/api/admin/backups', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ directory: directoryDraft }),
+      })
+      setDirectory(body.directory)
+      setDirectoryDraft(body.directory ?? '')
+      setBackups(body.backups)
+      setDirectorySaved(true)
+      setNotice(`New copies will be saved in ${body.directory}.`)
     })
 
   const restore = (file: File) =>
@@ -125,6 +158,43 @@ export function BackupsPanel() {
               verifies an uploaded file, stages it, and applies it on the next restart with{' '}
               <code>RESTORE_CONFIRM=yes</code>.
             </p>
+
+            <div
+              data-backup-directory
+              className="mt-3 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5"
+            >
+              <label className="block text-micro font-semibold uppercase tracking-wide text-slate-500">
+                Backup directory on the server
+                <input
+                  data-backup-directory-input
+                  value={directoryDraft}
+                  onChange={(event) => {
+                    setDirectoryDraft(event.target.value)
+                    setDirectorySaved(false)
+                  }}
+                  aria-label="Backup directory on the server"
+                  placeholder={directory ?? 'Path on the server'}
+                  className={cn(FIELD, 'mt-1 block w-full font-mono')}
+                />
+              </label>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className={cn(BUTTON, 'bg-solid-indigo-600 text-white hover:bg-solid-indigo-500')}
+                  disabled={busy || !directoryDraft.trim() || directoryDraft.trim() === directory}
+                  onClick={() => void saveDirectory()}
+                >
+                  Save directory
+                </button>
+                <p className="min-w-0 flex-1 text-micro leading-snug text-slate-600">
+                  {directory
+                    ? `Copies are saved on this server at ${directory}. `
+                    : 'Choose a directory on the server for copies. '}
+                  Changing it affects new copies; existing files stay where they were.
+                  {directorySaved ? ' Saved.' : ''}
+                </p>
+              </div>
+            </div>
 
             <div className="mt-3 flex flex-wrap items-end gap-2">
               <label className="text-micro font-semibold uppercase tracking-wide text-slate-500">
