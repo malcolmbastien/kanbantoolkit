@@ -119,8 +119,10 @@ continuous indigo outline drawn above its header and footer inside its edge, a f
 and a deeper shadow; the 3px type cap beneath takes the frame's indigo so no type-colour sliver can
 show, and the frame stays inside the card so a column edge cannot cut it off. The single outline
 keeps the rounded corners seamless. Selection adds no marker to the strip, keeping the card's own
-elements uncluttered. On a selected wide initiative the stack sheet is hidden so it never hangs
-below or tints the rounded corners of the frame.
+elements uncluttered. A selected card uses that frame as its keyboard focus indicator instead of
+adding a second ring, and an unselected wide initiative draws focus on the rounded card face. On a
+selected wide initiative the stack sheet is hidden so it never hangs below or tints the rounded
+corners of the frame.
 
 - **Full** is the card described on this page — every field, badge and control. Its title is set at
   the title step, the largest text on the face; Summary and Compact step it down to body scale.

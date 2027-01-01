@@ -632,6 +632,9 @@ function DependencyCount({
 /** The ring a focused card wears — inside, so the board's geometry does not move. */
 const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500'
 
+/** A wide initiative puts its keyboard focus ring on the rounded card face, not the stack's wrapper. */
+const WIDE_FOCUS_RING = 'group-focus-visible:ring-2 group-focus-visible:ring-inset group-focus-visible:ring-indigo-500'
+
 /** The selection frame: one continuous outline inside the card, so its curved corners meet cleanly. */
 const SELECTED_FRAME = 'outline-[3px] outline-solid outline-offset-[-3px] outline-indigo-600'
 
@@ -738,6 +741,9 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           : '',
   )
   const selectedFocus = Boolean(selected && !boundary && !multi)
+  // A selected card already wears its indigo frame; a returned keyboard focus must not paint a
+  // second ring around it.
+  const focusRing = selectedFocus ? 'outline-none' : FOCUS_RING
   // The frame is a single outline on the card; this overlay adds only the faint wash, so its
   // curve cannot leave a seam against the border at the corners.
   const selectedWash = (radius: string) =>
@@ -1196,7 +1202,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           className={cn(
             '@container group relative flex w-full flex-col pb-1.5 text-left',
             settleCls,
-            FOCUS_RING,
+            'outline-none',
             draggable && !locked && !inert && LIFTABLE,
             locked || inert ? 'cursor-default' : 'cursor-pointer',
             selectedFocus ? 'z-10' : selectionCls,
@@ -1225,6 +1231,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
               cardEdges,
               blockedWashCls,
               initiativeCardHover,
+              !selectedFocus && WIDE_FOCUS_RING,
               selectedFocus &&
                 cn(
                   SELECTED_FRAME,
@@ -1257,7 +1264,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           cardSurface,
           cardEdges,
           blockedWashCls,
-          FOCUS_RING,
+          focusRing,
           draggable && !locked && !inert && LIFTABLE,
           locked || inert
             ? 'cursor-default'
@@ -1353,7 +1360,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           cardSurface,
           cardEdges,
           blockedWashCls,
-          FOCUS_RING,
+          focusRing,
           draggable && !locked && !inert && LIFTABLE,
           locked || inert
             ? 'cursor-default'
@@ -1516,7 +1523,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           'relative h-6 w-6 shrink-0 rounded-md',
           settleCls,
           !wide && 'border-2',
-          FOCUS_RING,
+          focusRing,
           draggable && !locked && !inert && LIFTABLE,
           locked || inert ? 'cursor-default' : 'cursor-pointer hover:brightness-95',
           selectionCls,
@@ -1660,7 +1667,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         className={cn(
           '@container group relative flex w-full flex-col pb-1.5 text-left',
           settleCls,
-          FOCUS_RING,
+          'outline-none',
           draggable && !locked && !inert && LIFTABLE,
           locked || inert ? 'cursor-default' : 'cursor-pointer',
           selectedFocus ? 'z-10' : selectionCls,
@@ -1691,6 +1698,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             cardEdges,
             blockedWashCls,
             initiativeCardHover,
+            !selectedFocus && WIDE_FOCUS_RING,
             selectedFocus &&
               cn(
                 SELECTED_FRAME,
@@ -1928,7 +1936,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         cardSurface,
         cardEdges,
         blockedWashCls,
-        FOCUS_RING,
+        focusRing,
         draggable && !locked && !inert && LIFTABLE,
         locked || inert
           ? 'cursor-default'

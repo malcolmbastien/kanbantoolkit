@@ -309,8 +309,10 @@ task-master list            # terminal 2
   header and footer with a faint indigo wash and a deeper shadow, with the 3px cap beneath taking
   the frame's indigo so no type-colour sliver shows; there is no inner surface hairline or corner
   seam, selection adds no check marker or other element to the header strip, and the frame stays
-  inside the card so a column edge cannot clip it. A selected wide initiative hides its stack so
-  no sheet hangs below or tints its rounded corners. The tickable exit-criteria checklist stays below the footer with
+  inside the card so a column edge cannot clip it. A selected card keeps that frame as its focus
+  indicator when keyboard focus returns to it, with no second ring; an unselected wide initiative
+  draws its focus ring on the rounded card face rather than a square around the outer wrapper. A
+  selected wide initiative hides its stack so no sheet hangs below or tints its rounded corners. The tickable exit-criteria checklist stays below the footer with
   `px-1.5 pb-0.5 pt-0.5` padding and a `py-px` row. At Full a **Links (N)** section sits below the
   exit-criteria checklist with the same `px-1.5` inset: **Depends on** (must finish first, amber
   accent) then **Waiting on this** (waiting on this card, indigo accent), listing only open links;

@@ -117,6 +117,22 @@ test('nothing is offered that the board would refuse', async ({ page }) => {
   await page.getByLabel('Command palette query').fill('move to done')
   await expect(page.getByRole('button', { name: /^Move to Done/ })).toHaveCount(0)
 })
+test('dismissing the palette leaves a selected initiative with only its selection frame', async ({ page }) => {
+  await openBoard(page)
+  const card = page.locator('[data-card-id="init-billing"]')
+  await card.click()
+  await expect(page.locator('[data-item-panel]')).toBeVisible()
+  await palette(page)
+  await page.keyboard.press('Escape')
+  await expect(page.getByLabel('Command palette query')).toHaveCount(0)
+  await expect(card).toBeFocused()
+  // The outer stack wrapper draws no square focus ring; the rounded selection outline stays.
+  expect(await card.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none')
+  const face = card.locator('[data-initiative-card]')
+  await expect(face).toHaveCSS('outline-width', '3px')
+  await expect(face).toHaveCSS('outline-style', 'solid')
+})
+
 test('the palette navigates workspace places, categories and labels from anywhere', async ({ page }) => {
   await openBoard(page)
   const dialog = page.getByRole('dialog', { name: 'Command palette' })
