@@ -224,6 +224,7 @@ export function verifyBackup(path: string): BackupCheck {
     }
     if (schema < 1) throw new Error('the backup has no schema this instance can read')
     const counts = db
+      // The whole instance, by design: a backup is of everything this database holds.
       .prepare('SELECT (SELECT COUNT(*) FROM boards) AS boards, (SELECT COUNT(*) FROM items) AS items')
       .get() as unknown as Restored
     return { integrity, schema, boards: counts.boards, items: counts.items }
