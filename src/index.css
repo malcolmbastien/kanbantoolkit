@@ -508,6 +508,14 @@ body {
   animation: motion-drawer-in var(--motion-drawer) var(--motion-ease) backwards;
 }
 
+/* A handheld side panel covers the whole screen, so it is a sheet-like replacement rather than a
+   drawer beside a board: it arrives without sliding from an edge outside the viewport. */
+@media (max-width: 639.98px), (max-height: 479.98px) {
+  .motion-drawer {
+    animation: none;
+  }
+}
+
 @keyframes motion-sheet-in {
   from {
     opacity: 0;
