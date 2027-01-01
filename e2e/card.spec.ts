@@ -174,7 +174,7 @@ test('a type None card with only a priority keeps no empty header strip', async 
   await openBoard(page)
 
   // A card with type None and no status mark except its priority: the priority keeps the
-  // top-right corner, but joins the title row instead of leaving an empty 26px header above it.
+  // top-right corner, but joins the title row instead of leaving an empty 24px header above it.
   await page.locator('[data-card-id="st-signup-rebuild"]').click()
   const panel = page.locator('[data-item-panel]')
   await openOverviewDetails(panel)
@@ -355,11 +355,11 @@ test('a card type wears its soft tint and cap, and never truncates its name', as
 test('header status pills, the priority square and avatar spacing follow the Soft Tint + Cap guide', async ({ page }) => {
   await openBoard(page)
 
-  // A blocked card keeps its status pill and priority square in the 26px Full header strip.
+  // A blocked card keeps its status pill and priority square in the 24px Full header strip.
   const blocked = page.locator('[data-card-id="st-enterprise-sso"]')
   const strip = blocked.locator('[data-card-type-strip]')
   const stripBox = (await strip.boundingBox())!
-  expect(Math.round(stripBox.height), 'the Full tinted header strip is 26px tall').toBe(26)
+  expect(Math.round(stripBox.height), 'the Full tinted header strip is 24px tall').toBe(24)
   const actions = strip.locator('[data-card-header-actions]')
   await expect(actions.locator(':scope > *')).toHaveCount(2)
   const blockedPill = actions.getByText('Blocked', { exact: true })
@@ -420,11 +420,11 @@ test('the Full card header is compact and the Summary header is tighter still', 
       const cap = el.querySelector('[data-card-type-cap]')!.getBoundingClientRect()
       return { cap: Math.round(cap.height), strip: Math.round(strip.height), header: Math.round(header.height) }
     })
-  expect(await measure()).toEqual({ cap: 3, strip: 26, header: 29 })
+  expect(await measure()).toEqual({ cap: 3, strip: 24, header: 27 })
 
   await page.getByRole('radio', { name: 'Summary' }).click()
   await expect(card).toHaveAttribute('data-card-detail', 'summary')
-  expect(await measure()).toEqual({ cap: 3, strip: 24, header: 27 })
+  expect(await measure()).toEqual({ cap: 3, strip: 22, header: 25 })
 })
 
 test('Full spacing is tight, and the Summary title sits higher between header and footer', async ({ page }) => {

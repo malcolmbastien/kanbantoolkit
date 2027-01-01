@@ -65,9 +65,11 @@ A column's share of the row follows how many leaf columns sit **side by side** i
 columns adds its cells together, while a split into rows takes its widest row, because the rows
 stack in the same horizontal room. A nested split takes shares for its own cells and keeps its
 child columns inside its parent. Every leaf column keeps the detail level's minimum width — 112 px
-at Mini, 200 px at Compact, 240 px at Summary and 280 px at Full — so a card is never squeezed
+at Mini, and 280 px at Compact, Summary and Full — one shared floor so changing card detail
+never reflows the columns; a card is never squeezed
 below its reading; the columns fill 100% of the board when those floors fit the window, and the
-flow scrolls sideways only when they cannot. A folded sub-column counts as its narrow rail rather
+flow scrolls sideways only when they cannot. The board keeps a stable vertical scrollbar gutter,
+so showing or hiding the scrollbar never changes the columns' width either. A folded sub-column counts as its narrow rail rather
 than a leaf column, so folding it narrows its parent column and gives the freed width to the other
 columns; a folded row no longer sets its parent's width, the widest open row does. Expanding
 restores the share. At Mini the top-level stage columns keep their equal shares.
@@ -95,7 +97,7 @@ floating **Filters active** notice appears centered at the top of the board once
 closes; its Clear filters control is the one over the board.
 
 On Full and Summary a card with a type wears the **Soft Tint + Cap** header: a `3px` saturated
-cap in the type's colour over a tinted strip (`26px` at Full, tighter at `24px` for Summary) with
+cap in the type's colour over a tinted strip (`24px` at Full, tighter at `22px` for Summary) with
 its `15px` icon and `11px` bold uppercase name on the left, and its status and priority marks on
 the right. A chosen icon draws as chosen; without one a card type wears the default `Card` check-square
 glyph in the entry's colour. The four seeded types

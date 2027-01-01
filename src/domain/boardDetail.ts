@@ -19,15 +19,15 @@ export type BoardDetail = (typeof BOARD_DETAIL_LEVELS)[number]
 /**
  * The smallest a leaf column may be drawn at each level on a wide window.
  *
- * A column holds cards, and each level draws more of the card: a Mini tile needs only enough room
- * for a short header and a row of tiles, a Compact line needs a title and its chips, and a Full
- * card needs the width for its badges, blockers and footer to stay readable. The floor is per leaf
- * cell, so a split inherits its leaf's minimum rather than squeezing the cards inside it.
+ * Full, Summary and Compact share one floor: changing how much of a card is drawn must not
+ * reflow the board's columns. A Mini tile is a different scan of the board and keeps its own
+ * smaller tile floor. The floor is per leaf cell, so a split inherits its leaf's minimum rather
+ * than squeezing the cards inside it.
  */
 export const LEAF_MIN_WIDTH: Record<BoardDetail, number> = {
   mini: 112,
-  compact: 200,
-  summary: 240,
+  compact: 280,
+  summary: 280,
   full: 280,
 }
 

@@ -1615,11 +1615,11 @@ and existing wrapping and truncation rules SHALL stay unchanged.
 
 ### Requirement: Columns share the row by side-by-side leaf width
 
-At Compact, Summary and Full detail, a top-level column's share SHALL count only leaf columns side
-by side in it: a columns split sums its parts and a rows split takes its widest row. Every leaf
-SHALL keep its level's floor — Compact 200 px, Summary 240 px, Full 280 px. A nested split SHALL
-share by its own side-by-side leaves, gaps and border included, without clipping. Columns SHALL
-fill 100% of the board when their floors fit; otherwise the flow scrolls sideways.
+At Compact, Summary and Full, a top-level column's share SHALL count only leaf columns side by
+side: a columns split sums its parts, a rows split takes its widest row. Compact, Summary and Full
+SHALL share one 280 px leaf floor so detail changes never reflow columns; Mini keeps 112 px. A
+nested split SHALL share by its own side-by-side leaves, gaps and border, without clipping.
+Columns fill 100% of the board when floors fit; otherwise the flow scrolls sideways.
 
 #### Scenario: In Progress split into rows
 
@@ -1631,8 +1631,14 @@ fill 100% of the board when their floors fit; otherwise the flow scrolls sideway
 #### Scenario: Full cards keep their reading width
 
 - **WHEN** a board is drawn at Full on a window too narrow for every leaf's floor
-- **THEN** every leaf column keeps at least its 280 px Full floor
-- **AND** Compact and Summary keep their own smaller floors
+- **THEN** every leaf column keeps at least its 280 px shared floor
+- **AND** Compact and Summary keep the same 280 px floor
+
+#### Scenario: Changing detail keeps column widths
+
+- **WHEN** a person switches a board between Full, Summary and Compact
+- **THEN** the cards and initiatives columns keep their widths
+- **AND** Mini keeps its smaller tile floor
 
 #### Scenario: A nested split inside a column
 
@@ -1648,7 +1654,7 @@ fill 100% of the board when their floors fit; otherwise the flow scrolls sideway
 #### Scenario: A narrow window below the floors
 
 - **WHEN** the window is narrower than the summed leaf floors
-- **THEN** every leaf column keeps its detail level's minimum
+- **THEN** every leaf column keeps its detail floor
 - **AND** the flow scrolls sideways rather than squishing the columns
 
 ### Requirement: Mini columns share the window width evenly
@@ -2306,7 +2312,11 @@ are made, typing `#`, or mentions being context. An empty relationship group SHA
 
 ### Requirement: A card's type is a soft-tint header strip under a 3px cap
 
-On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header strip: 26px at Full, 24px at Summary. The strip carries its icon (chosen or default) and bold uppercase name at the left in the type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On Full its right holds one status pill and one priority square; Waiting on N stays on the parent row. Type None draws none; a lone priority on a type None Full card joins the title row.
+On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header strip: 24px at
+Full and 22px at Summary. The strip carries its icon and bold uppercase name at the left in the
+type's wash, hairline and contrast-safe ink; the name MUST NOT truncate and MAY wrap. On Full its
+right holds one status pill and one priority square; Waiting on N stays on the parent row. Type
+None draws none; a lone priority on a type None Full card joins the title row.
 
 #### Scenario: The seeded card types
 
@@ -2327,8 +2337,8 @@ On Full and Summary a typed card SHALL draw a 3px cap over a soft-tinted header 
 #### Scenario: Header heights at Full and Summary
 
 - **WHEN** the same typed card is shown at Full and then at Summary
-- **THEN** its header strip is 26px at Full and 24px at Summary
-- **AND** the 3px cap and the 20px priority square stay the same
+- **THEN** its header strip is 24px at Full and 22px at Summary
+- **AND** the 3px cap, 15px icon, label typography and 20px priority square stay the same
 - **AND** the Summary header stays slightly tighter than Full
 
 #### Scenario: A type None card and an initiative
@@ -3790,3 +3800,14 @@ SHALL finish the description without inserting a new line.
 - **WHEN** a person edits the description and clicks **Done** or presses Ctrl/Cmd+Enter
 - **THEN** the description edit finishes, the editor loses focus, and the control disappears
 - **AND** the saved description reopens with the added text
+
+### Requirement: Board scrollbars do not change column layout
+
+The board and management-board vertical scrollers SHALL reserve their scrollbar gutter so showing
+or hiding a vertical scrollbar never changes the content width or column widths.
+
+#### Scenario: Scrollbar appears or disappears
+
+- **WHEN** board content changes between overflowing the viewport vertically and fitting it
+- **THEN** the vertical scrollbar gutter stays reserved
+- **AND** the cards and initiatives columns keep the same widths

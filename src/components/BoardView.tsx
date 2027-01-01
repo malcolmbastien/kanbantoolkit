@@ -377,7 +377,7 @@ export function BoardView({
         // browser, and testable.
         style={{ overflowAnchor: 'none' }}
         data-board-scroll
-        className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto px-2 py-1.5', pan.panning ? 'cursor-grabbing select-none' : 'cursor-grab')}
+        className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto px-2 py-1.5 [scrollbar-gutter:stable]', pan.panning ? 'cursor-grabbing select-none' : 'cursor-grab')}
       >
         <div ref={contentRef} className="relative space-y-board-gap">
         {connectionsActive && (

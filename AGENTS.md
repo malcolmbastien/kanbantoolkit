@@ -242,8 +242,8 @@ task-master list            # terminal 2
   category colour into a saturated `3px` cap, a pale tinted strip background, a `1px` hairline,
   and contrast-safe label and icon tones (the four seeded types match the Soft Tint + Cap guide
   tokens: sky, slate, rose and amber). The strip carries the `15px` icon and `11px` bold uppercase
-  name on the left, wrapping rather than truncating. The strip is `26px` high at Full and `24px`
-  at Summary, keeping Summary tighter. On Full a card's right slot holds at most one
+  name on the left, wrapping rather than truncating. The strip is `24px` high at Full and `22px`
+  at Summary, keeping Summary tighter while font, icon and badge sizes stay unchanged. On Full a card's right slot holds at most one
   status pill (`Blocked` in solid rose-600 or `Unowned` in amber-100/amber-300/amber-900, or the
   first warning) and one `20px` priority square with a border matching the header tint; any
   further warnings sit in a secondary row in the body. `Waiting on N` sits on the parent row in
@@ -270,7 +270,7 @@ task-master list            # terminal 2
   padding for its type or category header strip, Full and Summary body rows, footer, exit-criteria
   checklist, a plain Compact row (both sides, with its left accent replacing the leading inset
   where present) and an external dependency card body; a card's type label, priority marks, title
-  and details align to that same edge. The Full card header strip is `26px` high and its body has
+  and details align to that same edge. The Full card header strip is `24px` high and its body has
   `4px` top/bottom padding and a `2px` vertical gap: title (`text-title` semibold), parent lineage
   with the right-aligned dependency pill, blocker callout (`px-1.5 py-1`), secondary warnings, and
   a meta row with tags and sub-task progress at the left. Its footer is a white hairline band
@@ -449,8 +449,12 @@ task-master list            # terminal 2
   floor; a long header widens its column and the flow scrolls sideways; a handheld screen keeps
   Mini's side-by-side columns. A Mini container's body is `contain: inline-size`, so nested splits
   divide the top-level column by their side-by-side leaf shares and can never widen it past its
-  stage share; their secondary queue/info controls wait so nested names stay whole. Every level keeps its own minimum leaf width (`LEAF_MIN_WIDTH` in
-  `src/domain/boardDetail.ts`: Mini 112, Compact 200, Summary 240, Full 280). At Compact, Summary
+  stage share; their secondary queue/info controls wait so nested names stay whole. Mini keeps its
+  tile leaf floor and Compact, Summary and Full share one 280px floor (`LEAF_MIN_WIDTH` in
+  `src/domain/boardDetail.ts`: Mini 112, Compact/Summary/Full 280) so changing card detail never
+  reflows column widths. The board scroller reserves its vertical scrollbar gutter
+  (`[scrollbar-gutter:stable]`) so showing or hiding the scrollbar never changes column width
+  either. At Compact, Summary
   and Full root tracks count **side-by-side** leaf columns (`widthUnitsUnder`): a split into columns
   sums its cells, a split into rows takes its widest row, and the columns fill 100% of the board
   when their floors fit — stacked rows must never add up into a giant column or wrap the board past

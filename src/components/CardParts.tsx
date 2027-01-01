@@ -205,7 +205,7 @@ export function CardHeader({
   attrs?: Record<string, string>
   /** Summary's strip is tighter than Full's; the cap stays the same. */
   size?: 'full' | 'summary'
-  /** The Full card's dense spacing: 4px inset and a 26px strip instead of 6px and 28px. */
+  /** The Full card's dense spacing: the compact 24px strip instead of 28px. */
   tight?: boolean
 }) {
   if (!label && !right) return null
@@ -233,9 +233,9 @@ export function CardHeader({
         className={cn(
           'flex w-full items-center',
           size === 'summary'
-            ? 'min-h-[24px] gap-2 px-1.5 py-0'
+            ? 'min-h-[22px] gap-2 px-1.5 py-0'
             : tight
-              ? 'min-h-[26px] gap-1.5 px-1.5 py-0'
+              ? 'min-h-[24px] gap-1.5 px-1.5 py-0'
               : 'min-h-[28px] gap-2 px-1.5 py-0.5',
           tokens ? 'justify-between border-b' : 'justify-end',
           blockedTint && 'border-rose-200 bg-rose-100',

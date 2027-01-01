@@ -476,17 +476,32 @@ test('Mini columns share the window width and line up across workflows', async (
   }
 })
 
-test('every detail level keeps its own minimum leaf column width', async ({ page }) => {
+test('card detail keeps column widths stable across Full, Summary and Compact', async ({ page }) => {
   await openBoard(page)
   await page.setViewportSize({ width: 1000, height: 900 })
   const cards = page.locator('section[data-flow-name="Cards"]')
   const root = cards.locator('[data-lane-grid]').first()
+  const cardWidths: number[][] = []
+  const initiativeWidths: number[][] = []
 
-  // The narrower window makes each level's floor bind, so the first leaf column reads that floor.
-  for (const [level, floor] of [['Full', 280], ['Summary', 240], ['Compact', 200]] as const) {
+  // The narrower window makes the shared floor bind; every card level must keep the same columns.
+  for (const level of ['Full', 'Summary', 'Compact'] as const) {
     await choose(page, level)
-    const width = await root.locator(':scope > [data-lane-col]').first().evaluate((el) => el.getBoundingClientRect().width)
-    expect(width, `${level} keeps its leaf minimum`).toBeGreaterThanOrEqual(floor - 0.5)
+    const columns = await root
+      .locator(':scope > [data-lane-col]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+    cardWidths.push(columns)
+    const initiatives = await page
+      .locator('[data-workflow="initiatives"] > [data-column-id]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+    initiativeWidths.push(initiatives)
+    expect(columns[0], `${level} keeps its leaf minimum`).toBeGreaterThanOrEqual(280 - 0.5)
+  }
+  for (const widths of cardWidths) {
+    expect(widths[0], 'cards columns do not resize with detail').toBeCloseTo(cardWidths[0][0], 0)
+  }
+  for (const widths of initiativeWidths) {
+    expect(widths[0], 'initiative columns do not resize with detail').toBeCloseTo(initiativeWidths[0][0], 0)
   }
 
   // Mini keeps its compact header-sized columns, but no column shrinks below the tile reading's floor.
@@ -494,6 +509,25 @@ test('every detail level keeps its own minimum leaf column width', async ({ page
   const mini = await cards.locator('[data-column-id]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
   expect(mini.length).toBeGreaterThan(0)
   expect(Math.min(...mini), 'Mini keeps its compact leaf minimum').toBeGreaterThanOrEqual(112 - 0.5)
+})
+
+test('the board scrollbar does not change column widths', async ({ page }) => {
+  await openBoard(page)
+  const scroll = page.locator('[data-board-scroll]')
+  await expect(scroll).toHaveCSS('scrollbar-gutter', 'stable')
+  const widths = () =>
+    page
+      .locator('section[data-flow-name="Cards"] [data-lane-grid] > [data-lane-col]')
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)))
+
+  // A tall window fits the board with no scrollbar; a short one forces the vertical scrollbar.
+  await page.setViewportSize({ width: 1100, height: 3000 })
+  await expect.poll(() => scroll.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+  const withoutScrollbar = await widths()
+  await page.setViewportSize({ width: 1100, height: 600 })
+  await expect.poll(() => scroll.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true)
+  const withScrollbar = await widths()
+  expect(withScrollbar).toEqual(withoutScrollbar)
 })
 
 test('a long Mini column name gets its full width and the flow scrolls sideways', async ({ page }) => {

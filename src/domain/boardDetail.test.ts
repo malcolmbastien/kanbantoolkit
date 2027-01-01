@@ -32,15 +32,15 @@ describe('the board level of detail', () => {
     expect(detailFor({ 'b-atlas': 'tiny' as never }, 'b-atlas')).toBe('full')
   })
 
-  it('gives every level its own minimum leaf width', () => {
+  it('keeps one leaf floor across card detail levels and a smaller Mini tile floor', () => {
     expect(LEAF_MIN_WIDTH.mini).toBe(112)
-    expect(LEAF_MIN_WIDTH.compact).toBe(200)
-    expect(LEAF_MIN_WIDTH.summary).toBe(240)
+    expect(LEAF_MIN_WIDTH.compact).toBe(280)
+    expect(LEAF_MIN_WIDTH.summary).toBe(280)
     expect(LEAF_MIN_WIDTH.full).toBe(280)
-    // More of the card means more room before a column may squeeze it.
-    expect(LEAF_MIN_WIDTH.mini).toBeLessThan(LEAF_MIN_WIDTH.compact)
-    expect(LEAF_MIN_WIDTH.compact).toBeLessThan(LEAF_MIN_WIDTH.summary)
-    expect(LEAF_MIN_WIDTH.summary).toBeLessThan(LEAF_MIN_WIDTH.full)
+    // Card detail changes what is drawn, not the board's column geometry.
+    expect(LEAF_MIN_WIDTH.compact).toBe(LEAF_MIN_WIDTH.summary)
+    expect(LEAF_MIN_WIDTH.summary).toBe(LEAF_MIN_WIDTH.full)
+    expect(LEAF_MIN_WIDTH.mini).toBeLessThan(LEAF_MIN_WIDTH.full)
   })
 
   it('wraps the dial in both directions', () => {
