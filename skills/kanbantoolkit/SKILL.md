@@ -62,6 +62,16 @@ Never invent an id, a lane or a person. If you do not know it, read it.
 - **A dependency is a link across the hierarchy**, never along it: not a parent or a descendant of
   the item, and never a loop.
 
+## Rituals
+
+Three ready-made MCP prompts cover the recurring Lean rituals: `wip-standup`,
+`queue-bottlenecks` and `weekly-okr-rollup`. List them with `prompts/list` and load one with
+`prompts/get`. Each points at a derived reading tool — `wip_standup`, `queue_bottlenecks` or
+`okr_summary` — so you report the domain's own ages, WIP counts, rollups and gaps instead of
+recalculating them. Follow-up writes are the normal tools (`move_item`, `block_item`,
+`update_item`, `add_note`, `map_initiative`); ask before changing work, and report a refusal in
+its own words rather than working around it.
+
 ## Refusals are answers
 
 A refused call is a result with `isError: true`, a sentence a person can read, and a stable code in

@@ -17,6 +17,7 @@
 import { can } from '../../src/domain/roles'
 import { grants } from '../../src/domain/scopes'
 import type { OpCaller } from '../operations'
+import { promptView, promptsFor, PROMPTS } from './prompts'
 import { TOOLS } from './tools'
 
 /** The revision of the protocol this server speaks. Clients negotiate by echoing it. */
@@ -72,10 +73,10 @@ export async function handleRpc(caller: OpCaller, message: unknown): Promise<Rpc
     case 'initialize':
       return result(request.id, {
         protocolVersion: PROTOCOL_VERSION,
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions:
-          'Kanban Toolkit is a board of cards and initiatives. Read `workspace_summary` or `list_boards` first; every write needs ids from `get_board`. Refusals come back as tool results with the reason, and nothing is ever applied twice or half-way.',
+          'Kanban Toolkit is a board of cards and initiatives. Read `workspace_summary` or `list_boards` first; every write needs ids from `get_board`. Ritual prompts (`wip-standup`, `queue-bottlenecks`, `weekly-okr-rollup`) pair with the ritual reading tools. Refusals come back as tool results with the reason, and nothing is ever applied twice or half-way.',
       })
 
     case 'ping':
@@ -89,6 +90,36 @@ export async function handleRpc(caller: OpCaller, message: unknown): Promise<Rpc
           inputSchema: tool.inputSchema,
         })),
       })
+
+    case 'prompts/list':
+      return result(request.id, { prompts: promptsFor(caller.scopes).map(promptView) })
+
+    case 'prompts/get': {
+      const params = (request.params ?? {}) as { name?: unknown; arguments?: unknown }
+      const name = typeof params.name === 'string' ? params.name : ''
+      const prompt = PROMPTS.find((candidate) => candidate.name === name)
+      if (!prompt || !grants(caller.scopes, prompt.scope)) {
+        return error(request.id, -32602, `no prompt named “${name}”`)
+      }
+      const raw = params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments)
+        ? (params.arguments as Record<string, unknown>)
+        : {}
+      const args: Record<string, string | undefined> = {}
+      for (const arg of prompt.arguments) {
+        const value = raw[arg.name]
+        if (value !== undefined && typeof value !== 'string') {
+          return error(request.id, -32602, `prompt argument “${arg.name}” must be a string`)
+        }
+        if (arg.required && (!value || !value.trim())) {
+          return error(request.id, -32602, `prompt argument “${arg.name}” is required`)
+        }
+        if (typeof value === 'string' && value.trim()) args[arg.name] = value.trim()
+      }
+      return result(request.id, {
+        description: prompt.description,
+        messages: [{ role: 'user', content: { type: 'text', text: prompt.build(args) } }],
+      })
+    }
 
     case 'tools/call': {
       const params = (request.params ?? {}) as { name?: unknown; arguments?: unknown }

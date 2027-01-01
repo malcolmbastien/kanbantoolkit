@@ -19,9 +19,12 @@ CSV from its top-right **Export CSV** button.
 
 **Stage cycle time** reads delivered cards in the chosen window, cards flow and card type, splitting
 their delivery time into **Committed** and **In Progress**. Each stage shows its median (typical),
-p85, p95 and sample count. A card that never entered a stage is not in that stage's sample; discovery
-and pre-commit time are excluded, legacy Not Started folds into Committed, and time across cells of
-one stage stays in that stage. The cycle-time scatter tooltip carries the same split for a card.
+p85, p95 and sample count. Its two stage rows, shared day axis and overall cycle-time footer fill the
+card so it sits balanced beside **Cycle time distribution** instead of stretching into blank space;
+the distribution keeps its bucket table and explanation behind a compact **Details** disclosure. A
+card that never entered a stage is not in that stage's sample; discovery and pre-commit time are
+excluded, legacy Not Started folds into Committed, and time across cells of one stage stays in that
+stage. The cycle-time scatter tooltip carries the same split for a card.
 
 **Aging WIP by stage** opens the work-in-progress section. It shows the open delivery cards in
 Committed and In Progress with the count per stage, each card aged from entering its current stage,

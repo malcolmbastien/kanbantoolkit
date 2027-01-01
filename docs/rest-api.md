@@ -79,6 +79,9 @@ A route that needs a scope your token does not have answers `403 scope_required`
 | `GET /items/{itemId}` | `items:read` | one item, with its parent, placements, rollup, history, `dependsOn` and `blocks` |
 | `GET /activity` | `items:read` | the event stream — what changed, when and by whom — oldest first, with `since`, `until`, `type` and `itemId` |
 | `GET /attention` | `items:read` | work that needs a look — the board’s own signals — scoped to every board, one board, or one person |
+| `GET /rituals/wip-standup` | `items:read` | ageing in-flight cards per team board and In Progress cell, oldest first, with days in stage, blocked/waiting work and WIP limits; optional `boardId` |
+| `GET /rituals/queue-bottlenecks` | `items:read` | queue cells per team board with count, oldest/average age, blocked/waiting/unowned and governing WIP limit, plus stacked program totals; optional `boardId` (active team board) |
+| `GET /rituals/okr-summary` | `boards:read` | objectives per period with completeness, health, key results, mapped initiatives and coverage gaps; optional `periodId` |
 | `POST /items` | `items:write` | create a card or an initiative and place it |
 | `PATCH /items/{itemId}` | `items:write` | change its fields, or block and unblock it; `baseRev` is required |
 | `POST /items/{itemId}/dependencies` | `items:write` | make it wait on another item; the domain refuses a self-link, a parent or descendant, and a loop |
@@ -178,6 +181,42 @@ inside the target window — a promise before the plan is a warning, not a refus
 An initiative is placed in the initiatives flow, and a card in a cards cell, in any of the board's cards
 flows. Moving between cards flows is a move. A route that tries to cross the two kinds answers
 `422 wrong_workflow`.
+
+## Lean ritual readings
+
+Three derived readings shape the recurring rituals without adding stored rules. They answer the
+same domain computations as the board — stage clocks, WIP limits, queue ages and objective
+rollups — and are also offered as MCP tools and prompts (see [mcp.md](mcp.md#ready-made-lean-rituals)).
+
+```bash
+# Ageing WIP before standup, or narrow to one team board:
+curl -s -H "Authorization: Bearer $TOKEN" "$API/rituals/wip-standup"
+curl -s -H "Authorization: Bearer $TOKEN" "$API/rituals/wip-standup?boardId=b-atlas"
+
+# Queue bottlenecks and stacked program totals:
+curl -s -H "Authorization: Bearer $TOKEN" "$API/rituals/queue-bottlenecks"
+
+# Weekly OKR roll-up, optionally for one period:
+curl -s -H "Authorization: Bearer $TOKEN" "$API/rituals/okr-summary?periodId=p-fy26-q4"
+```
+
+- **`/rituals/wip-standup`** returns `totals` (in-flight, over-limit columns, blocked, waiting,
+  unowned, oldest age), `limits` (delivery WIP limits with count, at-limit and over-limit), and
+  `boards` → `flows` → `columns` → `cards`, oldest first with days in stage and `waitingOn`.
+  Optional `boardId` narrows to one team board; an unknown board is `404`.
+- **`/rituals/queue-bottlenecks`** returns `totals`, `boards` → `queues` with count, oldest and
+  average `inCellDays`, blocked/waiting/unowned counts and nearest WIP limit, and `stacks` for each
+  active program linking team boards. Optional `boardId` narrows to one active team board; another
+  board is `422`. A legacy `backlog` lane reads as discovery/active by the domain's default kind
+  rule, as on the board.
+- **`/rituals/okr-summary`** returns `periods` → `objectives` with completeness (null for an
+  unserved objective), health flags and causes, key results as statements and mapped initiatives,
+  plus `gaps.unservedObjectives` and `gaps.unmappedInitiatives`. Optional `periodId` narrows to one
+  period; an unknown period is `404`. No typed score, grade or invented target is returned.
+
+Each reading records nothing and writes nothing. Writing after a ritual uses the existing item,
+move, note and objective-mapping routes under the same scope, role, WIP, exit-criteria, lease and
+audit rules.
 
 ## Conventions
 

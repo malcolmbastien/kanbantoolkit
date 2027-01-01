@@ -20,7 +20,7 @@ test('a team board offers Planning, with its historical delivery and open scope'
   await expect(view.locator('[data-planning-section-tab="plan"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(view.locator('[data-planning-history]')).toContainText(/delivered in the last 12 months/)
   await expect(view.locator('[data-planning-stat="Open"] [data-planning-stat-value]')).toHaveText('3')
-  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('9')
+  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('6')
   await expect(view.locator('[data-planning-stat="Delivery time"] [data-planning-stat-value]')).toHaveText(/\d+(\.\d+)?d/)
   await expect(view.locator('[data-planning-stat="Oldest open"] [data-planning-stat-value]')).toHaveText(/\d+(\.\d+)?d/)
 
@@ -81,18 +81,18 @@ test('the range is a reading of its own, in calendar months, and lives in the UR
   const view = page.locator('[data-planning-view]')
   await expect(view.getByLabel('Range')).toHaveValue('6')
   // Six calendar months hold the newest deliveries, not the whole year.
-  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('7')
+  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('6')
   await expect(view.locator('[data-planning-history]')).toContainText(/delivered in the last 6 months/)
   await view.locator('[data-planning-section-tab="history"]').click()
   await expect(view.locator('[data-planning-month]')).toHaveCount(6)
 
   await view.getByLabel('Range').selectOption('12')
   await expect(page).not.toHaveURL(/months=/)
-  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('9')
+  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('6')
 
   await view.getByLabel('Range').selectOption('all')
   await expect(page).toHaveURL(/months=all/)
-  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('9')
+  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('6')
   await page.reload()
   await expect(page.getByLabel('Range')).toHaveValue('all')
 })
@@ -111,7 +111,7 @@ test('the forecasts answer both planning questions and name their assumptions', 
   await expect(when).not.toContainText('5,000 trials')
   await view.locator('[data-planning-when-info]').click()
   const whenNote = view.locator('[data-planning-when-note]')
-  await expect(whenNote).toContainText(/5,000 trials over 9 delivered initiatives/)
+  await expect(whenNote).toContainText(/5,000 trials over 6 delivered initiatives/)
   await expect(whenNote).toContainText('dependencies are not modelled')
   await expect(whenNote).toContainText('Durations are sampled from that history')
   await page.keyboard.press('Escape')
@@ -123,7 +123,7 @@ test('the forecasts answer both planning questions and name their assumptions', 
   await expect(capacity.locator('[data-planning-capacity-at="p95"]')).toContainText(/\d+/)
   await expect(capacity).not.toContainText('5,000 trials')
   await view.locator('[data-planning-capacity-info]').click()
-  await expect(view.locator('[data-planning-capacity-note]')).toContainText(/5,000 trials over 9 delivered initiatives/)
+  await expect(view.locator('[data-planning-capacity-note]')).toContainText(/5,000 trials over 6 delivered initiatives/)
   await page.keyboard.press('Escape')
 
   // The planned count changes the chance statement, and the date is a real input.
@@ -198,16 +198,16 @@ test('the category filter and delivery scope are readings on a program board', a
   await page.goto('/app?board=b-portfolio&view=planning')
   const view = page.locator('[data-planning-view]')
   await expect(view).toBeVisible()
-  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('6')
+  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('4')
 
   const category = view.getByLabel('Initiative category')
   const workstream = await category.locator('option', { hasText: 'Workstream' }).getAttribute('value')
   expect(workstream).toBeTruthy()
   await category.selectOption(workstream!)
   await expect(page).toHaveURL(new RegExp('category=' + (workstream as string)))
-  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('3')
+  await expect(view.locator('[data-planning-stat="Delivered"] [data-planning-stat-value]')).toHaveText('2')
   await view.locator('[data-planning-section-tab="history"]').click()
-  await expect(view.locator('[data-planning-delivered-row]')).toHaveCount(3)
+  await expect(view.locator('[data-planning-delivered-row]')).toHaveCount(2)
   await page.reload()
   await expect(page.getByLabel('Initiative category')).toHaveValue(workstream as string)
 
@@ -270,7 +270,7 @@ test('delivered history stays clickable and archived work stays in the sample', 
   await page.goto(PLANNING)
   const view = page.locator('[data-planning-view]')
   await view.locator('[data-planning-section-tab="history"]').click()
-  await expect(view.locator('[data-planning-delivered-row]')).toHaveCount(9)
+  await expect(view.locator('[data-planning-delivered-row]')).toHaveCount(6)
   const row = view.locator('[data-planning-delivered-row="init-hist-checkout"]')
   await expect(row).toContainText('Self-serve checkout')
   await expect(row.locator('[data-planning-delivered-date]')).toContainText(/Delivered \w+ \d+/)
@@ -304,8 +304,10 @@ test('delivered history stays clickable and archived work stays in the sample', 
   await expect(panel.getByLabel('Title')).toBeDisabled()
 })
 
-test('a board with no delivered history says so instead of forecasting', async ({ page }) => {
-  await page.goto('/app?board=b-nova&view=planning')
+test('a window with no delivered history says so instead of forecasting', async ({ page }) => {
+  // Commercial has one delivered outcome, older than six months; the six-month view therefore
+  // shows the empty history and refusal rather than forcing a forecast on a thin sample.
+  await page.goto('/app?board=b-lob&view=planning&months=6')
   const view = page.locator('[data-planning-view]')
   await expect(view).toBeVisible()
   await view.locator('[data-planning-section-tab="history"]').click()

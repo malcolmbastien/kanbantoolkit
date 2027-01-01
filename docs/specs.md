@@ -30,8 +30,10 @@ to.
 | [`integrations`](../openspec/specs/integrations/spec.md) | Where a webhook may be delivered and which profile pictures are accepted. |
 | [`http-hardening`](../openspec/specs/http-hardening/spec.md) | Browser security headers and cache rules on both runtimes. |
 | [`operations`](../openspec/specs/operations/spec.md) | Structured logs, recorded job runs and the admin health reading. |
-| [`backup`](../openspec/specs/backup/spec.md) | Which restore files are accepted, how they are staged, and what applying one keeps. |
+| [`backup`](../openspec/specs/backup/spec.md) | Scheduled copies, off-site S3 export, one-click verification, restore staging and what applying one keeps. |
 | [`attachments`](../openspec/specs/attachments/spec.md) | Files on cards and the read-only workspace Files view: records, private storage, signed downloads and Copy link. |
+| [`demo-workspace`](../openspec/specs/demo-workspace/spec.md) | The browser demo and reset dataset: one coherent full-instance story with categorized, labelled boards, balanced delivery history and every showcased signal protected by a contract test. |
+| [`rituals`](../openspec/specs/rituals/spec.md) | Derived Lean ritual readings and MCP prompts for standup WIP, queue bottlenecks and weekly OKR roll-ups, with scoped read/write follow-ups. |
 
 | [`sync`](../openspec/specs/sync/spec.md) | The browser cache, leases, queued writes and the live nudge. |
 | [`import-export`](../openspec/specs/import-export/spec.md) | Importing another tool's board, and exporting a workspace faithfully. |

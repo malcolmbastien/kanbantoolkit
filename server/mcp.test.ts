@@ -191,6 +191,9 @@ describe('the tool table', () => {
       'list_objectives',
       'get_vocabulary',
       'list_activity',
+      'wip_standup',
+      'queue_bottlenecks',
+      'okr_summary',
       'list_people',
       'workspace_summary',
       'create_item',
@@ -268,10 +271,11 @@ describe('the HTTP door', () => {
     const writer = await token(person, ['boards:read', 'items:read', 'items:write'], 'writer')
 
     const init = (await (await reader.rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })).json()) as {
-      result: { protocolVersion: string; capabilities: { tools: unknown }; serverInfo: { name: string } }
+      result: { protocolVersion: string; capabilities: { tools: unknown; prompts: unknown }; serverInfo: { name: string } }
     }
     expect(init.result.protocolVersion).toBe('2025-06-18')
     expect(init.result.capabilities.tools).toBeTruthy()
+    expect(init.result.capabilities.prompts).toBeTruthy()
     expect(init.result.serverInfo.name).toBe('kanbantoolkit')
 
     const ping = await reader.rpc({ jsonrpc: '2.0', id: 2, method: 'ping' })
@@ -284,6 +288,106 @@ describe('the HTTP door', () => {
 
     expect(await listed(reader.rpc)).not.toContain('move_item')
     expect(await listed(writer.rpc)).toContain('move_item')
+  })
+
+  it('lists ritual prompts scoped to the credential, and returns the ready-made instructions', async () => {
+    const { signIn, token } = await world()
+    const person = await signIn('editor@example.com', 'editor')
+    const reader = await token(person, ['boards:read', 'items:read'], 'reader')
+    const boardsOnly = await token(person, ['boards:read'], 'boards')
+    const itemsOnly = await token(person, ['items:read'], 'items')
+
+    const listed = async (rpc: typeof reader.rpc) =>
+      ((await (await rpc({ jsonrpc: '2.0', id: 1, method: 'prompts/list' })).json()) as {
+        result: { prompts: Array<{ name: string; arguments: Array<{ name: string }> }> }
+      }).result.prompts
+
+    expect((await listed(reader.rpc)).map((prompt) => prompt.name)).toEqual([
+      'wip-standup',
+      'queue-bottlenecks',
+      'weekly-okr-rollup',
+    ])
+    expect((await listed(boardsOnly.rpc)).map((prompt) => prompt.name)).toEqual(['weekly-okr-rollup'])
+    expect((await listed(itemsOnly.rpc)).map((prompt) => prompt.name)).toEqual(['wip-standup', 'queue-bottlenecks'])
+
+    const answer = (await (await reader.rpc({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'prompts/get',
+      params: { name: 'wip-standup', arguments: { boardId: 'b-1' } },
+    })).json()) as {
+      result: { description: string; messages: Array<{ role: string; content: { type: string; text: string } }> }
+    }
+    expect(answer.result.description).toContain('standup')
+    expect(answer.result.messages[0]?.role).toBe('user')
+    expect(answer.result.messages[0]?.content.type).toBe('text')
+    expect(answer.result.messages[0]?.content.text).toContain('wip_standup')
+    expect(answer.result.messages[0]?.content.text).toContain('boardId: "b-1"')
+    expect(answer.result.messages[0]?.content.text).toContain('move_item')
+
+    const queue = (await (await reader.rpc({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'prompts/get',
+      params: { name: 'queue-bottlenecks', arguments: {} },
+    })).json()) as { result: { messages: Array<{ content: { text: string } }> } }
+    expect(queue.result.messages[0]?.content.text).toContain('queue_bottlenecks')
+
+    const okr = (await (await reader.rpc({
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'prompts/get',
+      params: { name: 'weekly-okr-rollup', arguments: { periodId: 'p-1' } },
+    })).json()) as { result: { messages: Array<{ content: { text: string } }> } }
+    expect(okr.result.messages[0]?.content.text).toContain('okr_summary')
+    expect(okr.result.messages[0]?.content.text).toContain('periodId: "p-1"')
+
+    const missing = (await (await reader.rpc({
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'prompts/get',
+      params: { name: 'no-such-prompt' },
+    })).json()) as { error: { code: number; message: string } }
+    expect(missing.error.code).toBe(-32602)
+    expect(missing.error.message).toContain('no prompt named')
+
+    const wrongType = (await (await reader.rpc({
+      jsonrpc: '2.0',
+      id: 6,
+      method: 'prompts/get',
+      params: { name: 'wip-standup', arguments: { boardId: 7 } },
+    })).json()) as { error: { code: number } }
+    expect(wrongType.error.code).toBe(-32602)
+  })
+
+  it('serves the ritual readings as read tools', async () => {
+    const { signIn, token, db } = await world()
+    const person = await signIn('editor@example.com', 'editor')
+    const reader = await token(person, ['boards:read', 'items:read'], 'reader')
+    await db.run("UPDATE lanes SET stage = 'committed' WHERE id = 'l-backlog'")
+    await db.run("UPDATE placements SET lane_id = 'l-doing' WHERE item_id = 'i-3'")
+
+    const standup = await call(reader.rpc, 'wip_standup')
+    expect(standup.result?.isError).toBeUndefined()
+    const standupValue = standup.result!.structuredContent as {
+      boards: Array<{ boardId: string; flows: Array<{ columns: Array<{ cards: Array<{ itemId: string }> }> }> }>
+      totals: { inFlight: number }
+    }
+    expect(standupValue.boards.map((board) => board.boardId)).toEqual(['b-1'])
+    expect(standupValue.totals.inFlight).toBe(1)
+    expect(standupValue.boards[0]!.flows[0]!.columns[0]!.cards[0]!.itemId).toBe('i-3')
+
+    const queues = await call(reader.rpc, 'queue_bottlenecks')
+    expect(queues.result?.isError).toBeUndefined()
+    expect((queues.result!.structuredContent as { totals: { queuedCards: number } }).totals.queuedCards).toBe(2)
+
+    const okr = await call(reader.rpc, 'okr_summary')
+    expect(okr.result?.isError).toBeUndefined()
+    expect((okr.result!.structuredContent as { gaps: { unservedObjectives: unknown[] } }).gaps.unservedObjectives).toEqual([])
+
+    const refused = await call(reader.rpc, 'wip_standup', { boardId: 'b-nope' })
+    expect(refused.result?.isError).toBe(true)
+    expect(refused.result?.structuredContent).toMatchObject({ error: 'not_found' })
   })
 
   it('answers a notification with 202 and no body', async () => {

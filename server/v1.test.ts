@@ -492,6 +492,53 @@ describe('reading', () => {
     expect(second.data.map((row) => row.item.id)).toEqual(['i-1'])
   })
 
+  it('serves the Lean ritual readings with scoped access', async () => {
+    const { signIn, token, db } = await world()
+    const person = await signIn('editor@example.com', 'editor')
+    const agent = await token(person, ['boards:read', 'items:read'], 'rituals')
+    const boardsOnly = await token(person, ['boards:read'], 'boards')
+    await db.run("UPDATE lanes SET stage = 'committed' WHERE id = 'l-backlog'")
+
+    const standup = await agent.call('/rituals/wip-standup')
+    expect(standup.status).toBe(200)
+    const wip = (await standup.json()) as {
+      scope: { boardId: string | null }
+      totals: { inFlight: number }
+      boards: Array<{ boardId: string }>
+    }
+    expect(wip.scope.boardId).toBeNull()
+    expect(wip.totals.inFlight).toBe(1)
+    expect(wip.boards.map((board) => board.boardId)).toEqual(['b-1'])
+    expect((await agent.call('/rituals/wip-standup?boardId=b-1')).status).toBe(200)
+    expect((await agent.call('/rituals/wip-standup?boardId=b-nope')).status).toBe(404)
+    expect((await boardsOnly.call('/rituals/wip-standup')).status).toBe(403)
+
+    const queues = await agent.call('/rituals/queue-bottlenecks')
+    expect(queues.status).toBe(200)
+    const queueBody = (await queues.json()) as {
+      totals: { queuedCards: number; queues: number }
+      boards: Array<{ queues: Array<{ laneName: string; cards: Array<{ itemId: string }> }> }>
+    }
+    expect(queueBody.totals).toMatchObject({ queuedCards: 2, queues: 1 })
+    expect(queueBody.boards[0]!.queues[0]!.laneName).toBe('l-backlog')
+    expect(queueBody.boards[0]!.queues[0]!.cards.map((card) => card.itemId).sort()).toEqual(['i-1', 'i-2'])
+    expect((await agent.call('/rituals/queue-bottlenecks?boardId=b-nope')).status).toBe(404)
+
+    const okr = await boardsOnly.call('/rituals/okr-summary')
+    expect(okr.status).toBe(200)
+    const okrBody = (await okr.json()) as {
+      scope: { periodId: string | null }
+      periods: unknown[]
+      gaps: { unservedObjectives: unknown[]; unmappedInitiatives: unknown[] }
+    }
+    expect(okrBody.scope.periodId).toBeNull()
+    expect(okrBody.periods).toEqual([])
+    expect(okrBody.gaps).toEqual({ unservedObjectives: [], unmappedInitiatives: [] })
+    expect((await boardsOnly.call('/rituals/okr-summary?periodId=p-nope')).status).toBe(404)
+    // The OKR reading needs only boards:read; the other two need items:read.
+    expect((await boardsOnly.call('/rituals/queue-bottlenecks')).status).toBe(403)
+  })
+
   it('reads the event stream as a timeline, filtered by time and type', async () => {
     const { signIn, token } = await world()
     const person = await signIn('editor@example.com', 'editor')

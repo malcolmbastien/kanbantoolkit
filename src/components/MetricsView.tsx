@@ -543,7 +543,12 @@ function TeamFlowView({ boardId }: { boardId: string }) {
 
                 <div className="mb-3 grid gap-3 lg:grid-cols-12">
                   <div className="flex min-w-0 lg:col-span-7">
-                    <StageCycleTime summaries={stageSummaries} className={ROW_PANEL} />
+                    <StageCycleTime
+                      summaries={stageSummaries}
+                      cycle={summary.cycle}
+                      cards={cycles.length}
+                      className={cn(ROW_PANEL, 'flex flex-col')}
+                    />
                   </div>
                   <div className="flex min-w-0 lg:col-span-5">
                     <CycleHistogram
@@ -551,7 +556,7 @@ function TeamFlowView({ boardId }: { boardId: string }) {
                       p50={summary.cycle.p50}
                       p85={summary.cycle.p85}
                       service={serviceLine}
-                      className={ROW_PANEL}
+                      className={cn(ROW_PANEL, 'flex flex-col')}
                     />
                   </div>
                 </div>

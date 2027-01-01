@@ -17,12 +17,24 @@ const STAGE_COLOUR: Record<StageTimeStage, string> = {
   inProgress: 'var(--color-chart-in-progress)',
 }
 
-/** Delivered cards' time in each delivery stage: the typical value and the tail. */
+/**
+ * Delivered cards' time in each delivery stage: the typical value and the tail.
+ *
+ * The stage list is always Committed and In Progress, so the card is deliberately compact: the
+ * rows carry the reading, a shared day axis anchors the scale, and a footer states the overall
+ * cycle reading. The footer sits at the bottom of the card when a taller neighbour stretches the
+ * row, so the space below two rows is used rather than left blank.
+ */
 export function StageCycleTime({
   summaries,
+  cycle,
+  cards,
   className,
 }: {
   summaries: StageTimeSummary[]
+  /** The overall cycle-time sample, shown in the footer beside the per-stage rows. */
+  cycle?: { p50?: number; p85?: number; p95?: number }
+  cards?: number
   className?: string
 }) {
   const maxValue = Math.max(1, ...summaries.flatMap((summary) => [summary.p95 ?? 0, summary.p50 ?? 0]))
@@ -30,86 +42,103 @@ export function StageCycleTime({
   const hasSample = summaries.some((summary) => summary.n > 0)
   const pct = (value: number | undefined) =>
     value === undefined ? 0 : Math.max(0, Math.min(100, (value / scaleMax) * 100))
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((share) => Math.round(scaleMax * share))
 
   return (
     <Panel
       title="Stage cycle time"
       note="Delivered cards in this window, by delivery stage, in days. Typical is the median; p85 and p95 are the tail. A card that never entered a stage is not in that stage's sample."
-      className={className}
+      className={cn('flex flex-col', className)}
     >
       {!hasSample ? (
         <div className="text-meta text-slate-600">No delivered cards in this window yet.</div>
       ) : (
-        <div data-stage-cycle-time className="space-y-2">
-          <div className="hidden grid-cols-[5.5rem_minmax(0,1fr)_9rem] items-center gap-3 sm:grid">
-            <div />
-            <div className="flex justify-between text-micro tabular-nums text-slate-500">
-              <span>0d</span>
-              <span>{Math.round(scaleMax / 2)}d</span>
-              <span>{scaleMax}d</span>
-            </div>
-            <div className="text-right text-micro text-slate-500">median · tail · n</div>
-          </div>
-          {summaries.map((summary) => {
-            const label = STAGE_LABELS[summary.stage]
-            const colour = STAGE_COLOUR[summary.stage]
-            const thin = summary.n > 0 && summary.n < MIN_SAMPLE
-            return (
-              <div
-                key={summary.stage}
-                data-stage-cycle-row={summary.stage}
-                className="grid items-center gap-x-3 gap-y-1 sm:grid-cols-[5.5rem_minmax(0,1fr)_9rem]"
-              >
-                <div className="flex items-center gap-1.5 text-micro font-semibold text-slate-700">
-                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: colour }} />
-                  {label}
-                </div>
-                {summary.n === 0 ? (
-                  <div className="text-micro text-slate-500">No cards entered {label.toLowerCase()} in this sample.</div>
-                ) : (
-                  <div className="relative h-7 rounded-md bg-slate-100" data-stage-cycle-track>
-                    <span
-                      className="absolute inset-y-2 left-0 rounded-sm opacity-45"
-                      style={{ width: `${pct(summary.p95)}%`, backgroundColor: colour }}
-                    />
-                    {summary.p95 !== undefined && (
-                      <span
-                        className="pointer-events-none absolute inset-y-1.5 w-0.5 bg-slate-400"
-                        style={{ left: `${pct(summary.p95)}%` }}
-                        title={`${label} p95: ${days(summary.p95)}`}
-                      />
-                    )}
-                    {summary.p85 !== undefined && (
-                      <span
-                        data-stage-cycle-p85
-                        className="pointer-events-none absolute inset-y-1 w-0.5 bg-solid-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
-                        style={{ left: `${pct(summary.p85)}%` }}
-                        title={`${label} p85: ${days(summary.p85)}`}
-                      />
-                    )}
-                    {summary.p50 !== undefined && (
-                      <span
-                        data-stage-cycle-median
-                        className="pointer-events-none absolute inset-y-0.5 w-1 -translate-x-1/2 rounded-full bg-solid-slate-700 shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
-                        style={{ left: `${pct(summary.p50)}%` }}
-                        title={`${label} median: ${days(summary.p50)}`}
-                      />
-                    )}
+        <div data-stage-cycle-time className="flex flex-1 flex-col">
+          <div className="space-y-4 sm:space-y-5">
+            {summaries.map((summary) => {
+              const label = STAGE_LABELS[summary.stage]
+              const colour = STAGE_COLOUR[summary.stage]
+              const thin = summary.n > 0 && summary.n < MIN_SAMPLE
+              return (
+                <div
+                  key={summary.stage}
+                  data-stage-cycle-row={summary.stage}
+                  className="grid items-center gap-x-3 gap-y-1 sm:grid-cols-[5.5rem_minmax(0,1fr)_9rem]"
+                >
+                  <div className="flex items-center gap-1.5 text-micro font-semibold text-slate-700">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: colour }} />
+                    {label}
                   </div>
-                )}
-                <div className="text-right text-micro tabular-nums text-slate-600 sm:leading-tight">
-                  <div className="font-semibold text-slate-800">median {days(summary.p50)}</div>
-                  {summary.n > 0 && (
-                    <div>
-                      p85 {days(summary.p85)} · p95 {days(summary.p95)} · {summary.n} cards
-                      {thin ? ' · thin sample' : ''}
+                  {summary.n === 0 ? (
+                    <div className="text-micro text-slate-500">No cards entered {label.toLowerCase()} in this sample.</div>
+                  ) : (
+                    <div className="flex h-5 items-center" data-stage-cycle-track>
+                      <div className="relative h-2 w-full rounded-full bg-slate-100">
+                        <span
+                          className="absolute inset-y-0 left-0 rounded-full opacity-45"
+                          style={{ width: `${pct(summary.p95)}%`, backgroundColor: colour }}
+                        />
+                        {summary.p85 !== undefined && (
+                          <span
+                            data-stage-cycle-p85
+                            className="pointer-events-none absolute -top-1 h-4 w-0.5 -translate-x-1/2 rounded-full bg-solid-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
+                            style={{ left: `${pct(summary.p85)}%` }}
+                            title={`${label} p85: ${days(summary.p85)}`}
+                          />
+                        )}
+                        {summary.p50 !== undefined && (
+                          <span
+                            data-stage-cycle-median
+                            className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface"
+                            style={{ left: `${pct(summary.p50)}%`, backgroundColor: colour }}
+                            title={`${label} median: ${days(summary.p50)}`}
+                          />
+                        )}
+                      </div>
                     </div>
                   )}
-                  {summary.n === 0 && <div>0 cards</div>}
+                  <div className="text-right text-micro tabular-nums text-slate-600 sm:leading-tight">
+                    <div className="font-semibold text-slate-800">median {days(summary.p50)}</div>
+                    {summary.n > 0 && (
+                      <div>
+                        p85 {days(summary.p85)} · p95 {days(summary.p95)} · {summary.n} cards
+                        {thin ? ' · thin sample' : ''}
+                      </div>
+                    )}
+                    {summary.n === 0 && <div>0 cards</div>}
+                  </div>
                 </div>
+              )
+            })}
+          </div>
+
+          <div className="mt-auto">
+            <div className="mt-4 grid grid-cols-[5.5rem_minmax(0,1fr)_9rem] gap-x-3 border-t border-slate-100 pt-2 text-micro tabular-nums text-slate-500">
+              <span />
+              <span className="flex justify-between">
+                {ticks.map((tick, index) => (
+                  <span key={index}>{tick}d</span>
+                ))}
+              </span>
+              <span />
+            </div>
+            {cycle?.p50 !== undefined && (
+              <div
+                data-stage-cycle-overall
+                className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-micro text-slate-500"
+              >
+                <span>
+                  Overall cycle time:{' '}
+                  <strong className="font-semibold tabular-nums text-slate-700">
+                    median {days(cycle.p50)}
+                  </strong>{' '}
+                  · <span className="tabular-nums">p85 {days(cycle.p85)}</span> ·{' '}
+                  <span className="tabular-nums">p95 {days(cycle.p95)}</span>
+                </span>
+                {cards !== undefined && <span className="tabular-nums">{cards} cards</span>}
               </div>
-            )
-          })}
+            )}
+          </div>
         </div>
       )}
     </Panel>

@@ -13,7 +13,14 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import type { BackupAnswer, BackupWork } from './backup-worker.ts'
-import type { BackupFile, BackupRuntime, RestoreStage } from './runtime'
+import type {
+  BackupFile,
+  BackupOffsite,
+  BackupRuntime,
+  BackupVerification,
+  OffsiteCopy,
+  RestoreStage,
+} from './runtime'
 
 const NAME = /^kanbantoolkit-[0-9T.-]+\.db$/
 
@@ -61,13 +68,26 @@ function resolveDirectory(value: string): string {
   return resolve(expanded)
 }
 
+export interface FileBackupOptions {
+  /** How often the scheduled copy runs; 0 switches it off. */
+  schedule?: { intervalHours: number }
+  /** An object-store export the scheduled copy and Admin can send a local copy to. */
+  offsite?: {
+    describe: BackupOffsite
+    upload: (name: string, bytes: Uint8Array) => Promise<OffsiteCopy>
+  }
+}
+
 /** A filesystem-backed `BackupRuntime` for a database at `path`. */
-export function fileBackups(path: string, storedDirectory?: string | null): BackupRuntime {
+export function fileBackups(path: string, storedDirectory?: string | null, options: FileBackupOptions = {}): BackupRuntime {
   let directory = resolveDirectory(
     storedDirectory?.trim() || process.env.BACKUP_DIR || join(dirname(path), 'backups'),
   )
   const keepDays = Number(process.env.BACKUP_KEEP_DAYS ?? 30) || 30
   const named = (name: string) => NAME.test(name) && basename(name) === name
+  const intervalHours = Number.isFinite(options.schedule?.intervalHours)
+    ? Math.max(0, options.schedule!.intervalHours)
+    : 24
 
   return {
     directory() {
@@ -91,6 +111,22 @@ export function fileBackups(path: string, storedDirectory?: string | null): Back
     },
     stageRestore(bytes: Uint8Array) {
       return run<RestoreStage>({ op: 'stage', path, directory, bytes })
+    },
+    verify(name?: string) {
+      return run<BackupVerification>({ op: 'verify', directory, ...(name ? { name } : {}) })
+    },
+    async exportOffsite(name: string) {
+      if (!options.offsite) throw new Error('no object store is configured for backup exports')
+      if (!named(name)) throw new Error('that backup file was not found')
+      const bytes = await run<Uint8Array | undefined>({ op: 'read', directory, name })
+      if (!bytes) throw new Error('that backup file was not found')
+      return options.offsite.upload(name, bytes)
+    },
+    schedule() {
+      return { enabled: intervalHours > 0, intervalHours }
+    },
+    offsite() {
+      return options.offsite?.describe ?? { configured: false }
     },
   }
 }

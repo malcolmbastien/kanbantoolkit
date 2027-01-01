@@ -20,6 +20,28 @@ interface BackupFileView {
   createdAt: number
 }
 
+interface BackupListView {
+  mode: 'file' | 'provider'
+  directory?: string
+  backups: BackupFileView[]
+  schedule?: { enabled: boolean; intervalHours: number }
+  offsite?: { configured: boolean; destination?: string; bucket?: string; prefix?: string }
+  lastRun?: { startedAt: number; finishedAt?: number; status: string; error?: string }
+}
+
+interface BackupVerificationView {
+  ok: boolean
+  name?: string
+  checkedAt: number
+  durationMs: number
+  bytes?: number
+  integrity?: string
+  schema?: number
+  boards?: number
+  items?: number
+  error?: string
+}
+
 const FIELD = 'rounded-md border border-slate-200 bg-surface px-2 py-1 text-meta text-slate-800 outline-none focus:ring-2 focus:ring-indigo-300'
 const BUTTON =
   'rounded-md border border-slate-200 px-2 py-1 text-meta font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-40'
@@ -40,6 +62,11 @@ export function BackupsPanel() {
   const [backups, setBackups] = useState<BackupFileView[]>([])
   const [directory, setDirectory] = useState<string | undefined>()
   const [directoryDraft, setDirectoryDraft] = useState('')
+  const [schedule, setSchedule] = useState<BackupListView['schedule']>()
+  const [offsite, setOffsite] = useState<BackupListView['offsite']>()
+  const [lastRun, setLastRun] = useState<BackupListView['lastRun']>()
+  const [verification, setVerification] = useState<BackupVerificationView>()
+  const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | undefined>()
   const [notice, setNotice] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
@@ -47,26 +74,32 @@ export function BackupsPanel() {
 
   const [directorySaved, setDirectorySaved] = useState(false)
 
-  const load = async (syncDirectory = false) => {
-    const body = await json<{ mode: 'file' | 'provider'; directory?: string; backups: BackupFileView[] }>(
-      '/api/admin/backups',
-    )
+  const applyList = (body: BackupListView) => {
     setMode(body.mode)
     setBackups(body.backups)
-    if (body.directory !== undefined) {
-      setDirectory(body.directory)
-      if (syncDirectory) setDirectoryDraft(body.directory)
-    }
+    setSchedule(body.schedule)
+    setOffsite(body.offsite)
+    setLastRun(body.lastRun)
+    if (body.directory !== undefined) setDirectory(body.directory)
+  }
+
+  const load = async (syncDirectory = false) => {
+    const body = await json<BackupListView>('/api/admin/backups')
+    applyList(body)
+    if (body.directory !== undefined && syncDirectory) setDirectoryDraft(body.directory)
     setDirectorySaved(false)
   }
 
   useEffect(() => {
     let live = true
-    void json<{ mode: 'file' | 'provider'; directory?: string; backups: BackupFileView[] }>('/api/admin/backups')
+    void json<BackupListView>('/api/admin/backups')
       .then((body) => {
         if (!live) return
         setMode(body.mode)
         setBackups(body.backups)
+        setSchedule(body.schedule)
+        setOffsite(body.offsite)
+        setLastRun(body.lastRun)
         if (body.directory !== undefined) {
           setDirectory(body.directory)
           setDirectoryDraft(body.directory)
@@ -95,25 +128,41 @@ export function BackupsPanel() {
 
   const takeCopy = () =>
     act(async () => {
-      const copy = await json<BackupFileView>('/api/admin/backups', { method: 'POST', body: '{}' })
+      const copy = await json<BackupFileView & { offsite?: { key: string; destination: string }; offsiteError?: string }>(
+        '/api/admin/backups',
+        { method: 'POST', body: '{}' },
+      )
       await load()
-      setNotice(`Copy taken: ${copy.name} (${size(copy.bytes)})${directory ? ` in ${directory}` : ''}.`)
+      const sent = copy.offsite ? ` Off-site copy saved to ${copy.offsite.destination}.` : ''
+      setNotice(`Copy taken: ${copy.name} (${size(copy.bytes)})${directory ? ` in ${directory}` : ''}.${sent}`)
+      if (copy.offsiteError) setError(copy.offsiteError)
+    })
+
+  const checkBackups = () =>
+    act(async () => {
+      setChecking(true)
+      try {
+        const result = await json<BackupVerificationView>('/api/admin/backups/verify', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        })
+        setVerification(result)
+        await load()
+      } finally {
+        setChecking(false)
+      }
     })
 
   const saveDirectory = () =>
     act(async () => {
-      const body = await json<{
-        mode: 'file' | 'provider'
-        directory?: string
-        backups: BackupFileView[]
-      }>('/api/admin/backups', {
+      const body = await json<BackupListView>('/api/admin/backups', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ directory: directoryDraft }),
       })
-      setDirectory(body.directory)
+      applyList(body)
       setDirectoryDraft(body.directory ?? '')
-      setBackups(body.backups)
       setDirectorySaved(true)
       setNotice(`New copies will be saved in ${body.directory}.`)
     })
@@ -137,9 +186,14 @@ export function BackupsPanel() {
           <h2 className="text-body font-semibold text-slate-900">Backups</h2>
           <span className="text-micro text-slate-500">{mode === 'provider' ? 'provider-managed' : 'files on this machine'}</span>
           {mode === 'file' && (
-            <button className={cn(BUTTON, 'ml-auto bg-solid-indigo-600 text-white hover:bg-solid-indigo-500')} disabled={busy} onClick={() => void takeCopy()}>
-              Take a copy
-            </button>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <button className={BUTTON} disabled={busy || checking} onClick={() => void checkBackups()}>
+                {checking ? 'Checking…' : 'Check backups'}
+              </button>
+              <button className={cn(BUTTON, 'bg-solid-indigo-600 text-white hover:bg-solid-indigo-500')} disabled={busy} onClick={() => void takeCopy()}>
+                Take a copy
+              </button>
+            </div>
           )}
         </div>
 
@@ -158,6 +212,37 @@ export function BackupsPanel() {
               verifies an uploaded file, stages it, and applies it on the next restart with{' '}
               <code>RESTORE_CONFIRM=yes</code>.
             </p>
+
+            <div data-backup-health className="mt-3 grid gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 text-meta text-slate-600">
+              {schedule && (
+                <p data-backup-schedule>
+                  {schedule.enabled
+                    ? `Automatic copies run every ${schedule.intervalHours} ${schedule.intervalHours === 1 ? 'hour' : 'hours'}.`
+                    : 'Automatic copies are off.'}
+                  {lastRun
+                    ? ` Last scheduled run ${new Date(lastRun.startedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}: ${lastRun.status}${lastRun.error ? ` — ${lastRun.error}` : ''}.`
+                    : ''}
+                </p>
+              )}
+              {offsite && (
+                <p data-backup-offsite>
+                  {offsite.configured
+                    ? `Each new copy is also sent to ${offsite.destination}.`
+                    : 'Copies stay only on this server; no off-site bucket is configured.'}
+                </p>
+              )}
+              {verification && (
+                <p
+                  data-backup-verification
+                  data-backup-verification-ok={verification.ok ? 'true' : 'false'}
+                  className={verification.ok ? 'text-emerald-800' : 'text-rose-800'}
+                >
+                  {verification.ok
+                    ? `Backup check passed for ${verification.name}: integrity ${verification.integrity}, schema ${verification.schema}, ${verification.boards} boards and ${verification.items} items in ${verification.durationMs} ms.`
+                    : `Backup check failed${verification.name ? ` for ${verification.name}` : ''}: ${verification.error ?? 'unknown problem'}.`}
+                </p>
+              )}
+            </div>
 
             <div
               data-backup-directory

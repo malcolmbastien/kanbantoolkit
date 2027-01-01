@@ -67,15 +67,17 @@ export function CycleHistogram({
   const p85Index = marker(p85)
   const serviceIndex = marker(service?.days)
   const serviceMarkerKind = service?.share === 85 ? 'p85' : 'service'
+  const noteText = `Delivered cards in one-day buckets. Most finished in ${peakLabel}; the longest took ${days(longest)}.${
+    cycles.length < MIN_SAMPLE ? ` Only ${cycles.length} card${cycles.length === 1 ? '' : 's'} — a thin sample.` : ''
+  }`
 
   return (
     <Panel
       title="Cycle time distribution"
-      note={`Delivered cards in one-day buckets. Most finished in ${peakLabel}; the longest took ${days(longest)}.${
-        cycles.length < MIN_SAMPLE ? ` Only ${cycles.length} card${cycles.length === 1 ? '' : 's'} — a thin sample.` : ''
-      }`}
-      className={className}
+      note={noteText}
+      className={cn('flex flex-col', className)}
     >
+      <div className="flex flex-1 flex-col">
       <div data-cycle-histogram className="relative">
         {/* The markers belong to the plot, not the axis: a 2px line through the labels would be
             a second chart. */}
@@ -151,23 +153,39 @@ export function CycleHistogram({
         </div>
       </div>
 
-      <div className="mt-2 border-t border-slate-100 pt-2 text-micro text-slate-600">
-        <table data-cycle-histogram-table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b border-slate-200 uppercase tracking-wide text-slate-600">
-              <th className="py-1 pr-2 font-semibold">Days</th>
-              <th className="px-2 py-1 text-right font-semibold">Cards</th>
-            </tr>
-          </thead>
-          <tbody>
-            {buckets.filter((bucket) => bucket.count > 0).map((bucket) => (
-              <tr key={bucket.from} className="border-b border-slate-100 last:border-0">
-                <td className="py-1 pr-2">{bucket.tail ? `${bucket.from}+` : `${bucket.from}–${bucket.to - 1}`}</td>
-                <td className="px-2 py-1 text-right tabular-nums">{bucket.count}</td>
+      <details
+        data-cycle-histogram-details
+        className="mt-auto border-t border-slate-100 pt-2 text-micro text-slate-600"
+      >
+        <summary className="cursor-pointer select-none font-medium text-slate-600 hover:text-slate-900">
+          Details
+        </summary>
+        <p className="mt-2">{noteText}</p>
+        <div className="mt-2">
+          <table data-cycle-histogram-table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-slate-200 uppercase tracking-wide text-slate-600">
+                <th className="py-1 pr-2 font-semibold">Days</th>
+                <th className="px-2 py-1 text-right font-semibold">Cards</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {buckets.filter((bucket) => bucket.count > 0).map((bucket) => (
+                <tr key={bucket.from} className="border-b border-slate-100 last:border-0">
+                  <td className="py-1 pr-2">
+                    {bucket.tail
+                      ? `${bucket.from}+`
+                      : bucket.from === bucket.to - 1
+                        ? bucket.from
+                        : `${bucket.from}–${bucket.to - 1}`}
+                  </td>
+                  <td className="px-2 py-1 text-right tabular-nums">{bucket.count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
       </div>
     </Panel>
   )

@@ -3,7 +3,7 @@ import { createSeed, SEED_TODAY } from './seed'
 import { demoWorkspace } from './demo'
 import { kindOf } from './flows'
 import { boardInitiatives, canServeObjective, initiativeTypeId, portfolioInitiatives } from './board'
-import { blockedBelow, canDepend, descendants, openDependenciesOf, rollupOf, type Graph } from './derive'
+import { archiveOutcome, blockedBelow, canDepend, descendants, openDependenciesOf, rollupOf, type Graph } from './derive'
 import { initiativeHealth } from './health'
 import { childrenOf, effectiveStage, isLeaf, laneCardCount, placementsInOrder, topLevelLanes } from './lanes'
 import { bucketsFor, flowRecord, forecastWhen, throughput, type StageMove } from './metrics'
@@ -88,9 +88,11 @@ describe('the demo dataset', () => {
       const stage = stageOf(card.id) as Stage
       expect(moves.at(-1)?.toStage ?? 'ideas', card.title).toBe(stage)
       if (moves.length > 0) expect(placement.laneEnteredAt, card.title).toBe(moves.at(-1)!.at)
-      // Resolved exactly when it is done; filed away only once it was delivered.
+      // Resolved exactly when it is done; archived work is either delivered or explicitly unfinished.
       expect(Boolean(card.resolvedAt), card.title).toBe(stage === 'done')
-      expect(Boolean(card.archived), card.title).toBe(Boolean(card.resolvedAt) && Boolean(card.archivedAt))
+      expect(Boolean(card.archived), card.title).toBe(
+        Boolean(card.archivedAt) && (Boolean(card.resolvedAt) || Boolean(card.discarded)),
+      )
       // And every history is in time order.
       const times = (card.log ?? []).map((e) => e.at)
       expect([...times].sort((x, y) => x - y), card.title).toEqual(times)
@@ -261,25 +263,101 @@ describe('the demo dataset', () => {
           })),
       ]),
     )
+    // Every team and programme board carries delivered initiatives, so Done work and Planning
+    // history are visible everywhere.
+    for (const boardId of ['b-atlas', 'b-nova', 'b-lob', 'b-delivery', 'b-portfolio']) {
+      const roots = planningInitiatives(graph, boardId, seed.issueTypes)
+      const records = planningRecords(roots, graph, boardId, moves)
+      const buckets = planningBuckets(12, records, now)
+      const delivered = planningThroughput(records, buckets)
+      expect(delivered.reduce((sum, n) => sum + n, 0), boardId).toBeGreaterThanOrEqual(1)
+      expect(planningDelivered(records, planningWindowStart(12, now)).length, boardId).toBeGreaterThanOrEqual(1)
+    }
+    // The two main delivery boards have enough varied history for both forecast questions.
     for (const boardId of ['b-atlas', 'b-portfolio']) {
       const roots = planningInitiatives(graph, boardId, seed.issueTypes)
       const records = planningRecords(roots, graph, boardId, moves)
       const buckets = planningBuckets(12, records, now)
       const delivered = planningThroughput(records, buckets)
-      expect(delivered.reduce((sum, n) => sum + n, 0), boardId).toBeGreaterThanOrEqual(6)
-      expect(delivered.filter((n) => n > 0).length, boardId).toBeGreaterThanOrEqual(4)
+      expect(delivered.reduce((sum, n) => sum + n, 0), boardId).toBeGreaterThanOrEqual(4)
+      expect(delivered.filter((n) => n > 0).length, boardId).toBeGreaterThanOrEqual(3)
       const since = planningWindowStart(12, now)
-      expect(planningDelivered(records, since).length, boardId).toBeGreaterThanOrEqual(6)
-      expect(planningDeliveryStats(records).n, boardId).toBeGreaterThanOrEqual(6)
+      expect(planningDelivered(records, since).length, boardId).toBeGreaterThanOrEqual(4)
+      expect(planningDeliveryStats(records).n, boardId).toBeGreaterThanOrEqual(4)
       const sample = planningDeliveryTimes(records, since)
       const open = records.filter((record) => !record.archived && record.stage !== 'done' && record.stage !== 'backlog')
-      // Both forecast questions answer on a first visit rather than refusing a thin sample.
       expect(forecastInitiativesWhen(open.slice(0, 2), sample, now).ok, boardId).toBe(true)
       expect(
         forecastInitiativeCapacity(open.slice(0, 2), sample, now, now + 6 * 30 * 86_400_000, { planned: 1 }).ok,
         boardId,
       ).toBe(true)
     }
+  })
+
+  it('showcases every board type, flow stage and cross-view signal the demo is meant to demonstrate', () => {
+    // Board bands: one of each kind.
+    expect(new Set(boards.map((board) => board.band))).toEqual(new Set(['team', 'program', 'portfolio']))
+    // Every board is filed in a live category and carries at least two workspace labels; every
+    // non-General category and every label is used by at least two boards.
+    for (const board of boards) {
+      expect(seed.boardCategories.some((category) => category.id === board.boardCategoryId), board.name).toBe(true)
+      expect(board.labelIds?.length ?? 0, board.name).toBeGreaterThanOrEqual(2)
+      for (const labelId of board.labelIds ?? []) {
+        expect(seed.boardLabels.some((label) => label.id === labelId), `${board.name}: ${labelId}`).toBe(true)
+      }
+    }
+    const categoryUse = new Map(seed.boardCategories.map((category) => [category.id, 0]))
+    const labelUse = new Map(seed.boardLabels.map((label) => [label.id, 0]))
+    for (const board of boards) {
+      categoryUse.set(board.boardCategoryId!, (categoryUse.get(board.boardCategoryId!) ?? 0) + 1)
+      for (const labelId of board.labelIds ?? []) labelUse.set(labelId, (labelUse.get(labelId) ?? 0) + 1)
+    }
+    for (const category of seed.boardCategories.filter((entry) => entry.id !== 'general')) {
+      expect(categoryUse.get(category.id), category.name).toBeGreaterThanOrEqual(1)
+    }
+    for (const [labelId, count] of labelUse) expect(count, labelId).toBeGreaterThanOrEqual(2)
+    // A board with more than one cards flow beside its initiatives flow.
+    const atlasCards = seed.flows.filter((f) => f.boardId === 'b-atlas' && f.kind === 'cards')
+    expect(atlasCards.length).toBeGreaterThanOrEqual(2)
+
+    // Dependencies exist both across boards and inside one board.
+    const linkBoards = links.map((link) => [at(link.from).boardId, at(link.to).boardId] as const)
+    expect(linkBoards.some(([from, to]) => from !== to)).toBe(true)
+    expect(linkBoards.some(([from, to]) => from === to)).toBe(true)
+
+    // Discovery options at every stage, on a team board, including one ready to send to Delivery.
+    const optionStages = cards
+      .filter((card) => kindOf(seed.flows, lanes.find((l) => l.id === at(card.id).laneId)!.flowId) === 'discovery')
+      .map((card) => stageOf(card.id))
+    expect(new Set(optionStages)).toEqual(new Set(['ideas', 'explore', 'readyToCommit']))
+    expect(cards.some((card) => stageOf(card.id) === 'readyToCommit' && !card.archived)).toBe(true)
+
+    // Exit criteria exist with a partial tick, and the criterion names an owning lane.
+    const catalogs = lanes.filter((lane) => (lane.exitCriteria ?? []).length > 0)
+    expect(catalogs.length).toBeGreaterThan(0)
+    const partiallyTicked = cards.filter((card) => {
+      const states = catalogs.flatMap((lane) => lane.exitCriteria ?? [])
+      const ticked = new Set((card.criteriaChecks ?? []).map((check) => check.criterionId))
+      return [...ticked].some((id) => states.some((criterion) => criterion.id === id)) && states.some((criterion) => !ticked.has(criterion.id))
+    })
+    expect(partiallyTicked.length).toBeGreaterThan(0)
+
+    // Inline references, both kinds, and an external link.
+    expect(items.some((item) => /\]\(user:u-/.test(item.description ?? ''))).toBe(true)
+    expect(items.some((item) => /\]\(card:/.test(item.description ?? ''))).toBe(true)
+    expect(items.some((item) => item.externalUrl && item.externalLabel)).toBe(true)
+
+    // Conversation and ownership history that feeds the inbox and My work.
+    const noted = items.flatMap((item) => item.log ?? []).find((entry) => entry.kind === 'noted' && (entry.mentions ?? []).length > 0)
+    expect(noted, 'a note mentioning a teammate').toBeDefined()
+    expect(items.flatMap((item) => item.log ?? []).some((entry) => (entry.assigneesAdded ?? []).length > 0)).toBe(true)
+
+    // All three archive outcomes appear on first visit.
+    const outcomes = new Set(items.filter((item) => item.archived).map((item) => archiveOutcome(item, graph)))
+    expect(outcomes).toEqual(new Set(['completed', 'cancelled', 'discarded']))
+
+    // The board activity drawer has a representative stream on first visit.
+    expect((seed.boardActivity ?? []).length).toBeGreaterThanOrEqual(3)
   })
 
   it('gives Team Atlas a weekly delivery history the forecast can read on first visit', () => {

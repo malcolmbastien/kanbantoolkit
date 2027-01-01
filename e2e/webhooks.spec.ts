@@ -90,7 +90,16 @@ test('an instance administrator takes a database copy from Admin', async ({ page
   await expect(directoryInput).toHaveValue(chosen)
   await expect(panel).toContainText(`Copies are saved on this server at ${chosen}.`)
 
+  await expect(panel).toContainText('Automatic copies run every 24 hours.')
+  await expect(panel.locator('[data-backup-offsite]')).toContainText('no off-site bucket is configured')
+
   await panel.getByRole('button', { name: 'Take a copy' }).click()
   await expect(panel).toContainText(new RegExp(`Copy taken: kanbantoolkit-.* in ${chosen.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.`))
   await expect(panel.getByRole('link', { name: /Download/ }).first()).toBeVisible()
+
+  await panel.getByRole('button', { name: 'Check backups' }).click()
+  const checked = panel.locator('[data-backup-verification]')
+  await expect(checked).toHaveAttribute('data-backup-verification-ok', 'true')
+  await expect(checked).toContainText('Backup check passed for kanbantoolkit-')
+  await expect(checked).toContainText(/integrity ok, schema \d+, \d+ boards and \d+ items/)
 })

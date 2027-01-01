@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -103,6 +103,59 @@ describe('backups from Admin', () => {
     const create = await request('/api/admin/backups', { method: 'POST', headers: { cookie: signed } })
     expect(create.status).toBe(409)
     expect(await create.json()).toMatchObject({ code: 'provider_backup' })
+    const verify = await request('/api/admin/backups/verify', { method: 'POST', headers: { cookie: signed } })
+    expect(verify.status).toBe(409)
+    expect(await verify.json()).toMatchObject({ code: 'provider_backup' })
+  })
+
+  it('checks a copy with one call and reports the failure in words', async () => {
+    const { request, signed, db } = await world(true)
+    const noCopies = await request('/api/admin/backups/verify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: signed },
+      body: '{}',
+    })
+    expect(noCopies.status).toBe(200)
+    expect(await noCopies.json()).toMatchObject({ ok: false, error: 'no backup copy to check' })
+
+    const created = await request('/api/admin/backups', { method: 'POST', headers: { cookie: signed } })
+    const copy = (await created.json()) as { name: string }
+    const checked = await request('/api/admin/backups/verify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: signed },
+      body: '{}',
+    })
+    expect(checked.status).toBe(200)
+    const result = (await checked.json()) as Record<string, unknown>
+    expect(result).toMatchObject({
+      ok: true,
+      name: copy.name,
+      integrity: 'ok',
+      schema: expect.any(Number),
+      boards: 1,
+      items: 1,
+    })
+    expect(result.bytes).toBeGreaterThan(0)
+    expect(result.durationMs).toBeGreaterThanOrEqual(0)
+
+    const audit = await db.get<{ action: string }>("SELECT action FROM audit_events WHERE action = 'backup.verify' ORDER BY id DESC LIMIT 1")
+    expect(audit?.action).toBe('backup.verify')
+
+    writeFileSync(join(scratch!, 'backups', copy.name), 'not a database')
+    const failed = await request('/api/admin/backups/verify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: signed },
+      body: '{}',
+    })
+    expect(failed.status).toBe(200)
+    expect(await failed.json()).toMatchObject({ ok: false, name: copy.name })
+
+    const unknown = await request('/api/admin/backups/verify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: signed },
+      body: JSON.stringify({ name: '../kanbantoolkit.db' }),
+    })
+    expect(unknown.status).toBe(404)
   })
 
   it('reports the backup directory and saves a chosen path', async () => {
@@ -119,7 +172,13 @@ describe('backups from Admin', () => {
       body: JSON.stringify({ directory: chosen }),
     })
     expect(changed.status).toBe(200)
-    expect(await changed.json()).toMatchObject({ mode: 'file', directory: chosen, backups: [] })
+    expect(await changed.json()).toMatchObject({
+      mode: 'file',
+      directory: chosen,
+      backups: [],
+      schedule: { enabled: true, intervalHours: 24 },
+      offsite: { configured: false },
+    })
     expect(await db.get("SELECT backup_dir FROM instance_settings WHERE id = 'instance'")).toEqual({
       backup_dir: chosen,
     })

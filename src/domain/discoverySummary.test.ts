@@ -66,7 +66,10 @@ describe('boardDiscoverySummary', () => {
       total: 3,
       stages: { ideas: 3, explore: 0, readyToCommit: 0 },
     })
-    expect(boardDiscoverySummary(graph, 'b-nova', s.issueTypes, s.flows).total).toBe(3)
+    expect(boardDiscoverySummary(graph, 'b-nova', s.issueTypes, s.flows)).toEqual({
+      total: 5,
+      stages: { ideas: 3, explore: 1, readyToCommit: 1 },
+    })
     expect(boardDiscoverySummary(graph, 'b-delivery', s.issueTypes, s.flows).total).toBe(0)
     expect(boardDiscoverySummary(graph, 'b-strategy', s.issueTypes, s.flows).total).toBe(0)
   })

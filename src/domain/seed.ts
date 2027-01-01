@@ -7,25 +7,20 @@ export { BUILT_IN_TEMPLATES } from './demo'
 /**
  * The demo: what a client sees when they open the app, and what **Reset** puts back.
  *
- * The boards are not here — they live in `demo.ts`, shared with the fixture the tests run against,
- * because "the same boards, different work" is the point of this file. What is here is a quarter
- * of work on them: a programme called *Meridian* growing from self-serve into the enterprise,
- * spread over four altitudes so that every view has something real to say.
+ * The boards live in `demo.ts`, shared with the fixture the tests run against. The work here is a
+ * small, coherent company — *Meridian* — with one portfolio, three programme altitudes and two
+ * engineering teams. Every board has a category and labels, and together they carry open and
+ * delivered initiatives, cards, discovery options and dependencies so every view, flow reading
+ * and report has a story to tell on a first visit.
  *
- * A few things are deliberately imperfect, because a demo of a board that only shows tidy work
- * demonstrates nothing:
- *
- * - **Team Atlas is waiting on Team Nova.** SSO cannot start until the identity platform lands, so
- *   the boundary workflow on Atlas has something to show, and the initiative above it carries a
- *   dependency risk.
- * - **Two cards are blocked**, one of them in Backlog — blocked work that nobody has picked up.
- * - **Some work is stale, some is unowned, one initiative has nothing under it yet**, so the health
- *   column is not a row of identical green badges.
- * - **Two root outcomes serve no OKR, and one objective is served by nothing**, which is what the
- *   coverage gaps on the strategy map are for.
- *
- * Everything else is meant to read like a company that is doing fine: a queue, work in flight,
- * things delivered and filed away, and a history old enough that Flow has a shape.
+ * The imperfections are deliberate, because tidy boards demonstrate nothing:
+ * - Atlas waits on Nova for the identity platform — the boundary workflow and its dependency risk.
+ * - Work is blocked in backlog and in flight, some cards are overdue, stale or unowned, and one
+ *   initiative has nothing under it yet.
+ * - Two root outcomes serve no OKR and one objective is served by nothing — the strategy map's
+ *   coverage gaps.
+ * Delivered work is spread across both teams and all three programmes, recent enough for Flow and
+ * Planning to forecast from real history.
  */
 
 /** The demo's own "today". Everything in the demo is placed relative to it, not to the wall clock. */
@@ -342,7 +337,9 @@ export function createSeed(): FlowState {
   card('st-identity-contract', 'Define the identity contract', 't-story', 'b-nova', n.dev, 'inProgress', 34, 12, {
     assignees: ['u-jt', 'u-ds'],
     priority: 'urgent',
-    description: 'One contract, three consumers: Atlas, the admin console, and the partner API.',
+    description: '[Enterprise SSO](card:st-enterprise-sso) · [Jonah Tran](user:u-jt)',
+    externalLabel: 'Spec',
+    externalUrl: 'https://example.com/spec',
     checklist: [
       { id: 'cl-id-1', text: 'Token shape agreed', done: true },
       { id: 'cl-id-2', text: 'Tenant scoping agreed', done: true },
@@ -397,12 +394,29 @@ export function createSeed(): FlowState {
     archived: true,
     archivedAt: ago(40),
   })
+  // A cancelled delivery card: Nova's archive shows the unfinished outcome beside completed work.
+  card('st-cancel-siem-export', 'SIEM export connector', 't-story', 'b-nova', n.test!, 'inProgress', 24, 9, {
+    archived: true,
+    archivedAt: ago(6),
+    discarded: true,
+  })
+
+  // Nova's Discovery flow shows each stage, one discarded option and one ready to deliver.
+  card('st-option-region-pinning', 'Regional residency', 't-spike', 'b-nova', n.disc!.explore, 'explore', 14, 4)
+  card('st-option-retention-api', 'Retention policy API', 't-story', 'b-nova', n.disc!.ready, 'readyToCommit', 18, 2, {
+    assignees: ['u-mb'],
+  })
+  card('st-option-legacy-portal', 'Legacy portal export', 't-story', 'b-nova', n.disc!.explore, 'explore', 40, 20, {
+    archived: true,
+    archivedAt: ago(5),
+    discarded: true,
+  })
 
   // The Atlas card that waits on the identity platform belongs to the SSO outcome it is for —
   // without this it rolls up to nothing and the story the boundary workflow tells has no shape.
   decompose('init-sso', ['st-enterprise-sso'])
   decompose('init-identity', ['st-identity-contract', 'st-identity-contract-v1', 'st-scim'])
-  decompose('init-audit', ['st-audit-backfill', 'st-audit-retention', 'st-auth-retire'])
+  decompose('init-audit', ['st-audit-backfill', 'st-audit-retention', 'st-auth-retire', 'st-cancel-siem-export'])
   decompose('init-lakehouse', ['st-cost-attribution', 'st-lakehouse-ingest'])
   decompose('init-observability', ['st-error-budget'])
   decompose('init-trial', ['st-trial-eligibility'])
@@ -422,6 +436,7 @@ export function createSeed(): FlowState {
   link(1, 'init-identity', 'st-enterprise-sso', { reason: 'SSO is built on the identity platform' })
   link(4, 'st-identity-contract', 'st-enterprise-sso', { reason: 'The SSO buttons consume the contract' })
   link(5, 'st-lakehouse-ingest', 'st-error-budget', { reason: 'Capacity planning reads the lakehouse ingest' })
+
 
   /* ---------------------------------------------------------------- *
    * Placements — the work above, in the cells of each board's own flow.
@@ -502,8 +517,8 @@ export function createSeed(): FlowState {
     decompose(id, leaves.map((leaf) => leaf.id))
   }
 
-  // Eight delivered Team Atlas initiatives over the last several calendar months, with varied
-  // delivery times so the Planning view's history and forecast read like a team's real cadence.
+  // Team Atlas delivery history: five delivered outcomes across recent months, with varied
+  // delivery times so Planning and Flow read like a real team cadence.
   deliveredInitiative('init-hist-checkout', 'Self-serve checkout', 'b-atlas', a.init.done.id, 8, undefined, ['u-mb'], 'b-atlas', a.done, [
     { id: 'st-hist-checkout-ui', title: 'Checkout summary screen', typeId: 't-story', createdDaysAgo: 74, doneDaysAgo: 8, assignees: ['u-rk'] },
     { id: 'st-hist-checkout-tax', title: 'Tax calculation service', typeId: 't-task', createdDaysAgo: 62, doneDaysAgo: 12, assignees: ['u-ds'] },
@@ -520,13 +535,16 @@ export function createSeed(): FlowState {
   deliveredInitiative('init-hist-alerts', 'Alert routing', 'b-atlas', a.init.done.id, 120, undefined, ['u-rk'], 'b-atlas', a.done, [
     { id: 'st-hist-alerts-routes', title: 'Route alerts to teams', typeId: 't-story', createdDaysAgo: 230, doneDaysAgo: 120 },
   ])
-  deliveredInitiative('init-hist-export', 'Workspace export', 'b-atlas', a.init.done.id, 148, undefined, ['u-ds'], 'b-atlas', a.done, [
+
+  // Team Nova delivery history: identity, SSO and data outcomes, so both teams show Done work and
+  // Planning can compare two real cadences.
+  deliveredInitiative('init-hist-export', 'Workspace export', 'b-nova', n.init.done.id, 148, undefined, ['u-ds'], 'b-nova', n.done, [
     { id: 'st-hist-export-file', title: 'Download workspace file', typeId: 't-story', createdDaysAgo: 210, doneDaysAgo: 148 },
   ])
-  deliveredInitiative('init-hist-pilot', 'SSO pilot', 'b-atlas', a.init.done.id, 176, undefined, ['u-jt'], 'b-atlas', a.done, [
+  deliveredInitiative('init-hist-pilot', 'SSO pilot', 'b-nova', n.init.done.id, 176, undefined, ['u-jt'], 'b-nova', n.done, [
     { id: 'st-hist-pilot-tenant', title: 'Pilot tenant sign-in', typeId: 't-story', createdDaysAgo: 300, doneDaysAgo: 176 },
   ])
-  deliveredInitiative('init-hist-retention', 'Data retention', 'b-atlas', a.init.done.id, 204, undefined, ['u-lm'], 'b-atlas', a.done, [
+  deliveredInitiative('init-hist-retention', 'Data retention', 'b-nova', n.init.done.id, 204, undefined, ['u-lm'], 'b-nova', n.done, [
     { id: 'st-hist-retention-policy', title: 'Retention policy controls', typeId: 't-task', createdDaysAgo: 290, doneDaysAgo: 204 },
   ])
 
@@ -544,11 +562,13 @@ export function createSeed(): FlowState {
   deliveredInitiative('init-hist-stream-alerts', 'Proactive alerting', 'b-portfolio', p.init.done.id, 120, streamCategories.get('Enabler'), ['u-rk'], 'b-nova', n.done, [
     { id: 'st-hist-stream-alerts-rules', title: 'Alert rule evaluator', typeId: 't-story', createdDaysAgo: 216, doneDaysAgo: 120 },
   ])
-  deliveredInitiative('init-hist-stream-access', 'Access reviews', 'b-portfolio', p.init.done.id, 155, streamCategories.get('Workstream'), ['u-jt'], 'b-nova', n.done, [
-    { id: 'st-hist-stream-access-queue', title: 'Access review queue', typeId: 't-story', createdDaysAgo: 255, doneDaysAgo: 155 },
+
+  // Delivered delivery and commercial outcomes, so every programme board has Done history too.
+  deliveredInitiative('init-hist-delivery-access', 'Release governance', 'b-delivery', del.init.done.id, 155, undefined, ['u-jt'], 'b-atlas', a.done, [
+    { id: 'st-hist-delivery-access-queue', title: 'Release review checklist', typeId: 't-story', createdDaysAgo: 255, doneDaysAgo: 155 },
   ])
-  deliveredInitiative('init-hist-stream-backups', 'Backup drill', 'b-portfolio', p.init.done.id, 195, streamCategories.get('Enabler'), ['u-lm'], 'b-nova', n.done, [
-    { id: 'st-hist-stream-backups-run', title: 'Scheduled backup drill', typeId: 't-task', createdDaysAgo: 286, doneDaysAgo: 195 },
+  deliveredInitiative('init-hist-lob-contracts', 'Legacy contract migration', 'b-lob', lob.init.done.id, 195, undefined, ['u-lm'], 'b-atlas', a.done, [
+    { id: 'st-hist-lob-contracts-run', title: 'Retire legacy contract export', typeId: 't-task', createdDaysAgo: 286, doneDaysAgo: 195 },
   ])
 
 
@@ -588,6 +608,49 @@ export function createSeed(): FlowState {
   // An initiative carries them too: a tag is about what the work is, at any altitude.
   tagWith('init-identity', novaTags.get('security'))
   tagWith('init-audit', novaTags.get('security'))
+
+  /* ---------------------------------------------------------------- *
+   * Conversation and ownership history: notes with mentions, an
+   * assignment, and the partial progress on the Support queue.
+   * Addressed to Lena and Jonah so the demo inbox has direct notices
+   * without putting a row in Maya's or Riley's inbox unasked.
+   * ---------------------------------------------------------------- */
+
+  const addHistory = (id: string, ...entries: ItemLogEntry[]) => {
+    const target = items.find((i) => i.id === id)
+    if (!target) return
+    target.log = [...(target.log ?? []), ...entries].sort((left, right) => left.at - right.at)
+  }
+
+  addHistory('st-identity-contract', {
+    id: 'st-identity-contract-note-1',
+    at: ago(2),
+    kind: 'noted',
+    by: 'u-ds',
+    note: '@Jonah Tran shape agreed',
+    mentions: ['u-jt'],
+  })
+  addHistory('st-trial-eligibility', {
+    id: 'st-trial-eligibility-assign-1',
+    at: ago(6),
+    kind: 'edited',
+    by: 'u-rk',
+    assigneesAdded: ['u-lm'],
+  })
+  // The Support queue's Done cell lists two exit criteria; the answered card has the first ticked
+  // and the second still open, so the checklist and Summary chip both show (and entering Done from
+  // In Progress is not gated by a destination cell's criteria).
+  const supportDone = lanes.find((lane) => lane.id === a.support!.done.id)
+  if (supportDone) {
+    supportDone.exitCriteria = [
+      { id: 'criteria-support-repro', text: 'Fix confirmed' },
+      { id: 'criteria-support-severity', text: 'Notes linked' },
+    ]
+    const answered = items.find((i) => i.id === 'st-answer-customer')
+    if (answered) {
+      answered.criteriaChecks = [{ criterionId: 'criteria-support-repro', at: ago(1), by: 'u-lm' }]
+    }
+  }
 
   /* ---------------------------------------------------------------- *
    * Objectives & Key Results — period-committed, never in columns.

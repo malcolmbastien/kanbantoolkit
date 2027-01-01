@@ -281,9 +281,9 @@ test('rail counts are factual and aligned', async ({ page }) => {
   const rowCount = (name: RegExp) =>
     page.locator('[data-home-rail] li').filter({ has: page.getByRole('button', { name }) }).locator('[data-rail-count]')
   await expect(rowCount(/^Engineering/)).toHaveText('2')
-  await expect(rowCount(/^Customer-facing/)).toHaveText('1')
+  await expect(rowCount(/^Customer-facing/)).toHaveText('2')
   await expect(rowCount(/^Internal/)).toHaveText('3')
-  await expect(rowCount(/^Q4 planning/)).toHaveText('2')
+  await expect(rowCount(/^Q4 planning/)).toHaveText('3')
 })
 
 test('categories and labels can be created, assigned, renamed and deleted from the home', async ({ page }) => {
@@ -463,10 +463,10 @@ test('the home rail leaves category and label names readable', async ({ page }) 
   await page.setViewportSize({ width: 1600, height: 1200 })
   await page.goto(HOME)
   for (const name of [
+    'Strategy',
+    'Commercial',
+    'Product & Delivery',
     'Engineering',
-    'Customer Success',
-    'Sales & Marketing',
-    'Finance & Operations',
     'Customer-facing',
     'Q4 planning',
   ]) {

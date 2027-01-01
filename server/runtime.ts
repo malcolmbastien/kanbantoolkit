@@ -31,6 +31,40 @@ export interface RestoreStage {
   name: string
 }
 
+/** The reading from checking a copy on disk against the same rules a restore applies. */
+export interface BackupVerification {
+  ok: boolean
+  name?: string
+  checkedAt: number
+  durationMs: number
+  bytes?: number
+  integrity?: string
+  schema?: number
+  boards?: number
+  items?: number
+  error?: string
+}
+
+/** Whether automatic copies are configured, and how often. */
+export interface BackupSchedule {
+  enabled: boolean
+  intervalHours: number
+}
+
+/** Where copies are also sent off this machine, when an object store is configured. */
+export interface BackupOffsite {
+  configured: boolean
+  /** A human-readable destination safe to show in Admin (no credentials). */
+  destination?: string
+  bucket?: string
+  prefix?: string
+}
+
+export interface OffsiteCopy {
+  key: string
+  destination: string
+}
+
 export interface BackupRuntime {
   create(now?: Date): BackupFile | Promise<BackupFile>
   list(): BackupFile[] | Promise<BackupFile[]>
@@ -41,6 +75,12 @@ export interface BackupRuntime {
   directory?(): string | Promise<string>
   /** Choose the directory for future copies, returning the resolved path. */
   setDirectory?(path: string): string | Promise<string>
+  /** Verify the newest local copy, or one named copy, without touching the live database. */
+  verify?(name?: string): BackupVerification | Promise<BackupVerification>
+  /** Send one local copy to the configured object store. */
+  exportOffsite?(name: string): OffsiteCopy | Promise<OffsiteCopy>
+  schedule?(): BackupSchedule
+  offsite?(): BackupOffsite
 }
 
 export interface Runtime {

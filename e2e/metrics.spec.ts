@@ -426,13 +426,16 @@ test('the cycle time distribution is drawn, with the shape said in words', async
   await expect(view.getByText('Calendar days', { exact: true })).toBeVisible()
   expect(await view.locator('[data-cycle-histogram-bar]').count()).toBeGreaterThan(0)
   // The long chart explanation is available on demand, not printed in the panel header.
-  await expect(view.getByText(/Most finished in/)).toHaveCount(0)
+  await expect(view.locator('[data-cycle-histogram-details] p')).toBeHidden()
   await view.locator('[data-panel-info="Cycle time distribution"]').click()
   await expect(view.locator('[data-panel-note="Cycle time distribution"]')).toContainText('Most finished in')
   await page.keyboard.press('Escape')
-  // The numbers are part of the panel, not folded away behind a summary — and neither table
-  // repeats a "The numbers" heading over itself.
+  // The numbers live behind a compact Details disclosure so the panel stays balanced beside
+  // Stage cycle time; opening it shows the table without a duplicate "The numbers" heading.
+  await expect(view.locator('[data-cycle-histogram-table]')).toBeHidden()
+  await view.locator('[data-cycle-histogram-details] summary').click()
   await expect(view.locator('[data-cycle-histogram-table]')).toBeVisible()
+  await expect(view.locator('[data-cycle-histogram-details]')).toContainText('Most finished in')
   await expect(view.getByText('The numbers')).toHaveCount(0)
 
   // The indicator lines are strong enough to read over a bar, and belong to the plot: they stop

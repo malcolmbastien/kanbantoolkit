@@ -81,6 +81,7 @@ export type AuditAction =
   | 'backup.restore.stage'
   | 'backup.restore.apply'
   | 'backup.configure'
+  | 'backup.verify'
 
 export interface AccessEvent {
   /** Who did it. Absent for something the system did, or for a refusal before anyone is known. */

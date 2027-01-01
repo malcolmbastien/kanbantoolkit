@@ -96,6 +96,62 @@ describe('the Node filesystem backup runtime', () => {
     expect(existsSync(join(scratch!, 'pending-restore.db'))).toBe(false)
   })
 
+  it('verifies the newest or a named copy without touching the live database', async () => {
+    const live = working()
+    const backups = fileBackups(live)
+    const empty = await backups.verify!()
+    expect(empty).toMatchObject({ ok: false, error: 'no backup copy to check' })
+
+    const copy = await backups.create(new Date('2026-10-30T02:00:00Z'))
+    const checked = await backups.verify!()
+    expect(checked).toMatchObject({
+      ok: true,
+      name: copy.name,
+      integrity: 'ok',
+      schema: expect.any(Number),
+      boards: 1,
+      items: 1,
+      bytes: copy.bytes,
+    })
+    expect(checked.durationMs).toBeGreaterThanOrEqual(0)
+    expect(await backups.verify!(copy.name)).toMatchObject({ ok: true, name: copy.name })
+
+    const corrupt = join(scratch!, 'backups', copy.name)
+    writeFileSync(corrupt, 'not a database')
+    const failed = await backups.verify!()
+    expect(failed.ok).toBe(false)
+    expect(failed.name).toBe(copy.name)
+    expect(failed.error).toMatch(/not a database|malformed|not sound/i)
+  })
+
+  it('reports its schedule and off-site target, and exports a copy through the uploader', async () => {
+    const live = working()
+    const uploads: Array<{ name: string; bytes: number }> = []
+    const backups = fileBackups(live, undefined, {
+      schedule: { intervalHours: 6 },
+      offsite: {
+        describe: { configured: true, destination: 'bucket.example/backups/', bucket: 'bucket', prefix: 'backups/' },
+        upload: async (name, bytes) => {
+          uploads.push({ name, bytes: bytes.byteLength })
+          return { key: `backups/${name}`, destination: 'bucket.example/backups/' }
+        },
+      },
+    })
+    expect(backups.schedule?.()).toEqual({ enabled: true, intervalHours: 6 })
+    expect(backups.offsite?.()).toMatchObject({ configured: true, destination: 'bucket.example/backups/' })
+    expect(fileBackups(live).schedule?.()).toEqual({ enabled: true, intervalHours: 24 })
+
+    const off = fileBackups(live, undefined, { schedule: { intervalHours: 0 } })
+    expect(off.schedule?.()).toEqual({ enabled: false, intervalHours: 0 })
+    expect(off.offsite?.()).toEqual({ configured: false })
+    await expect(off.exportOffsite!('kanbantoolkit-2026-10-30T02-00-00-000.db')).rejects.toThrow(/no object store/)
+
+    const copy = await backups.create(new Date('2026-10-30T02:00:00Z'))
+    const sent = await backups.exportOffsite!(copy.name)
+    expect(sent).toEqual({ key: `backups/${copy.name}`, destination: 'bucket.example/backups/' })
+    expect(uploads).toEqual([{ name: copy.name, bytes: copy.bytes }])
+  })
+
   it('refuses an empty database with no schema at all', async () => {
     const live = working()
     const backups = fileBackups(live)

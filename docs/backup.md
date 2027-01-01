@@ -23,11 +23,31 @@ npm run backup -- backup ./kanbantoolkit.db ./backups
 The copy is taken with `VACUUM INTO`, a single read transaction: consistent while the server keeps
 running, and compact. A plain file copy can catch a write half-written.
 
-Daily, from cron:
+### Built-in schedule
+
+The self-hosted server takes a copy automatically every 24 hours (`BACKUP_INTERVAL_HOURS`; set `0`
+to switch it off and run the command from cron instead). Each scheduled copy uses the same
+transactional backup, the same directory and the same retention, and its last run and status appear
+in **Workspace settings → Backups** and the admin health screen.
 
 ```cron
+# Only needed when BACKUP_INTERVAL_HOURS=0 or when you want an external timetable:
 0 2 * * *  cd /srv/kanbantoolkit && npm run backup -- backup ./kanbantoolkit.db ./backups >> ./backups/backup.log 2>&1
 ```
+
+### Off-site copy to S3-compatible storage
+
+Set `BACKUP_S3_ENDPOINT_URL`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY` and `BACKUP_S3_SECRET_KEY`
+(or rely on the existing `S3_*` attachment settings) and every scheduled copy — and every manual
+**Take a copy** — is uploaded under `BACKUP_S3_PREFIX` (default `backups/`) while the local file
+stays in place for restore. `BACKUP_S3_PREFIX`, `BACKUP_S3_REGION` and `BACKUP_S3_USE_SSL` are
+optional. **Workspace settings → Backups** shows the destination without credentials; a failed
+off-site upload during a manual copy leaves the local copy in the list and reports the failure,
+while a scheduled upload failure marks the backup job failed.
+
+The off-site copy needs the same S3-compatible provider settings as card files, and the bucket should
+stay private. Verify the bucket's versioning or lifecycle keeps copies as long as you need; the
+local `BACKUP_KEEP_DAYS` prune does not delete objects already in the bucket.
 
 **Retention** is 30 days by default (`--keep-days=30`), pruned by the file's own timestamp.
 
@@ -37,9 +57,19 @@ Daily, from cron:
 The panel states the directory on the server where copies are saved — `BACKUP_DIR` beside the
 database by default — and lets an instance administrator choose another path. The chosen path is
 resolved on the server, created if needed and remembered in the database for later restarts; it
-applies to new copies, while files already written stay where they were. **Download** saves one;
-**Restore from a file** verifies an uploaded database and stages it. It does **not** replace the
-live file while connections are open.
+applies to new copies, while files already written stay where they were. It also shows whether
+automatic copies are on and their interval, the last scheduled run, and the off-site destination (or
+that copies stay only on this server). **Take a copy** takes one immediately; if an off-site target
+is configured it is uploaded too.
+
+**Check backups** is the one-click health check. It verifies the newest local copy — integrity,
+schema compatibility with this build, and board/item counts — without copying or restoring anything,
+and reports the result in the panel and the audit log (`backup.verify`). A damaged or unreadable copy
+is reported in words and leaves the live database untouched. A check is not a restore: it tests the
+copy you are about to trust.
+
+**Download** saves one; **Restore from a file** verifies an uploaded database and stages it. It does
+**not** replace the live file while connections are open.
 The copy, download and verification run in a worker thread, so `/api/health` and the change feed keep
 answering while a large database is being copied or checked. The screen says what was verified and
 what to do next.
@@ -60,19 +90,29 @@ rclone sync ./backups remote:kanbantoolkit-backups
 
 ## Self-hosted: putting it back
 
+1. **Check the copy first.** Click **Check backups** in **Workspace settings → Backups** (or run
+   `npm run backup -- restore` below) and read the integrity, schema and row counts. If the newest
+   copy fails, pick an older one from the list and check it by name through
+   `POST /api/admin/backups/verify` with `{"name":"kanbantoolkit-….db"}`.
+2. **Restore into the server's database path.** Stop the server or use a scratch copy when rehearsing.
+
 ```bash
 npm run backup -- restore ./backups/kanbantoolkit-2026-10-23T02-00-00-000.db ./kanbantoolkit.db --force
 # restored … (3 boards, 128 items)
 ```
 
-It refuses to overwrite without `--force`. After copying it checks `PRAGMA integrity_check` and the
-row counts, so the command says *what* it restored.
+It refuses to overwrite without `--force`. After copying it checks `PRAGMA integrity_check`, schema
+compatibility and the row counts, so the command says *what* it restored.
 
-Then restart the server. The migrations run on boot (`server/migrate.ts`).
+3. **Restart the server.** The migrations run on boot (`server/migrate.ts`). Sign in and check
+   **Workspace settings → Workspace data** and the boards.
 
 A restore staged from **Workspace settings → Backups** is applied by the Node entry on the next boot when
 `RESTORE_CONFIRM=yes` is set. The live database is first copied to `pre-restore-<stamp>.db` beside it.
-Without the variable the pending file stays where it is and the startup log says so.
+Without the variable the pending file stays where it is and the startup log says so. To recover from
+an off-site copy, download the object from the bucket to a local file and upload it through **Restore
+from a file** (or pass the downloaded path to the `restore` command); the running server never reads
+the bucket directly.
 
 ## Hosted: Cloudflare D1
 

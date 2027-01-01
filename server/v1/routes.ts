@@ -42,12 +42,15 @@ import {
   mapInitiative,
   moveItem,
   ok,
+  okrSummary,
   promoteItem,
+  queueBottlenecks,
   commitItem,
   search,
   unlinkItems,
   updateItem,
   whoami,
+  wipStandup,
   type ApiFailure,
   type Op,
   type OpCaller,
@@ -321,6 +324,46 @@ export function v1Routes(runtime: Runtime) {
             cursor: c.req.query('cursor'),
           }),
         ),
+    },
+    {
+      method: 'GET',
+      path: '/rituals/wip-standup',
+      summary: 'Ageing WIP for a Lean standup: in-flight delivery cards by board, flow and In Progress cell, oldest first, with days in stage and WIP limits.',
+      scope: 'items:read',
+      query: [{ name: 'boardId', description: 'Optional: one team board id; omit for every active team board.' }],
+      responses: {
+        '200': { description: '{ generatedAt, now, scope, totals, limits, boards }' },
+        '404': { description: 'No such board' },
+      },
+      handler: async (c, caller) =>
+        respond(c, await wipStandup(caller, c.req.query('boardId') ? { boardId: c.req.query('boardId') } : {})),
+    },
+    {
+      method: 'GET',
+      path: '/rituals/queue-bottlenecks',
+      summary: 'Queue load and age per team board and stacked program, with blocked, waiting, unowned and WIP-limit readings.',
+      scope: 'items:read',
+      query: [{ name: 'boardId', description: 'Optional: one active team board id; omit for every active team board.' }],
+      responses: {
+        '200': { description: '{ generatedAt, now, scope, totals, boards, stacks }' },
+        '404': { description: 'No such board' },
+        '422': { description: 'The board is not an active team board' },
+      },
+      handler: async (c, caller) =>
+        respond(c, await queueBottlenecks(caller, c.req.query('boardId') ? { boardId: c.req.query('boardId') } : {})),
+    },
+    {
+      method: 'GET',
+      path: '/rituals/okr-summary',
+      summary: 'Weekly OKR roll-up: completeness, health, key results, mapped initiatives and coverage gaps by period.',
+      scope: 'boards:read',
+      query: [{ name: 'periodId', description: 'Optional: one period id; omit for every period with objectives.' }],
+      responses: {
+        '200': { description: '{ generatedAt, now, scope, periods, gaps }' },
+        '404': { description: 'No such period' },
+      },
+      handler: async (c, caller) =>
+        respond(c, await okrSummary(caller, c.req.query('periodId') ? { periodId: c.req.query('periodId') } : {})),
     },
     {
       method: 'GET',

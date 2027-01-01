@@ -27,10 +27,11 @@ import { migrate } from './migrate'
 import type { Migration } from './migrate'
 import { openSqlite } from './sqlite'
 import { devAuthProblem, isProduction, publicUrlProblem, saltProblem, trustProxy, workspaceName } from './config'
-import { JOBS, jobEnabled, runJob } from './jobs'
+import { backupIntervalHours, JOBS, jobEnabled, jobInterval, runJob } from './jobs'
 import { createPinnedWebhookFetch } from './outbound.node'
 import { allowPrivateWebhooks } from './webhook-safety'
 import { fileBackups } from './file-backup'
+import { backupS3ConfigFrom, s3BackupUploader } from './backup-s3'
 import { s3Blobs, s3ConfigFrom } from './blobs/s3'
 import { fsBlobs } from './blobs/fs'
 import { record, verifyAudit } from './audit'
@@ -148,15 +149,37 @@ const live = process.env.LIVE !== '0'
 const mail = process.env.MAIL_CONSOLE === '1' ? consoleMailer() : smtpMailer(process.env)
 
 /**
+ * The backup copies: a local directory, the schedule from `BACKUP_INTERVAL_HOURS`, and an optional
+ * S3-compatible off-site target. Set up before the jobs loop because the scheduled backup job
+ * carries this runtime.
+ */
+const backupSetting =
+  databasePath === ':memory:'
+    ? undefined
+    : (await db.get<{ backup_dir: string | null }>(
+        'SELECT backup_dir FROM instance_settings WHERE id = ?1',
+        ['instance'],
+      ))?.backup_dir
+const backupS3Config = backupS3ConfigFrom(process.env)
+const backupOffsite = backupS3Config ? s3BackupUploader(backupS3Config) : undefined
+const backups =
+  databasePath === ':memory:'
+    ? undefined
+    : fileBackups(databasePath, backupSetting, {
+        schedule: { intervalHours: backupIntervalHours(process.env) },
+        ...(backupOffsite ? { offsite: backupOffsite } : {}),
+      })
+
+/**
  * The periodic work this process owns. The list is shared with the Worker (`server/jobs.ts`); only
  * the timing is this entry's — a quiet interval, unref'd so a one-shot command is not kept alive by
  * a timer. A job a deployment has switched off is not installed at all.
  */
 const webhookFetch = createPinnedWebhookFetch({ allowPrivate: allowPrivateWebhooks(process.env) })
 for (const job of JOBS) {
-  const context = { db, env: process.env, mail, webhookFetch }
+  const context = { db, env: process.env, mail, webhookFetch, ...(backups ? { backups } : {}) }
   if (!jobEnabled(job, context)) continue
-  const timer = setInterval(() => void runJob(job, context), job.everyMs)
+  const timer = setInterval(() => void runJob(job, context), jobInterval(job, context))
   timer.unref?.()
 }
 
@@ -167,14 +190,6 @@ for (const job of JOBS) {
  * containers on three machines can be told apart by curling them, rather than by remembering.
  */
 const version = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string }).version
-const backupSetting =
-  databasePath === ':memory:'
-    ? undefined
-    : (await db.get<{ backup_dir: string | null }>(
-        'SELECT backup_dir FROM instance_settings WHERE id = ?1',
-        ['instance'],
-      ))?.backup_dir
-const backups = databasePath === ':memory:' ? undefined : fileBackups(databasePath, backupSetting)
 
 /**
  * A card's files, when the operator named a bucket (`S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`,

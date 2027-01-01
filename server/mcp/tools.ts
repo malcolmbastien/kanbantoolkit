@@ -32,12 +32,15 @@ import {
   listPeople,
   mapInitiative,
   moveItem,
+  okrSummary,
   promoteItem,
+  queueBottlenecks,
   search,
   setParentItem,
   unlinkItems,
   updateItem,
   whoami,
+  wipStandup,
   workspaceSummary,
   type AttentionFilters,
   type Op,
@@ -184,6 +187,39 @@ export const TOOLS: ToolSpec[] = [
       cursor: text('The nextCursor of a previous answer.'),
     }),
     run: (caller, args) => listActivity(caller, args as unknown as import('../operations').ActivityFilters),
+  },
+  {
+    name: 'wip_standup',
+    description:
+      'The ageing WIP reading for a daily standup: in-flight delivery cards per team board cards flow, grouped by In Progress cell and oldest first, with days in stage, owner, blocked reason and wait, plus the WIP limits and any over-limit columns. Uses the domain’s own stage clock and WIP arithmetic — do not recompute them. Optionally narrow to one team board.',
+    scope: 'items:read',
+    inputSchema: object({
+      boardId: id('Optional: one team board id. Omit for every active team board.'),
+    }),
+    run: (caller, args) =>
+      wipStandup(caller, typeof args.boardId === 'string' && args.boardId ? { boardId: args.boardId } : {}),
+  },
+  {
+    name: 'queue_bottlenecks',
+    description:
+      'Queue load across active team boards and the program stacks that link them: each queue cell’s count, oldest and average age, blocked/waiting/unowned counts, nearest WIP limit, and the per-program stack totals. Use it to find where work is waiting before a delivery review. Optionally narrow to one team board; the stacked summary still reflects every active program.',
+    scope: 'items:read',
+    inputSchema: object({
+      boardId: id('Optional: one active team board id. Omit for every active team board.'),
+    }),
+    run: (caller, args) =>
+      queueBottlenecks(caller, typeof args.boardId === 'string' && args.boardId ? { boardId: args.boardId } : {}),
+  },
+  {
+    name: 'okr_summary',
+    description:
+      'The weekly OKR roll-up: objectives per period with completeness from the work below (null means no coverage), health and warning reasons, key results as statements, mapped initiatives with stage and state, plus the unserved objectives and unmapped root initiatives. It reads the same objectiveRollup and initiative health as the portfolio; no typed score or grade is invented. Optionally narrow to one period.',
+    scope: 'boards:read',
+    inputSchema: object({
+      periodId: id('Optional: one period id from get_vocabulary. Omit for every period with objectives.'),
+    }),
+    run: (caller, args) =>
+      okrSummary(caller, typeof args.periodId === 'string' && args.periodId ? { periodId: args.periodId } : {}),
   },
   {
     name: 'list_people',

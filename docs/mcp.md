@@ -165,6 +165,51 @@ webhooks read.
 | "What is this waiting on, and what waits on it?" | `get_item` — `dependsOn` and `blocks` |
 | "Make this wait on that" | `add_dependency`; `remove_dependency` takes it away |
 
+## Ready-made Lean rituals
+
+Three MCP prompts package the daily and weekly rituals as read/write workflows. A client lists them
+with `prompts/list` and asks for one with `prompts/get`; prompts are scoped to the token, so a
+boards-only token sees only the OKR prompt. Each prompt points at a derived reading tool so the
+agent receives the domain's numbers instead of recomputing WIP, age or rollups, then names the
+ordinary write tools for actions a person confirms.
+
+| Prompt | Reading tool / REST route | Write follow-ups (after confirmation) |
+| --- | --- | --- |
+| `wip-standup` | `wip_standup` / `GET /api/v1/rituals/wip-standup` | `move_item`, `update_item`, `block_item`, `unblock_item`, `add_note` |
+| `queue-bottlenecks` | `queue_bottlenecks` / `GET /api/v1/rituals/queue-bottlenecks` | `move_item`, `update_item`, `block_item`, `add_note` |
+| `weekly-okr-rollup` | `okr_summary` / `GET /api/v1/rituals/okr-summary` | `map_initiative`, `unmap_initiative`, `add_note` |
+
+Example `prompts/get`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "prompts/get",
+  "params": { "name": "wip-standup", "arguments": { "boardId": "b-atlas" } }
+}
+```
+
+**Ageing WIP before standup.** Call `wip_standup` (optionally with a team `boardId`). It returns
+in-flight cards per board cards flow and In Progress cell, oldest first, with days in stage,
+assignee, blocked reason and waiting-on work, plus delivery WIP limits and their at/over-limit
+state. Report over-limit columns first, then the oldest cards; a confirmed action reads
+`get_board`/`get_item` and calls `move_item`, `block_item` or `add_note`. A WIP or exit-criteria
+refusal is reported in its own words.
+
+**Queue bottlenecks across stacked delivery boards.** Call `queue_bottlenecks` for every active
+team board and the active program stacks that link them. Each queue cell reports count, oldest and
+average age, blocked/waiting/unowned counts and the governing WIP limit; each stack sums its linked
+team boards. Use the largest/oldest queues to suggest pull or unblock actions, then the same read →
+confirm → write loop with `move_item` or `add_note`.
+
+**Weekly OKR roll-up.** Call `okr_summary` (optionally with a `periodId`). For every objective it
+reports completeness from the work below (`null` for no coverage), health and reasons, key results
+as statements, mapped initiatives with stage and state, and the unserved-objective and
+unmapped-initiative gaps. Never invent a typed score or target; to fix a gap a person confirms the
+mapping and the agent calls `map_initiative` or `unmap_initiative` (top-level initiatives only,
+one objective per initiative).
+
 ## The tools
 
 Reads:
@@ -178,6 +223,9 @@ Reads:
 | `list_items` | `items:read` | items filtered by board, lane, type, text, person (`me` or an id), unassigned, blocked, due date, stage and `updatedSince` |
 | `list_activity` | `items:read` | the event stream — created, moved, blocked, unblocked, noted, edited, health and mapping events — oldest first |
 | `list_attention` | `items:read` | work needing a look — Blocked, Waiting on, Overdue, Due soon, Late sub-task, Late start, Stale, Unowned — with counts, scoped by board or person |
+| `wip_standup` | `items:read` | ageing in-flight work per team board and In Progress cell, oldest first, with days in stage and WIP limits |
+| `queue_bottlenecks` | `items:read` | queue counts, ages, blocked/waiting/unowned and limits per team board, plus program stack totals |
+| `okr_summary` | `boards:read` | objectives per period with completeness, health, key results, mapped initiatives and coverage gaps |
 | `get_vocabulary` | `boards:read` | the issue types a new item can wear, board templates, board categories, board labels, periods, objectives and key results |
 | `get_item` | `items:read` | one item: fields, parent, placements, revision, rollup, history, `dependsOn` and `blocks` |
 | `list_objectives` | `boards:read` | objectives, with the completeness their work gives them (`null` when no work serves one), and their key results |

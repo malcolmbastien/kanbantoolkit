@@ -26,6 +26,11 @@ export interface Restored {
   items: number
 }
 
+export interface BackupCheck extends Restored {
+  integrity: string
+  schema: number
+}
+
 const PREFIX = 'kanbantoolkit-'
 
 /** `2026-10-23T02:00:00.000Z` → `2026-10-23T02-00-00-000`. A filename, not a parsed date. */
@@ -192,6 +197,36 @@ export function restoreDatabase(input: { from: string; to: string; force?: boole
       .prepare('SELECT (SELECT COUNT(*) FROM boards) AS boards, (SELECT COUNT(*) FROM items) AS items')
       .get() as unknown as Restored
     return { boards: counts.boards, items: counts.items }
+  } finally {
+    db.close()
+  }
+}
+
+/**
+ * Check one backup file without copying it anywhere: integrity, schema compatibility and the
+ * row counts a restore reports. A copy that fails any check is not a restore you can rely on.
+ */
+export function verifyBackup(path: string): BackupCheck {
+  if (!existsSync(path)) throw new Error(`no backup at ${path}`)
+  const db = new DatabaseSync(path, { readOnly: true })
+  try {
+    const integrityRow = db.prepare('PRAGMA integrity_check').get() as { integrity_check?: string } | undefined
+    const integrity = integrityRow?.integrity_check ?? 'unknown'
+    if (integrity !== 'ok') throw new Error(`the backup is not sound: ${integrity}`)
+    const schemaRow = db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get() as
+      | { version: number | null }
+      | undefined
+    const schema = schemaRow?.version ?? 0
+    if (schema > REQUIRED_SCHEMA) {
+      throw new Error(
+        `the backup was written by a newer version of Kanban Toolkit (schema ${schema}, this build reads ${REQUIRED_SCHEMA})`,
+      )
+    }
+    if (schema < 1) throw new Error('the backup has no schema this instance can read')
+    const counts = db
+      .prepare('SELECT (SELECT COUNT(*) FROM boards) AS boards, (SELECT COUNT(*) FROM items) AS items')
+      .get() as unknown as Restored
+    return { integrity, schema, boards: counts.boards, items: counts.items }
   } finally {
     db.close()
   }

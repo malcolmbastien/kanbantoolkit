@@ -40,12 +40,10 @@ const users: User[] = [
 /** Workspace categories are org-structure groups; General is built in and always first. */
 const boardCategories: BoardCategory[] = [
   { id: GENERAL_CATEGORY_ID, name: GENERAL_CATEGORY_NAME },
+  { id: 'cat-strategy', name: 'Strategy' },
+  { id: 'cat-commercial', name: 'Commercial' },
+  { id: 'cat-product', name: 'Product & Delivery' },
   { id: 'cat-engineering', name: 'Engineering' },
-  { id: 'cat-product', name: 'Product' },
-  { id: 'cat-design', name: 'Design' },
-  { id: 'cat-customer-success', name: 'Customer Success' },
-  { id: 'cat-sales-marketing', name: 'Sales & Marketing' },
-  { id: 'cat-finance-operations', name: 'Finance & Operations' },
 ]
 
 /** Workspace labels add cross-team context and a palette colour. */
@@ -62,27 +60,26 @@ const boards: Board[] = [
     id: 'b-strategy',
     name: 'Company Strategy',
     band: 'portfolio',
-    boardCategoryId: 'cat-finance-operations',
-    labelIds: ['label-compliance'],
-    description: 'Where objectives and their coverage live — a strategic lens, not a workflow: the whole organisation reads it.',
+    boardCategoryId: 'cat-strategy',
+    labelIds: ['label-compliance', 'label-internal'],
+    description: 'Company objectives, key results and the coverage of the initiatives mapped to them.',
   },
   {
     id: 'b-lob',
     name: 'Digital line of business',
     band: 'program',
-    boardCategoryId: 'cat-product',
-    labelIds: ['label-internal'],
-    description: 'The digital line of business — its initiatives aggregate the boards beneath.',
+    boardCategoryId: 'cat-commercial',
+    labelIds: ['label-internal', 'label-q4-planning'],
+    description: 'Commercial outcomes for the digital business — revenue and margin, rolled up from the programmes beneath.',
     linkedWorkflows: [{ boardId: 'b-portfolio', flowId: 'flow-b-portfolio-initiatives' }],
   },
-  // A Program that bridges the two team boards straight to the portfolio.
   {
     id: 'b-delivery',
     name: 'Product Delivery',
     band: 'program',
     boardCategoryId: 'cat-product',
-    labelIds: ['label-q4-planning'],
-    description: 'The delivery bridge: the two team boards’ initiatives, rolled up for management.',
+    labelIds: ['label-customer-facing', 'label-q4-planning'],
+    description: 'The delivery bridge: cross-team delivery outcomes and the two teams’ initiatives, rolled up together.',
     linkedWorkflows: [
       { boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' },
       { boardId: 'b-nova', flowId: 'flow-b-nova-initiatives' },
@@ -92,16 +89,32 @@ const boards: Board[] = [
     id: 'b-portfolio',
     name: 'Growth value stream',
     band: 'program',
-    boardCategoryId: GENERAL_CATEGORY_ID,
-    labelIds: ['label-internal'],
-    description: 'A coordination board over Team Atlas and Team Nova — it shows work, it does not hold it.',
+    boardCategoryId: 'cat-product',
+    labelIds: ['label-internal', 'label-experimental'],
+    description: 'The growth value stream: onboarding, reliability and enterprise trust across Team Atlas and Team Nova.',
     linkedWorkflows: [
       { boardId: 'b-atlas', flowId: 'flow-b-atlas-initiatives' },
       { boardId: 'b-nova', flowId: 'flow-b-nova-initiatives' },
     ],
   },
-  { id: 'b-atlas', name: 'Team Atlas', band: 'team', boardCategoryId: 'cat-engineering', labelIds: ['label-customer-facing', 'label-q4-planning'], description: 'Team Atlas’s own flow, as the team designed it — everything below the typed columns is theirs to rework.', defaultCardTypeId: 't-story' },
-  { id: 'b-nova', name: 'Team Nova', band: 'team', boardCategoryId: 'cat-engineering', labelIds: ['label-internal'], description: 'Team Nova’s own flow — its lanes, limits and policies are what the board does.', defaultCardTypeId: 't-story' },
+  {
+    id: 'b-atlas',
+    name: 'Team Atlas',
+    band: 'team',
+    boardCategoryId: 'cat-engineering',
+    labelIds: ['label-customer-facing', 'label-q4-planning'],
+    description: 'Team Atlas’s own flow for signup, billing and the support queue — shaped by the team.',
+    defaultCardTypeId: 't-story',
+  },
+  {
+    id: 'b-nova',
+    name: 'Team Nova',
+    band: 'team',
+    boardCategoryId: 'cat-engineering',
+    labelIds: ['label-compliance', 'label-experimental'],
+    description: 'Team Nova’s own flow for identity, audit and data — its lanes, limits and policies are what the board does.',
+    defaultCardTypeId: 't-story',
+  },
 ]
 /**
  * The lanes a dataset places work into. `dev` and `test` only exist on the boards whose In
