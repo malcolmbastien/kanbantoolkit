@@ -310,7 +310,7 @@ export function AgingWipByStage({
           </span>
           <span className="flex items-center gap-1">
             <span className="h-2 w-px border-l border-dashed border-slate-400" /> p50
-            <span className="ml-1 h-2 w-px bg-rose-500" /> p85
+            <span className="ml-1 h-2 w-px bg-solid-rose-500" /> p85
           </span>
           {phone && <span className="w-full text-slate-500">Tap a dot to open the card.</span>}
         </div>

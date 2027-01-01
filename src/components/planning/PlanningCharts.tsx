@@ -486,7 +486,7 @@ export function DeliveryTimeByMonthChart({
           <span className="h-2 w-2 rounded-sm bg-emerald-200" /> middle half
         </span>
         <span className="flex items-center gap-1">
-          <span className="h-0.5 w-2 bg-slate-700" /> median
+          <span className="h-0.5 w-2 bg-solid-slate-700" /> median
         </span>
         <span className="flex items-center gap-1">
           <span className="h-2 w-px bg-slate-400" /> range
