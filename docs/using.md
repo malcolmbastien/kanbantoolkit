@@ -6,7 +6,8 @@ This page covers the application from the outside: the workspace, a board, a car
 
 **Workspace Home** is `/app`: it does not add a board id or a `view=boards` parameter to the
 address. Choosing anywhere on a board card opens that board, except its own favourite and kebab
-controls, which act on the card without opening it. Board views carry the board they belong to; Today, Files and Workspace settings are
+controls, which act on the card without opening it; an outside press or Escape closes the kebab
+menu. Board views carry the board they belong to; Today, Files and Workspace settings are
 workspace-level addresses without a board. Old links that spell out `?view=boards` normalise back
 to `/app` (keeping any home category, label or band choice).
 

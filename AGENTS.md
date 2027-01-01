@@ -997,7 +997,8 @@ task-master list            # terminal 2
   type step on the page (24px), above every heading, card and control.
   Cards are a 2-column Favorites grid and 3-column All boards grid — no List view, no layout
   toggle — and the whole card opens its board on click/tap while the favourite star, kebab menu
-  and archived Unarchive keep their own clicks; with a clear kind badge (Team emerald Users, Program sky Network, Portfolio violet
+  and archived Unarchive keep their own clicks, and an outside press closes the kebab menu; with
+  a clear kind badge (Team emerald Users, Program sky Network, Portfolio violet
   Layers) separate from the board title, a fixed reserved description area, a factual reading
   strip — work: Open, Blocked, Waiting, Discovery; portfolio: Objectives, On track, Watch, At
   risk, including zeroes and never a judgement like **All healthy** — labels wrap

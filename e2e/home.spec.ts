@@ -77,6 +77,15 @@ test('the whole board card opens the board, while its own controls keep their ac
   await fresh.getByRole('button', { name: 'More for Team Atlas' }).click()
   await expect(page.getByText('Duplicate', { exact: true })).toBeVisible()
   await expect(page.locator('[data-home-title]')).toHaveText('Workspace Home')
+  // Pressing outside dismisses the board menu without opening the card.
+  await page.locator('[data-home-title]').click()
+  await expect(page.getByText('Duplicate', { exact: true })).toHaveCount(0)
+  await expect(page.locator('[data-home-title]')).toHaveText('Workspace Home')
+  // The trigger still toggles the menu closed.
+  await fresh.getByRole('button', { name: 'More for Team Atlas' }).click()
+  await expect(page.getByText('Duplicate', { exact: true })).toBeVisible()
+  await fresh.getByRole('button', { name: 'More for Team Atlas' }).click()
+  await expect(page.getByText('Duplicate', { exact: true })).toHaveCount(0)
 })
 
 test('a favourite board survives a reload, shows as 2-column cards, and recent boards stay on Today', async ({ page }) => {

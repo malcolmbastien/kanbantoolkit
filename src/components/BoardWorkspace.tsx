@@ -227,6 +227,16 @@ export function BoardWorkspace() {
     return () => window.removeEventListener('pointerdown', onPointerDown)
   }, [selectionMenuOpen])
 
+  useEffect(() => {
+    if (!menuFor) return
+    const onPointerDown = (event: PointerEvent) => {
+      if ((event.target as Element | null)?.closest('[data-home-board-menu], [data-home-board-menu-trigger]')) return
+      setMenuFor(null)
+    }
+    window.addEventListener('pointerdown', onPointerDown)
+    return () => window.removeEventListener('pointerdown', onPointerDown)
+  }, [menuFor])
+
   const createBoard = (name: string, band: BoardBand) => {
     const boardId = addBoard(name, band, false, startingTemplate?.id)
     selectBoard(boardId)
@@ -306,7 +316,10 @@ export function BoardWorkspace() {
     if (menuFor?.id !== board.id || menuFor.scope !== scope) return null
     const boardLabelIds = new Set(boardLabelIdsOf(board, boardLabels))
     return (
-      <div className="absolute right-2 top-10 z-40 w-60 overflow-hidden rounded-lg border border-slate-200 bg-surface py-1 text-left shadow-xl">
+      <div
+        data-home-board-menu={board.id}
+        className="absolute right-2 top-10 z-40 w-60 overflow-hidden rounded-lg border border-slate-200 bg-surface py-1 text-left shadow-xl"
+      >
         {canDesign && (
           <div className="border-b border-slate-100 px-2.5 py-2">
             <label className="block text-micro font-semibold uppercase tracking-wide text-slate-600">

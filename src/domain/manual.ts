@@ -103,7 +103,7 @@ export const MANUAL_PAGES: ManualPage[] = [
         type: 'bullets',
         items: [
           'Favorites appear in a two-column strip above All boards, and the star on any board card toggles it.',
-          'Board cards show their kind (Team, Program or Portfolio), description and a factual reading strip. Choosing the card opens the board; the star and kebab stay separate.',
+          'Board cards show their kind (Team, Program or Portfolio), description and a factual reading strip. Choosing the card opens the board; the star and kebab stay separate, and a press outside or Escape closes the kebab menu.',
           'In a category, the Archived button at the right of the kind filter switches the page to that category’s archived boards, which stay read-only until unarchived. All boards and labels show no Archived button.',
           'Categories and labels are created from the plus controls in the rail. Rename or delete a selection from its own title menu; General is built in and stays protected.',
         ],

@@ -163,6 +163,7 @@ export function HomeBoardCard({
               </button>
               <button
                 type="button"
+                data-home-board-menu-trigger={board.id}
                 aria-label={`More for ${board.name}`}
                 title={`More for ${board.name}`}
                 aria-haspopup="menu"
