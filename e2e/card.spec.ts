@@ -631,7 +631,7 @@ test('Full cards list dependency links in both directions and open the linked it
   const depends = links.locator('[data-card-link-group="dependencies"]')
   const waiting = links.locator('[data-card-link-group="dependents"]')
   await expect(depends).toContainText('Depends on')
-  await expect(depends).not.toContainText('must finish first')
+  await expect(depends).toContainText('must finish first')
   await expect(depends.locator('span.text-micro.font-bold').first()).toHaveClass(/text-amber-800/)
   await expect(waiting).toContainText('Waiting on this')
   await expect(waiting).toContainText('waiting on this card')

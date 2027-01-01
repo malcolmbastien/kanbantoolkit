@@ -1521,6 +1521,17 @@ test('a sub-task gets its person and due day from direct row controls', async ({
   await openBoard(page)
   await page.locator('[data-card-id="st-signup-rebuild"]').click()
   const panel = page.locator('[data-item-panel]')
+  // The picker opens on the browser's current month, so pick a day in that month rather than a
+  // fixed calendar date that ages out of view.
+  const target = await page.evaluate(() => {
+    const now = new Date()
+    const date = new Date(now.getFullYear(), now.getMonth(), 24)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return {
+      iso: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-24`,
+      label: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+    }
+  })
 
   // Two controls in the row itself: a person menu and a calendar. The calendar opens the
   // app's own date picker, clamped inside the viewport wherever the entry sits.
@@ -1537,7 +1548,7 @@ test('a sub-task gets its person and due day from direct row controls', async ({
   await panel.getByRole('button', { name: 'Due date for Wire up the API call', exact: true }).click()
   await expect(picker).toHaveCount(0)
   await panel.getByRole('button', { name: 'Due date for Wire up the API call', exact: true }).click()
-  await picker.getByRole('button', { name: '24 December 2026' }).click()
+  await picker.getByRole('button', { name: target.label }).click()
 
   await panel.getByRole('button', { name: /Person for Wire up the API call:/ }).click()
   const menu = panel.getByRole('listbox', { name: 'Person for Wire up the API call' })
@@ -1549,13 +1560,13 @@ test('a sub-task gets its person and due day from direct row controls', async ({
   await menu.getByRole('option', { name: /Maya Blake/ }).click()
 
   // Both land on the entry row: the day as text, the person as their avatar on the control.
-  await expect(panel).toContainText('2026-12-24')
+  await expect(panel).toContainText(target.iso)
   await expect(panel.getByRole('button', { name: /Person for Wire up the API call: Maya Blake/ })).toBeVisible()
 
   // Clear date in the picker takes the day away again; Nobody on the menu clears the person.
   await panel.getByRole('button', { name: 'Due date for Wire up the API call', exact: true }).click()
   await picker.getByRole('button', { name: 'Clear date' }).click()
-  await expect(panel).not.toContainText('2026-12-24')
+  await expect(panel).not.toContainText(target.iso)
   await panel.getByRole('button', { name: /Person for Wire up the API call: Maya Blake/ }).click()
   await menu.getByRole('option', { name: /Nobody/ }).click()
   await expect(panel.getByRole('button', { name: /Person for Wire up the API call: Nobody/ })).toBeVisible()

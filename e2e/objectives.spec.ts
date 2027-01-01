@@ -311,8 +311,17 @@ test('objectives belong to one period and can be moved or copied into the next p
   await periods.getByRole('button', { name: 'Create period' }).click()
   await periods.getByRole('button', { name: 'Done' }).click()
 
+  // Once a future period exists the map's focus may be the upcoming one; select FY26 Q4 explicitly
+  // so this test keeps exercising Q4's objectives regardless of the calendar.
+  await summary.locator('[data-period-picker]').click()
+  await page
+    .locator('[data-period-picker-panel] [data-period-option]')
+    .filter({ hasText: 'FY26 Q4' })
+    .click()
+  await expect(summary.locator('[data-period-picker-name]')).toHaveText('FY26 Q4')
+
   await page.getByRole('button', { name: 'Edit objectives' }).click()
-  // Editing starts on FY26 Q4 and shows its objective rail.
+  // Editing keeps the chosen period and shows its objective rail.
   await expect(page.locator('[data-objective-rail-item]')).toHaveCount(3)
 
   // Copy activation into the next period; its title, description and key results come across,
