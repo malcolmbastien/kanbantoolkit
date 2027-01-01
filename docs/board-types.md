@@ -32,10 +32,11 @@ the drawer's **Commit…** action.
 An initiative on the same board is the outcome the work belongs to, and its progress is computed from
 the cards below it. **Workspace Home** reads every board with a fixed kind badge — Team emerald
 Users, Program sky Network, Portfolio violet Layers — and organizes boards with org **Categories**
-(General first) and cross-team **Labels**, plus a Templates destination. The **Archived** button
-at the right of the board-type filter row always names the archived-board count for the current
-selection, opens those boards read-only until unarchived, and becomes **Back to …** while they are
-shown; the category rows carry no archived icons and the rail keeps category and label names readable. The **Work map** reads those live initiatives, the people on their cards and the live
+(General first) and cross-team **Labels**, plus a Templates destination. A selected category shows
+the **Archived** button at the right of the board-type filter row, naming that category's
+archived-board count, opening those boards read-only until unarchived, and becoming **Back to …**
+while they are shown; All boards and labels show no Archived button. The category rows carry no
+archived icons and the rail keeps category and label names readable. The **Work map** reads those live initiatives, the people on their cards and the live
 cross-team dependency chains their work waits on — showing external dependencies with their team and
 assignees, or **Unassigned** — and groups people assigned to live discovery options into one
 **Discovery** group whose selected inspector breaks those options down by person. A program board's

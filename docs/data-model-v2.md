@@ -122,9 +122,8 @@ Attachment { id, itemId, fileName, contentType, size, sha256?, createdAt, create
   migrates to General) and many deduped `labelIds` (unknown ids ignored). Deleting another category
   returns its boards to General; deleting a label removes it from boards. Definitions travel in the
   workspace vocabulary document and assignments in the board design document. Archived boards are
-  read from the Archived button on Workspace Home's type-filter row (scoped to the current category
-  or label selection) and are read-only in every field and card — only unarchiving writes, and it
-  cannot carry other edits.
+  read from the Archived button on Workspace Home's type-filter row in a selected category and are
+  read-only in every field and card — only unarchiving writes, and it cannot carry other edits.
 - **Templates describe cards flows.** `TemplateFlow { key, kind, name, order }` and
   `TemplateLane.flowKey`; the initiatives flow a board starts with is the standard one and is never
   captured. A template lane carries the same Queue/Active `kind?` as a board lane — unmarked lanes

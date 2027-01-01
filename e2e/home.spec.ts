@@ -479,7 +479,7 @@ test('the home rail leaves category and label names readable', async ({ page }) 
   }
 })
 
-test('General is built in, and archived boards are read-only from the Archived button', async ({ page }) => {
+test('General is built in, and archived boards are read-only from a category Archived button', async ({ page }) => {
   await page.goto(HOME)
   // General is protected, and the rail carries no per-category archived icons.
   await expect(rail(page).locator('[data-category-archived]')).toHaveCount(0)
@@ -491,15 +491,22 @@ test('General is built in, and archived boards are read-only from the Archived b
   await expect(page.getByRole('button', { name: 'Rename General' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Delete General' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Category options for General' })).toHaveCount(0)
-  await rail(page).getByRole('button', { name: /^General/ }).click()
 
-  // The filter-row controls use the readable body scale.
+  // Every category, including General, scopes an Archived button to its own boards.
   const row = page.locator('[data-home-filter-row]')
-  const archivedToggle = row.locator('[data-home-archived-toggle]')
-  await expect(archivedToggle).toBeVisible()
-  await expect(archivedToggle.locator('[data-home-archived-count]')).toHaveText('0')
-  await expect(archivedToggle).toContainText('Archived')
-  for (const control of [row.getByRole('button', { name: /^All/ }), row.getByRole('button', { name: /^Team/ }), archivedToggle]) {
+  await expect(row.locator('[data-home-archived-toggle]')).toBeVisible()
+  await expect(row.locator('[data-home-archived-toggle] [data-home-archived-count]')).toHaveText('0')
+  await rail(page).getByRole('button', { name: /^General/ }).click()
+  await expect(page.locator('[data-home-title]')).toHaveText('Workspace Home')
+  await expect(row.locator('[data-home-archived-toggle]')).toHaveCount(0)
+
+  // The filter-row type controls use the readable body scale.
+  for (const control of [
+    row.getByRole('button', { name: /^All/ }),
+    row.getByRole('button', { name: /^Team/ }),
+    row.getByRole('button', { name: /^Program/ }),
+    row.getByRole('button', { name: /^Portfolio/ }),
+  ]) {
     expect(parseFloat(await control.evaluate((element) => getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(13)
   }
 
@@ -507,8 +514,18 @@ test('General is built in, and archived boards are read-only from the Archived b
   await card.getByRole('button', { name: 'More for Team Atlas' }).click()
   await page.getByText('Archive', { exact: true }).click()
   await expect(allBoards(page).locator('[data-board-card="b-atlas"]')).toHaveCount(0)
+  // All boards and labels show only live boards and offer no archived control.
+  await expect(row.locator('[data-home-archived-toggle]')).toHaveCount(0)
+  await rail(page).getByRole('button', { name: /^Customer-facing/ }).click()
+  await expect(page.locator('[data-home-title]')).toHaveText('Customer-facing')
+  await expect(allBoards(page).locator('[data-board-card="b-atlas"]')).toHaveCount(0)
+  await expect(row.locator('[data-home-archived-toggle]')).toHaveCount(0)
 
-  // The Archived button sits at the right of the type-filter row and counts the selection's archived boards.
+  // Selecting a category shows its Archived button at the right of the type filters, with its count.
+  await rail(page).getByRole('button', { name: /^Engineering/ }).click()
+  await expect(page).toHaveURL(/category=cat-engineering/)
+  const archivedToggle = row.locator('[data-home-archived-toggle]')
+  await expect(archivedToggle).toBeVisible()
   await expect(archivedToggle).toContainText('Archived')
   await expect(archivedToggle.locator('[data-home-archived-count]')).toHaveText('1')
   const lastBand = row.getByRole('button', { name: /^Portfolio/ })
@@ -516,31 +533,18 @@ test('General is built in, and archived boards are read-only from the Archived b
   const archivedBox = (await archivedToggle.boundingBox())!
   expect(archivedBox.x).toBeGreaterThan(lastBandBox.x + lastBandBox.width)
 
-  // From the unfiltered workspace the button lists every archived board and turns into Back to boards.
-  await archivedToggle.click()
-  await expect(page.locator('[data-home-title]')).toContainText('Archived boards')
-  await expect(page).not.toHaveURL(/category=/)
-  await expect(archivedToggle).toHaveText(/Back to boards/)
-  await expect(archivedToggle).toContainText('Back to boards')
-  await expect(archivedToggle).not.toContainText('Archived')
-  await expect(page.locator('[data-back-to-category]')).toHaveCount(1)
-  const archivedCard = page.locator('[data-archived-boards] [data-board-card="b-atlas"]')
-  await expect(archivedCard).toBeVisible()
-  await expect(archivedCard.locator('[data-board-archived-badge]')).toContainText('Archived')
-  await archivedToggle.click()
-  await expect(archivedToggle).toHaveText(/Archived/)
-  await expect(archivedToggle.locator('[data-home-archived-count]')).toHaveText('1')
-
-  // With Engineering selected, Archived scopes to that category and becomes Back to Engineering.
-  await rail(page).getByRole('button', { name: /^Engineering/ }).click()
-  await expect(page).toHaveURL(/category=cat-engineering/)
-  await expect(archivedToggle).toContainText('Archived')
+  // Pressing it opens the category's archived boards and becomes Back to Engineering.
   await archivedToggle.click()
   await expect(page.locator('[data-home-title]')).toContainText('Engineering — Archived boards')
   await expect(page).toHaveURL(/category=cat-engineering/)
   await expect(archivedToggle).toHaveText(/Back to Engineering/)
   await expect(archivedToggle).toContainText('Back to Engineering')
+  await expect(archivedToggle).not.toContainText('Archived')
   await expect(archivedToggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-back-to-category]')).toHaveCount(1)
+  const archivedCard = page.locator('[data-archived-boards] [data-board-card="b-atlas"]')
+  await expect(archivedCard).toBeVisible()
+  await expect(archivedCard.locator('[data-board-archived-badge]')).toContainText('Archived')
 
   await archivedCard.getByRole('button', { name: 'Team Atlas', exact: true }).click()
   await opened(page)

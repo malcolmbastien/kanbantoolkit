@@ -308,7 +308,7 @@ export interface ViewState {
   /** Workspace Home's reading: type, category and single label selection. View state only. */
   homeBand: BoardBand | 'all'
   homeCategoryId: string | null
-  /** Browse archived boards in the current category/label/band selection instead of its live boards. */
+  /** Browse archived boards in the current category and band instead of its live boards. */
   homeArchived: boolean
   homeLabelIds: string[]
   /** Show Today — the workspace's daily reading. */

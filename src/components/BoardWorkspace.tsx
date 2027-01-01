@@ -126,7 +126,11 @@ export function BoardWorkspace() {
   )
 
   const onTemplates = activeTab === 'templates'
-  const archivedView = !onTemplates && homeArchived
+  const selectedLabel = homeLabelIds.length > 0 ? boardLabels.find((label) => label.id === homeLabelIds[0]) : undefined
+  const selectedCategory = homeCategoryId ? boardCategories.find((category) => category.id === homeCategoryId) : undefined
+  const selectedCategoryName = homeCategoryId ? boardCategoryName(homeCategoryId, boardCategories) : null
+  const showArchivedToggle = !onTemplates && Boolean(homeCategoryId)
+  const archivedView = showArchivedToggle && homeArchived
   const filterOptions = {
     categoryId: homeCategoryId ?? 'all',
     labelIds: homeLabelIds,
@@ -145,12 +149,13 @@ export function BoardWorkspace() {
   )
   const archivedScopePool = useMemo(
     () =>
-      filterHomeBoards(boards, boardCategories, boardLabels, {
-        categoryId: homeCategoryId ?? 'all',
-        labelIds: homeLabelIds,
-        archivedOnly: true,
-      }),
-    [boards, boardCategories, boardLabels, homeCategoryId, homeLabelIds],
+      homeCategoryId
+        ? filterHomeBoards(boards, boardCategories, boardLabels, {
+            categoryId: homeCategoryId,
+            archivedOnly: true,
+          })
+        : [],
+    [boards, boardCategories, boardLabels, homeCategoryId],
   )
   const visibleArchived = useMemo(
     () => archivedScopePool.filter((board) => homeBand === 'all' || board.band === homeBand),
@@ -161,9 +166,6 @@ export function BoardWorkspace() {
     (archivedView ? archivedScopePool : poolForBand).filter((board) => board.band === band).length
   const allCount = archivedView ? archivedScopePool.length : poolForBand.length
 
-  const selectedLabel = homeLabelIds.length > 0 ? boardLabels.find((label) => label.id === homeLabelIds[0]) : undefined
-  const selectedCategory = homeCategoryId ? boardCategories.find((category) => category.id === homeCategoryId) : undefined
-  const selectedCategoryName = homeCategoryId ? boardCategoryName(homeCategoryId, boardCategories) : null
   const selectionName = onTemplates ? null : selectedLabel?.name ?? selectedCategoryName
   const editingSelectedCategory = Boolean(editingCategory && selectedCategory && editingCategory.id === selectedCategory.id)
   const editingSelectedLabel = Boolean(editingLabel && selectedLabel && editingLabel.id === selectedLabel.id)
@@ -175,9 +177,7 @@ export function BoardWorkspace() {
   const homeTitle = onTemplates
     ? 'Templates'
     : archivedView
-      ? selectionName
-        ? `${selectionName} — Archived boards`
-        : 'Archived boards'
+      ? `${selectedCategoryName ?? 'General'} — Archived boards`
       : selectionName ?? 'Workspace Home'
   const titleKind: WorkspaceTitleKind = onTemplates
     ? 'templates'
@@ -623,32 +623,38 @@ export function BoardWorkspace() {
                     )
                   })}
                 </div>
-                <button
-                  type="button"
-                  data-home-archived-toggle
-                  data-back-to-category={archivedView ? '' : undefined}
-                  aria-pressed={archivedView}
-                  title={archivedView ? `Back to ${selectionName ?? 'boards'}` : `Archived boards (${archivedCount})`}
-                  onClick={() => setHomeArchived(!homeArchived)}
-                  className={cn(
-                    'tap ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-body font-semibold transition',
-                    archivedView
-                      ? 'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
-                      : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
-                  )}
-                >
-                  {archivedView ? <ArrowLeft size={14} aria-hidden /> : <Archive size={14} aria-hidden />}
-                  {archivedView ? `Back to ${selectionName ?? 'boards'}` : 'Archived'}
-                  {!archivedView && (
-                    <span data-home-archived-count className="tabular-nums opacity-70">
-                      {archivedCount}
-                    </span>
-                  )}
-                </button>
+                {showArchivedToggle && (
+                  <button
+                    type="button"
+                    data-home-archived-toggle
+                    data-back-to-category={archivedView ? '' : undefined}
+                    aria-pressed={archivedView}
+                    title={
+                      archivedView
+                        ? `Back to ${selectedCategoryName ?? 'General'}`
+                        : `Archived boards in ${selectedCategoryName ?? 'General'} (${archivedCount})`
+                    }
+                    onClick={() => setHomeArchived(!homeArchived)}
+                    className={cn(
+                      'tap ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-body font-semibold transition',
+                      archivedView
+                        ? 'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+                        : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:text-slate-900',
+                    )}
+                  >
+                    {archivedView ? <ArrowLeft size={14} aria-hidden /> : <Archive size={14} aria-hidden />}
+                    {archivedView ? `Back to ${selectedCategoryName ?? 'General'}` : 'Archived'}
+                    {!archivedView && (
+                      <span data-home-archived-count className="tabular-nums opacity-70">
+                        {archivedCount}
+                      </span>
+                    )}
+                  </button>
+                )}
               </div>
 
               {archivedView ? (
-                <section data-archived-boards={homeCategoryId ?? 'all'} aria-labelledby="home-archived-boards">
+                <section data-archived-boards={homeCategoryId ?? 'general'} aria-labelledby="home-archived-boards">
                   <div className="mb-2">
                     <h2 id="home-archived-boards" className="text-micro font-bold uppercase tracking-wide text-slate-600">
                       Archived boards
@@ -659,7 +665,7 @@ export function BoardWorkspace() {
                       data-archived-empty
                       className="rounded-xl border border-dashed border-slate-300 bg-surface p-8 text-center text-meta text-slate-600"
                     >
-                      <p>{selectionName ? `No archived boards in ${selectionName}.` : 'No archived boards.'}</p>
+                      <p>No archived boards in {selectedCategoryName ?? 'General'}.</p>
                     </div>
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

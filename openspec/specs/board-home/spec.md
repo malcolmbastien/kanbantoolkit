@@ -9,10 +9,10 @@ Defines the workspace home: the list of boards, the reading each card carries, a
 ### Requirement: Workspace Home is an organized board library
 
 Workspace Home SHALL show a left rail (All boards, Today, Files, Templates when permitted,
-Categories, Labels) and a main area (Favorites, All boards). Every live board SHALL appear once;
-archived boards SHALL open from an **Archived** button at the right of the board-type filter row,
-never from rail controls. Boards SHALL appear only as cards: 2-column Favorites, 3-column All
-boards, with no stats strip, local search, Sort, Organize or layout toggle.
+Categories, Labels) and a main area (Favorites, All boards). Every live board SHALL appear once.
+Archived boards SHALL open from an **Archived** button on the type-filter row only in a category,
+never from rail controls, All boards or labels. Boards SHALL appear only as cards: 2-column
+Favorites, 3-column All boards, with no stats strip, local search, Sort, Organize or layout toggle.
 
 #### Scenario: A band is selected
 
@@ -24,7 +24,7 @@ boards, with no stats strip, local search, Sort, Organize or layout toggle.
 
 - **WHEN** a board is archived
 - **THEN** it leaves the live board list and favourites
-- **AND** the Archived button on the type-filter row names the archived count for the current selection and opens the archived view
+- **AND** its category's Archived button names the category's archived count and opens that category's archived view
 - **AND** the archived board can be opened read-only from there or unarchived back to the live list
 
 #### Scenario: Browsing archived boards in a category
@@ -36,14 +36,15 @@ boards, with no stats strip, local search, Sort, Organize or layout toggle.
 
 #### Scenario: Browsing all archived boards
 
-- **WHEN** a person with no category or label selected presses the Archived button
-- **THEN** the page title reads Archived boards and lists every archived board in the selected band
-- **AND** the same button sits to the right of All, Team, Program and Portfolio on their row
+- **WHEN** a person is on All boards or selects a label
+- **THEN** no Archived button appears on the type-filter row
+- **AND** archived boards do not appear in the live card list
 
 #### Scenario: Opening Workspace Home
 
 - **WHEN** a person opens Workspace Home with favourite and other boards
 - **THEN** All boards is selected, favourites appear as 2-column cards and all boards as a 3-column card grid
+- **AND** no Archived button appears while All boards is selected
 - **AND** no workspace statistics bar, Filter boards field, Sort menu, Organize button or List toggle is present
 
 #### Scenario: Narrowing and clearing
@@ -432,9 +433,9 @@ Workspace settings SHALL carry the heading **Workspace settings** and its tabs. 
 
 Each workspace page title SHALL show an icon tile beside its text identifying the place:
 LayoutGrid for Workspace Home, LayoutTemplate for Templates, CalendarCheck for Today, Paperclip for
-Files, Settings for Workspace settings, Archive for the archived-board view, Building2 for a
-category, and a Tag with the label's colour dot for a label. The icon SHALL be hidden from assistive
-technology; the title SHALL use the largest display type step on the page.
+Files, Settings for Workspace settings, Archive for a category's archived-board view, Building2 for
+a category, and a Tag with the label's colour dot for a label. The icon SHALL be hidden from
+assistive technology; the title SHALL use the largest display type step on the page.
 
 #### Scenario: A category selection title
 
@@ -443,8 +444,8 @@ technology; the title SHALL use the largest display type step on the page.
 
 #### Scenario: An archived-board view title
 
-- **WHEN** a person opens the archived-board view from the Archived button
-- **THEN** the title names the selection's archived boards or Archived boards with an Archive icon beside it
+- **WHEN** a person opens a category's archived-board view from the Archived button
+- **THEN** the title names that category's archived boards with an Archive icon beside it
 
 #### Scenario: A label selection title
 
@@ -476,22 +477,22 @@ clear the board selection, including archived-board browsing.
 
 ### Requirement: The Home filter row and rail stay readable and Archived toggles back
 
-Workspace Home's board-type filter row buttons (**All**, **Team**, **Program**, **Portfolio**,
-**Archived**) SHALL use body-size labels. The **Archived** button SHALL always display the
-archived-board count and, while archived boards are shown, SHALL become a **Back to <selection or
-boards>** button that returns to the live selection. The desktop rail SHALL give category and label
-names room to display in full, exposing any genuinely longer name as a tooltip.
+Workspace Home's type-filter buttons (**All**, **Team**, **Program**, **Portfolio**, and
+**Archived** when a category is selected) SHALL use body-size labels. **Archived** SHALL appear
+only in a category, show its archived-board count, and become **Back to <category>** while
+archived boards are shown. The desktop rail SHALL show category and label names in full, with a
+tooltip only for genuinely longer names.
 
 #### Scenario: The Archived button counts and transforms
 
-- **WHEN** a person opens Workspace Home and archives a board
+- **WHEN** a person selects a category and archives one of its boards
 - **THEN** the Archived button shows a counter including zero before and the new count after
-- **AND** pressing it while archived changes its label to Back to Engineering or Back to boards
-- **AND** pressing that Back to button returns to the live selection
+- **AND** pressing it while archived changes its label to Back to <category>
+- **AND** pressing that Back to button returns to the category's live boards
 
 #### Scenario: Filter row readability
 
-- **WHEN** a person reads the All, Team, Program, Portfolio and Archived buttons
+- **WHEN** a person reads the All, Team, Program, Portfolio and, in a category, Archived buttons
 - **THEN** each uses the body text size rather than the micro size
 - **AND** Archived is on the same row at the right of the type filters
 

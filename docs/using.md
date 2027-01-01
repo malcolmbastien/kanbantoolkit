@@ -19,12 +19,12 @@ be renamed or deleted, and deleting another category moves its boards to General
 cross-team context. A board can have one category and many labels. Choosing a category or a label
 is a selection, not an additive filter: it replaces the **Workspace Home** title with its own
 name, shows the live boards in that selection, and choosing another category or label replaces
-it; choosing the selected one again returns to Workspace Home. The **Archived** button sits at the
-right of the **All / Team / Program / Portfolio** filter row in the larger body text size and
-always shows the archived-board count for the current selection. Pressing it opens the archived
-boards for the selected category or label and band — or every archived board when nothing is
-selected — where a board can be opened read-only or unarchived back to the live list; while those
-boards are open the button becomes **Back to <selection or boards>** and returns to the live list.
+it; choosing the selected one again returns to Workspace Home. A category also shows the
+**Archived** button at the right of the **All / Team / Program / Portfolio** filter row in the
+larger body text size, counting that category's archived boards. Pressing it opens the archived
+boards in that category and band, where a board can be opened read-only or unarchived back to the
+live list; while those boards are open the button becomes **Back to <category>** and returns to
+the category's live list. All boards and labels show only live boards and no Archived button.
 The sidebar categories carry no archived icons, and its wider rail keeps ordinary category and
 label names readable. Archived boards and everything inside them are read-only until unarchived. A title icon shows the
 kind of page — a grid for Workspace Home, a calendar for Today, a paperclip for Files, a building

@@ -1016,10 +1016,10 @@ task-master list            # terminal 2
   **Edit** and **Delete** controls behind one quiet vertical-ellipsis options menu beside the title
   (General has none), with the inline form in the main view. The **Archived** button sits at the
   right of the All / Team / Program /
-  Portfolio filter row (body-size buttons with 14px marks) and always shows the archived count for
-  the current selection (or every archived board when nothing is selected); it opens those
-  archived boards read-only until unarchived and becomes **Back to <selection or boards>** while
-  they are shown. Category rows carry no archived icons, the wider rail keeps ordinary category
+  Portfolio filter row (body-size buttons with 14px marks) only while a category is selected,
+  showing that category's archived count; it opens those archived boards read-only until
+  unarchived and becomes **Back to <category>** while they are shown. All boards and labels show no
+  Archived button. Category rows carry no archived icons, the wider rail keeps ordinary category
   and label names readable, and archived boards are fully read-only — properties, settings,
   flows, lanes, placements, cards,
   comments, attachments and relationships refuse writes in UI, store and server (`409
