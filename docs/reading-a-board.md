@@ -104,9 +104,11 @@ carry the guide tokens (User Story sky, Task slate, Bug rose, Spike amber); any 
 derives the same shape with contrast-safe text and icon tones. A type None card draws no cap or
 strip; when priority is its only top-right mark it joins the title row, so no empty header strip
 sits above the title. An initiative card wears its own rounded surface with a bottom stack, an uppercase
-Initiative label and a cards count, and shows its category band when it has one. Hovering a wide
-initiative lifts the card and stack as one object: the back sheet fans out slightly below the card
-with a shared shadow and deeper border while the card takes the ordinary hover border. The
+Initiative label and a cards count, and shows its category band when it has one. Hovering an
+unselected wide initiative lifts the card and stack as one object: the back sheet fans out slightly
+below the card with a shared shadow and deeper border while the card takes the ordinary hover
+border. While the card is selected, the stack is hidden so the selection frame sits on the card
+alone. The
 name wraps rather than truncating, and Compact embeds the card's coloured type icon — or an
 initiative's category icon or, when bare, its indigo Target — in a tinted left accent slice under
 its 4px cap (no words), while Mini is a colour tile for a card and a smaller stacked Target tile
@@ -116,7 +118,8 @@ title and details 6px from its left and right edges. A selected card stands out 
 indigo frame drawn above its header and footer inside its edge, a faint indigo wash and a deeper
 shadow; the 3px type cap beneath takes the frame's indigo so no type-colour sliver can show, and
 the frame stays inside the card so a column edge cannot cut it off. Selection adds no marker to the strip, keeping the card's own elements
-uncluttered.
+uncluttered. On a selected wide initiative the stack sheet is hidden so it never hangs below or
+tints the rounded corners of the frame.
 
 - **Full** is the card described on this page — every field, badge and control. Its title is set at
   the title step, the largest text on the face; Summary and Compact step it down to body scale.

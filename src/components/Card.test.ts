@@ -804,6 +804,15 @@ describe('card face — initiative identity', () => {
     expect(draw()).not.toContain('data-initiative-folder-edge')
   })
 
+  it('hides the stack beneath a selected wide initiative at Full and Summary', () => {
+    for (const detail of ['full', 'summary'] as const) {
+      const selected = draw({ detail, selected: true })
+      expect(selected, detail).toContain('data-card-selected-wash')
+      expect(selected, detail).not.toContain('data-initiative-stack')
+      expect(draw({ detail }), detail).toContain('data-initiative-stack')
+    }
+  })
+
   it('shows a category band on an initiative when it has one', () => {
     const category = { id: 'c-bet', name: 'Bet', color: '#0ea5e9', icon: 'rocket' }
     const html = draw({ category })

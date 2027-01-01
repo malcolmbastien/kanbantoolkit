@@ -239,10 +239,11 @@ task-master list            # terminal 2
   reserved indigo with a Target glyph — with a bottom stack cue; Mini keeps a 24×24 hit area with
   a smaller stacked tile and Target glyph (category-coloured when set) and its status dot
   top-right; Summary keeps the label, cards pill, title, discrete progress bar, percentage and
-  bottom stack. Hovering a wide initiative at Full or Summary lifts the card and its sheet as one
-  stack: the sheet fans out slightly below the card, shares the raised shadow and deepens its
-  border while the card takes the ordinary hover border; Compact deepens its bottom stack cue.
-  Locked and inert cards do not answer hover.
+  bottom stack. Hovering an unselected wide initiative at Full or Summary lifts the card and its
+  sheet as one stack: the sheet fans out slightly below the card, shares the raised shadow and
+  deepens its border while the card takes the ordinary hover border; Compact deepens its bottom
+  stack cue. Locked and inert cards do not answer hover. While a wide initiative is the current
+  single selection, its stack is hidden so the selection frame sits on the card alone.
 - **The built-in manual is a lazy modal wiki over the current screen.** `openManual()` dispatches
   `MANUAL_EVENT`; the top bar book button, telephone More menu, signed-in account menu and command
   palette ask by event so none of them imports the manual chunk. `src/domain/manual.ts` is the one
@@ -308,7 +309,8 @@ task-master list            # terminal 2
   header and footer with a faint indigo wash and a deeper shadow, with the 3px cap beneath taking
   the frame's indigo so no type-colour sliver shows; there is no inner surface hairline, selection
   adds no check marker or other element to the header strip, and the frame stays inside the card
-  so a column edge cannot clip it. The tickable exit-criteria checklist stays below the footer with
+  so a column edge cannot clip it. A selected wide initiative hides its stack so no sheet hangs
+  below or tints its rounded corners. The tickable exit-criteria checklist stays below the footer with
   `px-1.5 pb-0.5 pt-0.5` padding and a `py-px` row. At Full a **Links (N)** section sits below the
   exit-criteria checklist with the same `px-1.5` inset: **Depends on** (must finish first, amber
   accent) then **Waiting on this** (waiting on this card, indigo accent), listing only open links;

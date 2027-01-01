@@ -1201,15 +1201,17 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             connectRootCls,
           )}
         >
-          <span
-            aria-hidden
-            data-initiative-stack
-            className={cn(
-              'pointer-events-none absolute inset-x-2 bottom-0 top-3 rounded-b-xl border border-t-0',
-              blocked ? 'border-rose-200 bg-rose-100' : 'border-indigo-200 bg-indigo-50',
-              initiativeStackHover,
-            )}
-          />
+          {!selectedFocus && (
+            <span
+              aria-hidden
+              data-initiative-stack
+              className={cn(
+                'pointer-events-none absolute inset-x-2 bottom-0 top-3 rounded-b-xl border border-t-0',
+                blocked ? 'border-rose-200 bg-rose-100' : 'border-indigo-200 bg-indigo-50',
+                initiativeStackHover,
+              )}
+            />
+          )}
           <div
             data-initiative-card
             className={cn(
@@ -1660,16 +1662,19 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           connectRootCls,
         )}
       >
-        {/* The stacked sheet beneath the card gives an initiative its own silhouette. */}
-        <span
-          aria-hidden
-          data-initiative-stack
-          className={cn(
-            'pointer-events-none absolute inset-x-2 bottom-0 top-3 rounded-b-xl border border-t-0',
-            blocked ? 'border-rose-200 bg-rose-100' : 'border-indigo-200 bg-indigo-50',
-            initiativeStackHover,
-          )}
-        />
+        {/* The stacked sheet beneath the card gives an initiative its own silhouette. It stays
+            out of the way while selected so the inset selection frame stands on the card alone. */}
+        {!selectedFocus && (
+          <span
+            aria-hidden
+            data-initiative-stack
+            className={cn(
+              'pointer-events-none absolute inset-x-2 bottom-0 top-3 rounded-b-xl border border-t-0',
+              blocked ? 'border-rose-200 bg-rose-100' : 'border-indigo-200 bg-indigo-50',
+              initiativeStackHover,
+            )}
+          />
+        )}
         <div
           data-initiative-card
           className={cn(

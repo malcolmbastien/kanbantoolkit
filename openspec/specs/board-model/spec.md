@@ -2473,18 +2473,22 @@ An initiative category SHALL carry an icon from the curated set, chosen in its c
 
 ### Requirement: A wide initiative card wears a stacked identity
 
-A wide initiative card SHALL wear a rounded surface with a pale stacked sheet beneath it, an uppercase **Initiative** label with a target glyph and a `done/total cards` pill counting delivery leaves. It shows title, lineage, pips, progress bar, percentage, tags and people. A category adds its soft-tint cap strip above the identity row; none with no category. Empty initiatives draw no pill, percentage or bar.
+An unselected wide initiative card SHALL wear a rounded surface with a pale stacked sheet beneath
+it, an uppercase **Initiative** label with a target glyph and a `done/total cards` pill counting
+delivery leaves. It shows title, lineage, pips, progress bar, percentage, tags and people. A
+category adds its soft-tint cap strip above the identity row; none with no category. Empty
+initiatives draw no pill, percentage or bar.
 
 #### Scenario: An initiative at Full
 
-- **WHEN** an initiative with delivery work below it is drawn at Full
+- **WHEN** an unselected initiative with delivery work below it is drawn at Full
 - **THEN** its bottom stack, Initiative label, `done/total cards` pill, progress bar, percentage and
   people are visible
 - **AND** it draws its own stacked identity rather than a card type strip
 
 #### Scenario: Blocked initiative
 
-- **WHEN** an initiative is blocked
+- **WHEN** an unselected initiative is blocked
 - **THEN** its surface and bottom stack use the blocked rose palette
 
 ### Requirement: Initiative cards stay distinct at Summary, Compact and Mini
@@ -2526,11 +2530,13 @@ At Compact an initiative SHALL always show an accent slice — its category tint
 
 ### Requirement: Summary initiative keeps its inset stack under hover
 
-At Summary a wide initiative SHALL draw its bottom stack as an inset sheet narrower than the card and peeking below it like the Full stack. Hovering the card SHALL NOT replace or hide the stack.
+At Summary an unselected wide initiative SHALL draw its bottom stack as an inset sheet narrower
+than the card and peeking below it like the Full stack. Hovering the card SHALL NOT replace or
+hide the stack.
 
 #### Scenario: Hovering a Summary initiative
 
-- **WHEN** a person hovers a wide initiative card at Summary
+- **WHEN** a person hovers an unselected wide initiative card at Summary
 - **THEN** its inset stack stays visible and keeps its width below the card
 
 ### Requirement: Create actions lead with a prominent plus
@@ -3888,3 +3894,14 @@ never shift sideways or gain a horizontal scrollbar.
 - **WHEN** a person opens a card, filters or board activity in a side drawer on a wide window
 - **THEN** the drawer appears immediately with no slide, fade or transform
 - **AND** the page gains no horizontal overflow or scrollbar
+
+### Requirement: A selected wide initiative hides its stack
+
+A selected wide initiative SHALL hide its stacked sheet so nothing hangs below or tints the
+rounded corners of the selection frame. The selection frame SHALL sit on the card alone.
+
+#### Scenario: Selecting a wide initiative
+
+- **WHEN** a person selects a wide initiative at Full or Summary
+- **THEN** its stacked sheet is hidden while selected
+- **AND** the selection frame sits cleanly on the card alone

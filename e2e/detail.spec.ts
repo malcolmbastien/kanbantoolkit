@@ -202,6 +202,22 @@ test('a selected Summary initiative keeps its content clear of the inset frame',
   expect(labelBox.y - washBox.y, 'the inset frame clears the Initiative label').toBeGreaterThanOrEqual(3.5)
 })
 
+test('a selected wide initiative hides its stack under the selection frame', async ({ page }) => {
+  await openBoard(page)
+  for (const level of ['Full', 'Summary'] as const) {
+    await choose(page, level)
+    const initiative = page.locator('[data-card-id="init-billing"]')
+    await expect(initiative.locator('[data-initiative-stack]')).toHaveCount(1)
+    await initiative.click()
+    await expect(page.locator('[data-item-panel]')).toBeVisible()
+    await expect(initiative.locator('[data-card-selected-wash]')).toBeVisible()
+    await expect(initiative.locator('[data-initiative-stack]')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-item-panel]')).toHaveCount(0)
+    await expect(initiative.locator('[data-initiative-stack]')).toHaveCount(1)
+  }
+})
+
 test('a wide initiative lifts its stack as one object on hover at Full and Summary', async ({ page }) => {
   await openBoard(page)
   const initiative = page.locator('[data-card-id="init-billing"]')
