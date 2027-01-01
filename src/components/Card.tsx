@@ -25,6 +25,7 @@ import { DueChip } from './DueChip'
 import { TypeIcon, VocabularyMark } from './TypeIcon'
 import { initiativeCategoryIconKey, issueTypeIconKey } from '@/domain/typeIcons'
 import { heldByOther, usePresence } from '@/lib/presence'
+import { usePulse } from '@/lib/usePulse'
 import { MiniHoverCard, MiniHoverReasons } from './MiniHoverCard'
 import type { IssueType, Item, Stage, User } from '@/domain/types'
 
@@ -438,6 +439,13 @@ interface Props {
    * card's face and the dashboard's attention list read the same rule (`lateStartDay`).
    */
   lateStart?: string
+  /**
+   * Just appeared in a lane (a freshly created card). Adds the one-shot settle entrance; a card
+   * already on screen, or drawn on a board that is opening, is still.
+   */
+  arriving?: boolean
+  /** This card just became done, so its completion stamp settles once. */
+  freshDone?: boolean
   /** Part of the multi-select group (shift+click). */
   multi?: boolean
   /**
@@ -666,7 +674,7 @@ function PriorityMark({
   )
 }
 
-function CardBase({ item, type, summary, completed = false, parent, wide, symbols, onOpenChild, flags, category, detail = 'full', tags, dropTarget, blockedTone = 'detail', draggable, onDragStateChange, locked, selected, boundary, openDependencies, openDependencyItems, hasDependencies, onOpenDependencies, dependencyLinks, onOpenLink, connectionsOpen = false, showConnections = true, lateStart, multi, dimmed, filterDimmed, inert: inertProp, connectRoot, users, onOpen, onMultiSelect, onContextMenu, onLift, onToggleCriterion }: Props) {
+function CardBase({ item, type, summary, completed = false, parent, wide, symbols, onOpenChild, flags, category, detail = 'full', tags, dropTarget, blockedTone = 'detail', draggable, onDragStateChange, locked, selected, boundary, openDependencies, openDependencyItems, hasDependencies, onOpenDependencies, dependencyLinks, onOpenLink, connectionsOpen = false, showConnections = true, lateStart, arriving, freshDone: freshDoneProp, multi, dimmed, filterDimmed, inert: inertProp, connectRoot, users, onOpen, onMultiSelect, onContextMenu, onLift, onToggleCriterion }: Props) {
   const complete = summary.done || completed
   // A card dimmed by an active filter is context, not a control: it keeps its place and its
   // reading, but every interaction waits for the filter to be cleared.
@@ -748,6 +756,27 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       : 'border-slate-200'
   // A blocked card's entire surface takes the rose wash, with the header a step stronger.
   const cardSurface = blocked ? 'bg-rose-50' : 'bg-surface'
+  const settleCls = arriving ? 'motion-settle' : undefined
+  const justBlocked = usePulse(blocked)
+  const justDoneLocal = usePulse(Boolean(summary.done))
+  const justDone = Boolean(freshDoneProp) || justDoneLocal
+  const blockedWashCls = justBlocked ? 'motion-blocked-wash' : undefined
+  // A wide initiative is a stack: hovering lifts the card and its sheet together, so the back
+  // sheet fans out a little and shares the raised shadow rather than sitting flat under a
+  // floating top card. Locked and inert cards do not answer hover.
+  const initiativeInteractive = !locked && !inert
+  const initiativeCardHover = initiativeInteractive
+    ? cn(
+        'cursor-pointer hover:shadow-md',
+        blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-green-300' : 'hover:border-slate-400',
+      )
+    : undefined
+  const initiativeStackHover = initiativeInteractive
+    ? cn(
+        'transition-transform duration-150 ease-out group-hover:translate-y-0.5 group-hover:shadow-md motion-reduce:transition-none',
+        blocked ? 'group-hover:border-rose-400' : 'group-hover:border-indigo-300',
+      )
+    : undefined
   const lockCls = locked ? 'opacity-50 saturate-75' : ''
   // While a multi-select group is active, the cards outside it recede and come back on hover or
   // focus. A filter-dimmed card is context only: it stays receded without an interactive lift.
@@ -773,7 +802,11 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
   // already carries the state, and an empty box in the middle of the card is noise.
   const blockedAlert = item.blocked && !complete && item.blockedReason ? (
     <span
-      className="flex w-full items-start gap-1 rounded-md border border-rose-200 bg-rose-100 px-1.5 py-1 text-slate-800"
+      data-card-blocked-callout
+      className={cn(
+        'flex w-full items-start gap-1 rounded-md border border-rose-200 bg-rose-100 px-1.5 py-1 text-slate-800',
+        justBlocked && 'motion-callout',
+      )}
       title={`Blocked: ${item.blockedReason}`}
     >
       <Ban size={14} className="mt-px shrink-0 text-rose-700" />
@@ -1157,6 +1190,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           onContextMenu={openOnContextMenu}
           className={cn(
             '@container group relative flex w-full flex-col pb-1.5 text-left',
+            settleCls,
             FOCUS_RING,
             draggable && !locked && !inert && LIFTABLE,
             locked || inert ? 'cursor-default' : 'cursor-pointer',
@@ -1173,6 +1207,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             className={cn(
               'pointer-events-none absolute inset-x-2 bottom-0 top-3 rounded-b-xl border border-t-0',
               blocked ? 'border-rose-200 bg-rose-100' : 'border-indigo-200 bg-indigo-50',
+              initiativeStackHover,
             )}
           />
           <div
@@ -1181,12 +1216,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
               'relative z-10 flex w-full flex-col overflow-hidden rounded-xl border text-left shadow-sm',
               cardSurface,
               cardEdges,
-              locked || inert
-                ? undefined
-                : cn(
-                    'cursor-pointer hover:shadow-md',
-                    blocked ? 'hover:border-rose-500' : summary.done ? 'hover:border-green-300' : 'hover:border-slate-400',
-                  ),
+              blockedWashCls,
+              initiativeCardHover,
               selectedFocus &&
                 'border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]',
             )}
@@ -1212,8 +1243,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         onContextMenu={openOnContextMenu}
         className={cn(
           'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-xs',
+          settleCls,
           cardSurface,
           cardEdges,
+          blockedWashCls,
           FOCUS_RING,
           draggable && !locked && !inert && LIFTABLE,
           locked || inert
@@ -1305,9 +1338,11 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           // flow; and the row can ask how wide it is, so a narrow one gives its words to the title
           // and keeps the due day as a toned icon.
           'group @container relative flex min-h-compact-row w-full items-center gap-1.5 overflow-hidden rounded-md border pr-1.5 text-left shadow-xs pointer-coarse:min-h-[40px]',
+          settleCls,
           compactHasIcon || blocked || wide ? 'pl-0' : 'pl-1.5',
           cardSurface,
           cardEdges,
+          blockedWashCls,
           FOCUS_RING,
           draggable && !locked && !inert && LIFTABLE,
           locked || inert
@@ -1352,6 +1387,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             className={cn(
               'pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-b-[4px]',
               blocked ? 'bg-rose-200' : 'bg-indigo-200',
+              initiativeInteractive && (blocked ? 'group-hover:bg-rose-300' : 'group-hover:bg-indigo-300'),
             )}
           />
         )}
@@ -1468,6 +1504,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         }}
         className={cn(
           'relative h-6 w-6 shrink-0 rounded-md',
+          settleCls,
           !wide && 'border-2',
           FOCUS_RING,
           draggable && !locked && !inert && LIFTABLE,
@@ -1612,6 +1649,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         }}
         className={cn(
           '@container group relative flex w-full flex-col pb-1.5 text-left',
+          settleCls,
           FOCUS_RING,
           draggable && !locked && !inert && LIFTABLE,
           locked || inert ? 'cursor-default' : 'cursor-pointer',
@@ -1629,6 +1667,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           className={cn(
             'pointer-events-none absolute inset-x-2 bottom-0 top-3 rounded-b-xl border border-t-0',
             blocked ? 'border-rose-200 bg-rose-100' : 'border-indigo-200 bg-indigo-50',
+            initiativeStackHover,
           )}
         />
         <div
@@ -1637,7 +1676,8 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             'relative z-10 flex w-full flex-col overflow-hidden rounded-xl border text-left shadow-sm',
             cardSurface,
             cardEdges,
-            locked || inert ? undefined : blocked ? 'hover:shadow-md' : summary.done ? 'hover:shadow-md' : 'hover:shadow-md',
+            blockedWashCls,
+            initiativeCardHover,
             selectedFocus &&
               'border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]',
           )}
@@ -1737,7 +1777,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
                   title={`${Math.round((summary.checklist.done / summary.checklist.total) * 100)}% of the sub-tasks done`}
                 >
                   <span
-                    className="block h-full transition-all"
+                    className="motion-progress-seg block h-full"
                     style={{
                       width: `${Math.round((summary.checklist.done / summary.checklist.total) * 100)}%`,
                       backgroundColor: summary.checklist.done === summary.checklist.total ? STAGE_STACK.done : STAGE_STACK.inProgress,
@@ -1761,7 +1801,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
               <div className="flex min-w-0 flex-wrap items-center gap-1">
                 <TagChips tags={tags} />
                 <DueChip item={item} complete={complete} className={FOOT_CHIP} />
-                {summary.done && <DoneStamp />}
+                {summary.done && <DoneStamp fresh={justDone} />}
               </div>
               {(hasExternalLink(item) || assignees.length > 0) && (
                 <div data-card-footer-end className="flex min-w-0 shrink-0 items-center gap-1">
@@ -1868,8 +1908,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
         // in its own colour; what is loud on a card is its state, not its type. No floor: the card
         // is as tall as what it says, so a card with little to say is short.
         'group relative flex w-full flex-col overflow-hidden rounded-lg border text-left shadow-sm',
+        settleCls,
         cardSurface,
         cardEdges,
+        blockedWashCls,
         FOCUS_RING,
         draggable && !locked && !inert && LIFTABLE,
         locked || inert
@@ -1957,6 +1999,7 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
           item={item}
           complete={complete}
           done={Boolean(summary.done)}
+          doneFresh={justDone}
           ageDays={summary.ageDays}
           aged={aged}
           checklistDone={checklistDone}
@@ -2025,6 +2068,7 @@ export function cardPropsEqual(a: Props, b: Props): boolean {
   // a real change and the same reference is not.
   if (a.item !== b.item || a.type !== b.type || a.users !== b.users || a.detail !== b.detail) return false
   if (a.wide !== b.wide || a.blockedTone !== b.blockedTone) return false
+  if (a.arriving !== b.arriving || a.freshDone !== b.freshDone) return false
   if (a.draggable !== b.draggable || a.locked !== b.locked) return false
   if (a.selected !== b.selected || a.boundary !== b.boundary || a.multi !== b.multi || a.dimmed !== b.dimmed || a.filterDimmed !== b.filterDimmed) return false
   if (a.inert !== b.inert || a.connectRoot !== b.connectRoot) return false

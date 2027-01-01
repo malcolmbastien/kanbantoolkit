@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown, Keyboard, LayoutGrid, MoreHorizontal } from 'lucide-react'
+import { BookOpen, Check, ChevronDown, Keyboard, LayoutGrid, MoreHorizontal } from 'lucide-react'
 import { GlobalSearch } from './GlobalSearch'
 import { InboxBell } from './InboxBell'
 import { AccountMenu } from './AccountMenu'
@@ -10,6 +10,7 @@ import { BoardPicker } from './BoardPicker'
 import { ThemeToggle } from './ThemeToggle'
 import { cn } from '@/lib/utils'
 import { openShortcuts } from '@/lib/shortcutDialog'
+import { openManual } from '@/lib/manualDialog'
 import { isBoardSurface } from '@/store'
 import { usePhone } from '@/lib/viewport'
 import { PhoneTopBar } from './PhoneTopBar'
@@ -327,7 +328,7 @@ function ViewsMenu({ views, editMode }: { views: BoardViewEntry[]; editMode: boo
             role="menu"
             aria-label="Board views"
             onKeyDown={moveFocus}
-            className="fixed z-[60] max-h-[min(70vh,28rem)] overflow-y-auto rounded-lg border border-slate-200 bg-surface p-1 shadow-xl"
+            className="motion-menu fixed z-[60] max-h-[min(70vh,28rem)] overflow-y-auto rounded-lg border border-slate-200 bg-surface p-1 shadow-xl"
             style={{ left: at.left, top: at.top, width: Math.min(320, window.innerWidth - 16) }}
           >
             {groups.map((group) => (
@@ -554,6 +555,17 @@ function WideTopBar(props: TopBarProps) {
             board's own actions live in the secondary bar beneath this one. */}
         <button
           type="button"
+          onClick={() => openManual()}
+          data-manual-trigger
+          aria-label="Open manual"
+          title="Manual"
+          className="tap hidden h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-surface text-slate-600 transition hover:border-slate-300 hover:text-slate-900 lg:flex"
+        >
+          <BookOpen size={14} />
+        </button>
+
+        <button
+          type="button"
           onClick={openShortcuts}
           data-shortcuts-trigger
           aria-label="Keyboard shortcuts"
@@ -588,8 +600,19 @@ function WideTopBar(props: TopBarProps) {
             <div
               role="menu"
               aria-label="More actions"
-              className="absolute right-0 top-full z-50 mt-1 w-52 rounded-md border border-slate-200 bg-surface py-1 text-slate-800 shadow-xl"
+              className="motion-menu absolute right-0 top-full z-50 mt-1 w-52 rounded-md border border-slate-200 bg-surface py-1 text-slate-800 shadow-xl"
             >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMoreOpen(false)
+                  openManual()
+                }}
+                className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition hover:bg-slate-100"
+              >
+                <BookOpen size={13} className="shrink-0 text-slate-500" /> Manual
+              </button>
               <button
                 type="button"
                 role="menuitem"

@@ -14,6 +14,7 @@ import { useCardLift } from '@/lib/useCardLift'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
 import { usePanScroll } from '@/lib/usePanScroll'
+import { useFreshIds } from '@/lib/useFreshIds'
 import { useDrag } from '@/lib/drag'
 import { buildBoardModel } from '@/domain/boardModel'
 import type { Item, Placement } from '@/domain/types'
@@ -166,6 +167,12 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
         .filter((i) => !isInitiative(i.typeId) && !i.archived),
     [boardPlacements, model, isInitiative],
   )
+  const arrivedItemId = useStore((s) => s.arrivedItemId)
+  const doneItemIds = useMemo(
+    () => boardItems.filter((item) => model.rollup.get(item.id)?.bucket === 'done').map((item) => item.id),
+    [boardItems, model],
+  )
+  const justDoneIds = useFreshIds(doneItemIds, 400, `${boardId}:${flowId}`)
 
   const effectiveLane = useMemo(() => {
     const map = new Map<string, string>()
@@ -315,7 +322,7 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
     return map
   }, [placements, boardId])
   const ctx: Ctx = {
-    lanes, items, issueTypes, graph, users, boards, editMode, detail, filters, filterDisplay, boundaryId, boardId, multiSelect, connectionScopeId, toggleMultiSelect, toggleCriterionCheck, selectedItemId, boardItems, effectiveLane,
+    lanes, items, issueTypes, graph, users, boards, editMode, detail, filters, filterDisplay, boundaryId, boardId, multiSelect, connectionScopeId, toggleMultiSelect, toggleCriterionCheck, selectedItemId, boardItems, arrivedItemId, justDoneIds, effectiveLane,
     sort, grouping,
     model,
     ageOf: (itemId) => ageDays(boardPlacement.get(itemId)),
@@ -433,13 +440,12 @@ export function BoardCanvas({ boardId, flowId, interactive, onMove, viewedBoardI
                 // A flow drawn as swimlanes pages its columns to the right of the rows' rail.
                 'handheld:overflow-y-hidden handheld:has-[[data-swimlane-root]]:scroll-pl-[calc(2rem+var(--spacing-board-gap))]',
               ),
-          // The surface is draggable, so it says so — and holds the selection still while
-          // it is being dragged.
+          // Empty space keeps the ordinary pointer until a drag is actually under way.
           pan.panning || lifting
             ? dragPreview?.refusal
               ? 'cursor-not-allowed select-none'
               : 'cursor-grabbing select-none'
-            : 'cursor-grab',
+            : undefined,
           // While a card is in the air the cards underneath are scenery, not targets: they
           // must not light up, offer their menu, or show a pointer cursor as the card passes
           // over them. Taking away their pointer events does all three at once, and it leaves

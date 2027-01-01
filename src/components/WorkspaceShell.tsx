@@ -192,7 +192,7 @@ function WorkspaceRail({ active }: { active: WorkspacePlace }) {
       aria-label="Workspace organization"
       className="flex shrink-0 flex-col border-b border-slate-200 bg-home-rail p-3 md:h-full md:w-72 md:overflow-hidden md:border-b-0 md:border-r"
     >
-      <div data-home-rail-scroll className="min-h-0 flex-1 md:overflow-y-auto">
+      <div data-home-rail-scroll className="min-h-0 flex-1 md:overflow-y-auto scrollbar-none">
       <nav aria-label="Workspace home sections" className="space-y-0.5">
         <RailNavButton
           active={active === 'boards'}

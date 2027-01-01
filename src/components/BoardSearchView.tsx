@@ -1168,7 +1168,7 @@ function SearchSavedFilters({
             width: at.width,
             ...(at.top !== undefined ? { top: at.top } : { bottom: at.bottom }),
           }}
-          className="fixed z-[60] max-h-[min(28rem,calc(100vh-2rem))] overflow-y-auto rounded-lg border border-slate-300 bg-surface p-2 shadow-xl"
+          className="motion-menu fixed z-[60] max-h-[min(28rem,calc(100vh-2rem))] overflow-y-auto rounded-lg border border-slate-300 bg-surface p-2 shadow-xl"
         >
           <SavedFiltersSection
             saved={saved}

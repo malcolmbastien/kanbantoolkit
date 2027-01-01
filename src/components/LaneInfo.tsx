@@ -63,7 +63,7 @@ export function LaneInfo({
         <div
           role="tooltip"
           style={{ top: pos.top, right: pos.right }}
-          className="fixed z-50 max-h-[min(24rem,calc(100vh-4rem))] w-64 overflow-y-auto rounded-md border border-slate-200 bg-surface px-2.5 py-2 text-meta leading-relaxed text-slate-700 shadow-xl"
+          className="motion-menu fixed z-50 max-h-[min(24rem,calc(100vh-4rem))] w-64 overflow-y-auto rounded-md border border-slate-200 bg-surface px-2.5 py-2 text-meta leading-relaxed text-slate-700 shadow-xl"
         >
           {policy && (
             <div data-lane-info-section="policy">

@@ -8,6 +8,7 @@ import { effectiveStage, leafLanes } from '@/domain/lanes'
 import { KIND_LABEL, rankEntries, type PaletteEntry, type PaletteKind } from '@/domain/palette'
 import { THEME_LABEL, THEME_PREFERENCES } from '@/domain/theme'
 import { openShortcuts } from '@/lib/shortcutDialog'
+import { openManual } from '@/lib/manualDialog'
 import { PALETTE_EVENT, takePaletteRequest } from '@/lib/shellEvents'
 import { setThemePreference } from '@/lib/theme'
 import { useCoarsePointer } from '@/lib/viewport'
@@ -398,6 +399,7 @@ export function CommandPalette({
         ? []
         : [{ id: 'action:edit', kind: 'action' as PaletteKind, label: 'Edit layout', hint: 'Lanes, splits and flows', keywords: 'lanes columns rows wip layout', run: beginEdit }]),
       { id: 'action:filters', kind: 'action', label: 'Filters', hint: 'Narrow the cards here, across every flow', keywords: 'find narrow', run: toggleFilters },
+      { id: 'action:manual', kind: 'action', label: 'Manual', hint: 'Built-in guide to every view and control', keywords: 'help guide docs wiki book reference', run: () => openManual() },
       { id: 'action:shortcuts', kind: 'action', label: 'Keyboard shortcuts', hint: 'Every key in the app', keywords: 'keys help ? reference', run: openShortcuts },
       // The three answers by name, rather than the bar's one stepping button: a person who types
       // "dark" wants dark, not the next one along.

@@ -149,7 +149,9 @@ task-master list            # terminal 2
   (`src/domain/touchLift.ts`, `src/lib/useCardLift.ts`). While anything is in the air, cards on either
   flow are `pointer-events-none` so the cell beneath answers; the initiatives flow shows
   `cursor-grabbing` where it accepts the drop and `cursor-not-allowed` where it refuses — over empty
-  space or over another card — with `data-drop-refusal` on the flow. A lifted card held at a flow's edge pages to the
+  space or over another card — with `data-drop-refusal` on the flow. Empty board surface keeps the
+  default pointer; `cursor-grabbing` appears only once a pan is actually under way. A lifted card
+  held at a flow's edge pages to the
   next column and at the board's top or bottom scrolls it (`src/lib/edgeScroll.ts`); while a card is
   in the air the scroll keeper stands down so transient drop gaps cannot move the view, then anchors
   again after the drop. Every route — drag,
@@ -237,7 +239,32 @@ task-master list            # terminal 2
   reserved indigo with a Target glyph — with a bottom stack cue; Mini keeps a 24×24 hit area with
   a smaller stacked tile and Target glyph (category-coloured when set) and its status dot
   top-right; Summary keeps the label, cards pill, title, discrete progress bar, percentage and
-  bottom stack.
+  bottom stack. Hovering a wide initiative at Full or Summary lifts the card and its sheet as one
+  stack: the sheet fans out slightly below the card, shares the raised shadow and deepens its
+  border while the card takes the ordinary hover border; Compact deepens its bottom stack cue.
+  Locked and inert cards do not answer hover.
+- **The built-in manual is a lazy modal wiki over the current screen.** `openManual()` dispatches
+  `MANUAL_EVENT`; the top bar book button, telephone More menu, signed-in account menu and command
+  palette ask by event so none of them imports the manual chunk. `src/domain/manual.ts` is the one
+  source for groups, pages, image keys, `[[page|label]]` links and index search; every link resolves
+  to an existing page. `src/components/Manual.tsx` renders the two-column window (grouped searchable
+  index left, page with instructions/notes/images/shortcuts right) in a modal dialog with scrim,
+  focus trap and Escape/Close focus return. Its text is one type step above the app scale (display
+  page titles, title body copy, body notes/search/index, meta labels). Images come from `site/img` through
+  the typed `MANUAL_IMAGES` map, stay on this origin, lazy-load per page and carry alt text and a
+  caption. On a phone the index sits above the page without page overflow. Pages stay concrete and
+  match current app controls; update them when a documented control changes.
+- **Small state changes carry short, one-shot motion.** One shared curve
+  (`cubic-bezier(0.22, 1, 0.36, 1)`) runs 120–300ms and no animation loops or bounces. A newly
+  created card, option or initiative settles into its lane with a 180ms fade and 6px rise; only
+  that item animates, never existing cards, a board opening or a filter change. Wide side drawers
+  slide in 16px from the right and phone sheets rise from their foot over 180ms; floating menus and
+  pickers rise 4px over 120ms; closes are instant. Becoming blocked reveals the callout with a
+  160ms fade/shift and warms the card wash once; becoming done settles the stamp and draws its
+  check over 180ms. Progress segments glide width and colour over 300ms. `motion-*` classes live in
+  `src/index.css` and use `backwards` fill so no finished entrance leaves a transform on a drawer
+  that would trap fixed children. Card roots still carry no CSS transition; the reduced-motion rule
+  makes every one of these changes instant.
 - **A card's type is a 3px cap over a soft-tinted header strip.** `cardTypeColors` turns a type or
   category colour into a saturated `3px` cap, a pale tinted strip background, a `1px` hairline,
   and contrast-safe label and icon tones (the four seeded types match the Soft Tint + Cap guide
@@ -396,8 +423,8 @@ task-master list            # terminal 2
   files it. On a delivery board, filing unfinished work is **Cancel**: the action asks the same
   optional reason, records **Cancelled** in the item's history and the Archive, and restoring puts
   it back in its cell; completed work is **Archived** as **Completed**. The Discovery view wears a warm neutral dot-grid scratchpad
-  canvas, a warm parchment **Discovery Mode** sub-nav bar with a 2px warm-stone bottom stripe,
-  warm ink and a mode pill with its helper note, deeper discovery column washes/300-step headers/
+  canvas, a warm parchment sub-nav bar with a 2px warm-stone bottom stripe and warm ink, deeper
+  discovery column washes/300-step headers/
   400–500-step dashed borders, and the same standard amber **At limit** and rose **Over WIP limit**
   warning treatment as Delivery, plus
   a per-card **Send to Delivery** arrow action to the right of each Ready to commit option that

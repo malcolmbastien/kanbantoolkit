@@ -132,6 +132,7 @@ test('more is a sheet', async ({ page }) => {
     'Archive',
     'Search',
     'My work',
+    'Manual',
     'Appearance: System',
     'Board settings',
     'Edit board',

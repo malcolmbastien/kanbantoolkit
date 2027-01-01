@@ -452,6 +452,175 @@ body {
   @apply rounded-full bg-slate-300;
 }
 
+/* A scroll area that still scrolls but never draws a transient overlay scrollbar on mount. */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * Small state-change motion: shorter than the view slide, one curve throughout. These are applied
+ * only to the element whose state actually changed — an arriving item, an opening drawer/menu, a
+ * revealed blocker, a completion stamp, a changed progress bar — so a board rendering hundreds of
+ * still cards does no animation work. The reduced-motion rule below turns every one into an
+ * immediate state.
+ */
+:root {
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-menu: 120ms;
+  --motion-drawer: 180ms;
+  --motion-settle: 180ms;
+  --motion-state: 160ms;
+  --motion-stamp: 180ms;
+  --motion-progress: 300ms;
+}
+
+@keyframes motion-item-settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.motion-settle {
+  animation: motion-item-settle var(--motion-settle) var(--motion-ease) backwards;
+}
+
+@keyframes motion-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.motion-drawer {
+  animation: motion-drawer-in var(--motion-drawer) var(--motion-ease) backwards;
+}
+
+@keyframes motion-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.motion-sheet {
+  animation: motion-sheet-in var(--motion-drawer) var(--motion-ease) backwards;
+}
+
+@keyframes motion-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.motion-scrim {
+  animation: motion-scrim-in var(--motion-drawer) ease-out backwards;
+}
+
+@keyframes motion-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.motion-menu {
+  animation: motion-menu-in var(--motion-menu) var(--motion-ease) backwards;
+}
+
+@keyframes motion-callout-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.motion-callout {
+  animation: motion-callout-in var(--motion-state) ease-out backwards;
+}
+
+@keyframes motion-blocked-wash {
+  from {
+    background-color: var(--color-surface);
+    border-color: var(--color-slate-200);
+  }
+  to {
+    background-color: var(--color-rose-50);
+    border-color: var(--color-rose-300);
+  }
+}
+
+.motion-blocked-wash {
+  animation: motion-blocked-wash var(--motion-state) ease-out backwards;
+}
+
+@keyframes motion-stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.motion-stamp {
+  animation: motion-stamp-in var(--motion-stamp) var(--motion-ease) backwards;
+}
+
+@keyframes motion-check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.motion-stamp-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: motion-check-draw var(--motion-stamp) ease-out 30ms backwards;
+}
+
+.motion-progress-seg {
+  transition:
+    width var(--motion-progress) var(--motion-ease),
+    background-color var(--motion-progress) var(--motion-ease);
+}
+
 /*
  * Moving between a board's Discovery and Delivery views: the entering board slides in from the
  * side it lives on — Delivery from the right of Discovery, Discovery from its left — and fades
@@ -528,8 +697,10 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
 }

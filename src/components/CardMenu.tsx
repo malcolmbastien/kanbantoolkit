@@ -54,7 +54,7 @@ type Panel = 'move' | 'commit' | 'priority' | 'type' | 'category' | 'start' | 'e
 
 const ITEM = 'tap flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta text-slate-700 transition hover:bg-slate-100'
 const FIELD = 'tap min-w-0 flex-1 rounded-md border border-slate-200 px-1.5 py-1 text-meta outline-none focus:ring-2 focus:ring-indigo-400'
-const FLYOUT = 'fixed z-50 max-h-[60vh] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-2xl'
+const FLYOUT = 'motion-menu fixed z-50 max-h-[60vh] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-2xl'
 const DATE_REFUSAL = {
   start: 'Target start can’t be after target end. Clear or change Target end first.',
   end: 'Target end can’t be before target start. Clear or change Target start first.',
@@ -955,7 +955,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
         aria-label="Card actions"
         onKeyDown={onArrow}
         style={{ top: menuTop, left: Math.min(x, window.innerWidth - 264) }}
-        className="fixed z-50 max-h-[70vh] w-64 overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-2xl"
+        className="motion-menu fixed z-50 max-h-[70vh] w-64 overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-2xl"
       >
         <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-micro font-bold uppercase tracking-wide text-slate-600">
           <MoreHorizontal size={12} />

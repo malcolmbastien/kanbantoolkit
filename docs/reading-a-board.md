@@ -36,8 +36,7 @@ name is set in capitals one type step above its sub-columns, and a workflow head
 title step so it leads the columns beneath it.
 
 The **Discovery** view reads as a warm neutral scratchpad: a subtle dot-grid canvas, a warm
-parchment **Discovery Mode** sub-nav bar with a 2px warm-stone bottom stripe, warm ink and its
-pill, a helper note “shape and validate ideas before committing to Delivery”, deeper column
+parchment sub-nav bar with a 2px warm-stone bottom stripe and warm ink, deeper column
 washes/headers and dashed column frames, the same amber **At limit** and rose **Over WIP limit**
 WIP readings as Delivery, and a **Send to Delivery →** arrow action to the right of each option in
 the **Ready to commit** column. The Discovery bulk bar moves options within discovery and offers
@@ -105,7 +104,9 @@ carry the guide tokens (User Story sky, Task slate, Bug rose, Spike amber); any 
 derives the same shape with contrast-safe text and icon tones. A type None card draws no cap or
 strip; when priority is its only top-right mark it joins the title row, so no empty header strip
 sits above the title. An initiative card wears its own rounded surface with a bottom stack, an uppercase
-Initiative label and a cards count, and shows its category band when it has one. The
+Initiative label and a cards count, and shows its category band when it has one. Hovering a wide
+initiative lifts the card and stack as one object: the back sheet fans out slightly below the card
+with a shared shadow and deeper border while the card takes the ordinary hover border. The
 name wraps rather than truncating, and Compact embeds the card's coloured type icon — or an
 initiative's category icon or, when bare, its indigo Target — in a tinted left accent slice under
 its 4px cap (no words), while Mini is a colour tile for a card and a smaller stacked Target tile
@@ -175,6 +176,14 @@ uncluttered.
 
 Changing the Detail dial redraws the cards; it does not close the open card drawer or clear an
 active card selection.
+
+Small state changes carry short, one-shot motion with no bounce: a newly created item settles into
+its lane, drawers slide in from the side, phone sheets rise from the foot, floating menus rise from
+their trigger, a blocker callout and the blocked surface reveal when a card becomes blocked, the
+Done stamp settles and draws its check when work completes, and progress segments glide their
+width and colour. Closing a panel is instant, nothing loops, and reduced-motion preference makes
+every change immediate. See [the stage colour style guide](stage-colour-style-guide.md) for the
+palette those progress segments use.
 
 At Full detail a team card's header strip keeps at most one status pill — **Unowned** or
 **Blocked**, or the first warning — and at most one priority square. The **Blocked** pill is solid

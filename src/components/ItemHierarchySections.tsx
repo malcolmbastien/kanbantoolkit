@@ -99,7 +99,7 @@ export function ObjectiveProgress({ objectiveId }: { objectiveId: string }) {
         <span className="shrink-0 font-semibold tabular-nums text-slate-700">{roll.percent}%</span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-indigo-100">
-        <div className="h-full bg-solid-indigo-500 transition-all" style={{ width: `${roll.percent}%` }} />
+        <div className="motion-progress-seg h-full bg-solid-indigo-500" style={{ width: `${roll.percent}%` }} />
       </div>
       <div className="text-micro text-slate-600">
         {roll.done} of {roll.total} done

@@ -21,6 +21,20 @@ Each folder carries its upstream `LICENSE` and `UPSTREAM.md`. The two larger ins
 from their pinned upstream snapshots; the copywriting and generation assets in the taste package
 are reference material only and must not be linked into the shipped site or app.
 
+## Motion playground
+
+`playground/` is a standalone vanilla HTML/CSS/JS page for trying small interaction animations
+before they enter the application. It imports nothing from `src/`, is not part of the app or site
+build, and has no third-party scripts:
+
+```bash
+npm run playground        # http://localhost:5180
+```
+
+Each demo has its own trigger and Reset, with shared playback speed and reduced-motion controls.
+The page is a prototype bench, not a shipped feature; an accepted motion still needs an OpenSpec
+change, app implementation, docs and regression tests.
+
 ## Safe use
 
 - **Web Interface Guidelines:** load the skill and ask it to review a named file, route or

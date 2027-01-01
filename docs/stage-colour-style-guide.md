@@ -132,7 +132,7 @@ the six column families.
 
 **Primary signal: the Discovery sub-nav bar** wears warm parchment and a 2px warm-stone bottom
 stripe instead of Delivery's cool neutral bar. The canvas keeps its warm paper identity; dashed
-Discovery frames and the **Discovery Mode** pill remain the non-colour cues.
+The warm bar, dashed Discovery frames and stone stripe remain the non-colour cues.
 
 | Surface | Light | Dark |
 | --- | --- | --- |
@@ -140,8 +140,6 @@ Discovery frames and the **Discovery Mode** pill remain the non-colour cues.
 | **Discovery sub-nav hairline** | `#d6cfc2` | `#3a352e` |
 | **Discovery 2px accent stripe** | `#a89f91` | `#8c8273` |
 | **Discovery primary ink / icon** | `#44403c` | `#e7e2d8` |
-| **Discovery Mode pill** | `#ede8dc` | `#332e28` |
-| **Mode pill ink** | `#44403c` | `#d6cfc2` |
 | **Option action (warm fill)** | `#44403c` background / `#ffffff` text | `#d6cfc2` background / `#24211d` text |
 | **Discovery canvas ground** | `#f4f2ed` (unchanged) | `#1c1a17` |
 | **Discovery canvas dot** | `#d9d4c8` (unchanged) | `#2e2a24` |
@@ -152,7 +150,7 @@ in light and `#1a202c` / `#2d3748` on `#131720` in dark.
 **Why warm stone:** current indigo looks too cool and operational and blends Discovery into
 Delivery's cool slate/indigo identity. Warm taupe, amber and rose already belong to **Ready to
 commit**, **Explore** and warning/blocked treatments. A saturated full-bar fill would compete with
-the column headers and cards; warm parchment, a stone stripe, the mode pill and warm ink
+the column headers and cards; warm parchment, a stone stripe and warm ink
 distinguish Discovery quietly. AA contrast holds for the sub-nav ink pairs: `#44403c` on `#f7f4ec`
 (9.6:1) and `#e7e2d8` on `#24211d` (11.4:1).
 

@@ -202,23 +202,44 @@ test('a selected Summary initiative keeps its content clear of the inset frame',
   expect(labelBox.y - washBox.y, 'the inset frame clears the Initiative label').toBeGreaterThanOrEqual(3.5)
 })
 
-test('a Summary initiative keeps its narrower stack while hovered', async ({ page }) => {
+test('a wide initiative lifts its stack as one object on hover at Full and Summary', async ({ page }) => {
   await openBoard(page)
-  await choose(page, 'Summary')
   const initiative = page.locator('[data-card-id="init-billing"]')
   const stack = initiative.locator('[data-initiative-stack]')
   const card = initiative.locator('[data-initiative-card]')
-  await expect(stack).toBeVisible()
-  await expect(card).toBeVisible()
-  const [stackBox, cardBox] = [(await stack.boundingBox())!, (await card.boundingBox())!]
-  expect(stackBox.width, 'the stack is inset rather than spanning the card').toBeLessThanOrEqual(cardBox.width - 14)
-  expect(stackBox.x).toBeGreaterThanOrEqual(cardBox.x + 7)
-  expect(stackBox.y + stackBox.height, 'the stack peeks below the Summary card').toBeGreaterThan(cardBox.y + cardBox.height)
-  await initiative.hover()
-  await expect(stack).toBeVisible()
-  const hovered = (await stack.boundingBox())!
-  expect(hovered.width).toBeCloseTo(stackBox.width, 0)
-  expect(hovered.height).toBeCloseTo(stackBox.height, 0)
+
+  for (const level of ['Full', 'Summary'] as const) {
+    await choose(page, level)
+    await page.mouse.move(2, 2)
+    await expect(stack).toBeVisible()
+    await expect(card).toBeVisible()
+    const [stackBox, cardBox] = [(await stack.boundingBox())!, (await card.boundingBox())!]
+    expect(stackBox.width, `${level}: the stack is inset rather than spanning the card`).toBeLessThanOrEqual(cardBox.width - 14)
+    expect(stackBox.x).toBeGreaterThanOrEqual(cardBox.x + 7)
+    expect(stackBox.y + stackBox.height, `${level}: the stack peeks below the card`).toBeGreaterThan(cardBox.y + cardBox.height)
+    const idle = await stack.evaluate((el) => ({
+      shadow: getComputedStyle(el).boxShadow,
+      border: getComputedStyle(el).borderTopColor,
+    }))
+    const cardBorder = await card.evaluate((el) => getComputedStyle(el).borderTopColor)
+
+    await initiative.hover()
+    await expect(stack).toBeVisible()
+    const hovered = (await stack.boundingBox())!
+    expect(hovered.width).toBeCloseTo(stackBox.width, 0)
+    expect(hovered.height).toBeCloseTo(stackBox.height, 0)
+    // The back sheet fans out a little and takes a raised shadow and border, while the top card
+    // also takes the regular hover border, so the two layers read as one lifted stack.
+    await expect.poll(async () => Math.round((await stack.boundingBox())!.y - stackBox.y)).toBeGreaterThanOrEqual(1)
+    const after = await stack.evaluate((el) => ({
+      shadow: getComputedStyle(el).boxShadow,
+      border: getComputedStyle(el).borderTopColor,
+    }))
+    expect(after.shadow, `${level}: the stack shares the hover shadow`).not.toBe(idle.shadow)
+    expect(after.shadow).not.toBe('none')
+    expect(after.border, `${level}: the stack border deepens on hover`).not.toBe(idle.border)
+    expect(await card.evaluate((el) => getComputedStyle(el).borderTopColor), `${level}: the card border answers hover`).not.toBe(cardBorder)
+  }
 })
 
 test('a Summary card with nothing in its foot draws no empty footer band', async ({ page }) => {
@@ -682,6 +703,30 @@ test('a boundary dependency keeps its compact summary at Mini', async ({ page })
   await expect(page.locator('[data-mini-hover-card]')).toHaveCount(0)
   await card.getByRole('button', { name: 'Identity platform', exact: true }).click()
   await expect(card).toContainText('linked')
+})
+
+test('a drawer enters from the edge and a menu rises from its trigger', async ({ page }) => {
+  await openBoard(page)
+  const card = page.locator('[data-workflow="cards"] [data-card-id="st-signup-rebuild"]')
+  await card.click()
+  const panel = page.locator('[data-item-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel).toHaveClass(/motion-drawer/)
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+
+  await card.click({ button: 'right' })
+  await expect(page.locator('[data-card-menu]').first()).toHaveClass(/motion-menu/)
+})
+
+test('moving a card to Done settles its completion stamp', async ({ page }) => {
+  await openBoard(page)
+  await dropAtEnd(page, 'st-invoice-numbering', 'Done')
+  const card = lane(page, 'Done').locator('[data-card-id="st-invoice-numbering"]')
+  const stamp = card.locator('[data-done-stamp]')
+  await expect(stamp).toBeVisible()
+  await expect(stamp).toHaveClass(/motion-stamp/)
+  await expect(stamp.locator('.motion-stamp-check')).toHaveCount(1)
 })
 
 test('a Mini tile is still dragged between cells', async ({ page }) => {

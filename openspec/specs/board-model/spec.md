@@ -3811,3 +3811,70 @@ or hiding a vertical scrollbar never changes the content width or column widths.
 - **WHEN** board content changes between overflowing the viewport vertically and fitting it
 - **THEN** the vertical scrollbar gutter stays reserved
 - **AND** the cards and initiatives columns keep the same widths
+
+### Requirement: Hovering an initiative responds through its stack
+
+Hovering an interactive wide initiative at Full or Summary SHALL lift the top card and its back
+sheet as one stack: the sheet stays visible, fans out slightly below the card, shares a raised
+shadow, and deepens its border; the top card takes the ordinary card hover border. At Compact the
+bottom stack cue SHALL deepen on hover. Locked or inert cards SHALL NOT answer hover.
+
+#### Scenario: Hovering a Full or Summary initiative
+
+- **WHEN** a person hovers an interactive wide initiative at Full or Summary
+- **THEN** its back sheet stays visible and shifts slightly below the card
+- **AND** the sheet shows a raised shadow and a deeper border
+- **AND** the top card takes the ordinary card hover border
+
+#### Scenario: Hovering a Compact initiative
+
+- **WHEN** a person hovers an interactive Compact initiative
+- **THEN** its bottom stack cue deepens
+
+#### Scenario: A locked initiative stays still
+
+- **WHEN** a person hovers a locked or inert initiative
+- **THEN** neither the card nor its stack takes the hover lift
+
+### Requirement: Small state changes use short one-shot motion
+
+Creation, overlay entry, blocking, completion and progress changes SHALL animate only the changed
+element with one shared curve and no bounce: a settle for new items, slide-in for drawers and
+sheets, rise for menus, reveal for blocker callouts and blocked wash, stamp settle and check draw
+for completion, and a width/colour glide for progress. Motion SHALL be one-shot, exits instant,
+and reduced motion SHALL make it instant.
+
+#### Scenario: A new item is created
+
+- **WHEN** a card, option or initiative is created on a visible board
+- **THEN** the new item fades and rises into its lane once
+- **AND** existing cards, a board opening and a filter change do not take the entrance
+
+#### Scenario: A drawer, sheet or menu opens
+
+- **WHEN** a wide side drawer, a phone sheet or a floating menu opens
+- **THEN** the drawer slides in from the right, the sheet rises from the foot and the menu rises
+  from its trigger
+- **AND** closing them is instant
+
+#### Scenario: A card becomes blocked
+
+- **WHEN** an item becomes blocked
+- **THEN** its blocked callout reveals with a slight fade and shift and the card surface warms once
+- **AND** an already-blocked card opening does not replay the reveal
+
+#### Scenario: A card becomes done
+
+- **WHEN** an item becomes done
+- **THEN** its Done stamp settles once and its check draws
+- **AND** cards already done when a board opens show the stamp still
+
+#### Scenario: Progress changes
+
+- **WHEN** delivery stage counts change
+- **THEN** the stage segments glide to their new widths and colours over 300ms
+
+#### Scenario: Reduced motion
+
+- **WHEN** the person prefers reduced motion
+- **THEN** every change above happens immediately with the final state shown

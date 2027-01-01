@@ -310,7 +310,14 @@ export function ManagementBoard({
         </div>
       </div>
 
-      <div ref={pan.ref} {...pan.handlers} className={cn('min-h-0 flex-1 overflow-y-auto p-3 [scrollbar-gutter:stable]', pan.panning ? 'cursor-grabbing select-none' : 'cursor-grab')}>
+      <div
+        ref={pan.ref}
+        {...pan.handlers}
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto p-3 [scrollbar-gutter:stable]',
+          pan.panning && 'cursor-grabbing select-none',
+        )}
+      >
         <div ref={contentRef} className="relative space-y-3">
         {/* A portfolio leads with strategy: objectives and the initiatives that serve
             them on one page. Other coordination boards show the initiatives workflow. */}

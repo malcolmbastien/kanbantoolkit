@@ -95,7 +95,7 @@ export function PortfolioPeriodSummary({
                     aria-valuenow={progress.percent}
                     className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-violet-100"
                   >
-                    <span className="block h-full rounded-full bg-solid-violet-600 transition-all" style={{ width: `${progress.percent}%` }} />
+                    <span className="motion-progress-seg block h-full rounded-full bg-solid-violet-600" style={{ width: `${progress.percent}%` }} />
                   </span>
                   <span className="shrink-0 text-micro font-bold tabular-nums text-violet-700">
                     {progress.percent}% elapsed

@@ -39,6 +39,7 @@ to.
 | [`initiative-planning`](../openspec/specs/initiative-planning/spec.md) | The Planning view: initiative delivery history and Monte Carlo forecasts from the work below. |
 | [`work-map`](../openspec/specs/work-map/spec.md) | The read-only Work map on team boards (initiatives, people, one Discovery group and cross-team dependency blockers) and on program boards (teams connected to the program's own initiatives, without people), with map/list readings, search, selection and inspector. |
 | [`search`](../openspec/specs/search/spec.md) | What a query finds on a card and how the match is explained. |
+| [`manual`](../openspec/specs/manual/spec.md) | The built-in manual: a lazy-loaded modal wiki with an index, linked pages and screenshots. |
 | [`admin-access`](../openspec/specs/admin-access/spec.md) | Instance and workspace authority, tokens, SCIM and the audit trail. |
 
 More capabilities are added as behaviour changes land. A capability is named for a

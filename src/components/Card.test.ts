@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Card, cardPropsEqual } from './Card'
+import { DoneStamp } from './CardParts'
 import type { Item, IssueType } from '@/domain/types'
 
 /**
@@ -88,6 +89,7 @@ describe('card memo', () => {
     expect(cardPropsEqual(props(), props({ connectionsOpen: true }))).toBe(false)
     expect(cardPropsEqual(props(), props({ lateStart: '12 Mar' }))).toBe(false)
     expect(cardPropsEqual(props(), props({ locked: true }))).toBe(false)
+    expect(cardPropsEqual(props(), props({ arriving: true }))).toBe(false)
     expect(cardPropsEqual(props(), props({ item: item({ title: 'Renamed' }) }))).toBe(false)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, blockedBelow: 1 } }))).toBe(false)
     expect(cardPropsEqual(props(), props({ summary: { ...summary, checklist: { done: 2, total: 2 } } }))).toBe(false)
@@ -810,6 +812,22 @@ describe('card face — initiative identity', () => {
     expect(html).not.toContain('data-card-type-band')
   })
 
+  it('lifts the wide stack with the card on hover, except when locked or inert', () => {
+    for (const detail of ['full', 'summary'] as const) {
+      const html = draw({ detail })
+      expect(html, detail).toContain('group-hover:translate-y-0.5')
+      expect(html, detail).toContain('group-hover:shadow-md')
+      expect(html, detail).toContain('hover:border-slate-400')
+      expect(html, detail).toContain('group-hover:border-indigo-300')
+    }
+    const locked = draw({ locked: true })
+    expect(locked).not.toContain('group-hover:translate-y-0.5')
+    expect(locked).not.toContain('hover:border-slate-400')
+    const blocked = draw({ item: item({ blocked: true, blockedReason: 'Waiting' }) })
+    expect(blocked).toContain('group-hover:border-rose-400')
+    expect(blocked).toContain('hover:border-rose-500')
+  })
+
   it('gives a Mini initiative its own stacked tile and Target glyph', () => {
     const html = draw({ detail: 'mini' })
     expect(html).toContain('data-card-initiative')
@@ -820,6 +838,29 @@ describe('card face — initiative identity', () => {
     const blocked = draw({ detail: 'mini', item: item({ blocked: true, blockedReason: 'Waiting' }) })
     expect(blocked).toContain('data-initiative-stack')
     expect(blocked).toContain('bg-rose-200')
+  })
+})
+
+describe('card face — state-change motion', () => {
+  const draw = (patch: Partial<CardProps> = {}) => renderToStaticMarkup(createElement(Card, props(patch)))
+
+  it('gives only an arriving card the settle entrance', () => {
+    const still = draw()
+    const arriving = draw({ arriving: true })
+    expect(still).not.toContain('motion-settle')
+    expect(arriving).toContain('motion-settle')
+    // The entrance is an animation, never a root transition; detail switches stay cheap.
+    expect(arriving.slice(0, arriving.indexOf('>') + 1)).not.toMatch(/\btransition\b/)
+  })
+
+  it('draws the check mark and settles the stamp only when it is fresh', () => {
+    const still = renderToStaticMarkup(createElement(DoneStamp))
+    const fresh = renderToStaticMarkup(createElement(DoneStamp, { fresh: true }))
+    expect(still).toContain('data-done-stamp')
+    expect(still).not.toContain('motion-stamp')
+    expect(fresh).toContain('motion-stamp')
+    expect(fresh).toContain('motion-stamp-check')
+    expect(fresh).toContain('pathLength="1"')
   })
 })
 

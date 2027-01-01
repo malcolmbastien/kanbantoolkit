@@ -243,7 +243,7 @@ export function DetailButton({
             data-detail-menu
             role="listbox"
             aria-label="Level of detail"
-            className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-surface py-1 shadow-xl"
+            className="motion-menu fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-surface py-1 shadow-xl"
             style={{
               left: position.left,
               width: position.width,

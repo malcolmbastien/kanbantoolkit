@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ListChecks, LifeBuoy, LogOut, Settings2, ShieldCheck, UserRound } from 'lucide-react'
+import { BookOpen, ListChecks, LifeBuoy, LogOut, Settings2, ShieldCheck, UserRound } from 'lucide-react'
 import { useStore } from '@/store'
 
 // A dialog nobody has opened yet is not part of the first download — and neither is the sign-in
@@ -9,6 +9,7 @@ const SignInPanel = lazy(() => import('./SignInPanel').then((module) => ({ defau
 import { loadAuth, signOut, useAuth } from '@/lib/auth'
 import { signedInAs } from '@/lib/identity'
 import { ACCOUNT_EVENT } from '@/lib/shellEvents'
+import { openManual } from '@/lib/manualDialog'
 import { cn } from '@/lib/utils'
 import { usePhone } from '@/lib/viewport'
 import { Sheet, SheetItem } from './Sheet'
@@ -147,6 +148,15 @@ export function AccountMenu() {
               },
             ]
           : []),
+        {
+          key: 'manual',
+          icon: <BookOpen size={phone ? 20 : 13} />,
+          label: 'Manual',
+          run: () => {
+            setOpen(false)
+            openManual()
+          },
+        },
         // Somebody inside still needs a way out to a person. The project answers on its own tracker
         // rather than in a mailbox — an address published in an app is somebody's inbox for as long
         // as the app exists — so this is the repository's issue form.

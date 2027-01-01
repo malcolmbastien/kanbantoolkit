@@ -184,7 +184,7 @@ export function AppearancePicker({
           role="group"
           aria-label={`${label} appearance`}
           style={{ left: at.left, top: at.top, width: PANEL_W, maxHeight: at.maxHeight }}
-          className="fixed z-[60] overflow-y-auto rounded-lg border border-slate-200 bg-surface p-2 shadow-xl"
+          className="motion-menu fixed z-[60] overflow-y-auto rounded-lg border border-slate-200 bg-surface p-2 shadow-xl"
         >
           {onRename && (
             <div className="mb-2">

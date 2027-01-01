@@ -102,7 +102,7 @@ export function BoardCreateActions({
             <div
               role="menu"
               aria-label="Add a card to"
-              className="absolute left-0 top-full z-50 mt-1 w-56 rounded-md border border-slate-200 bg-surface py-1 text-slate-800 shadow-xl"
+              className="motion-menu absolute left-0 top-full z-50 mt-1 w-56 rounded-md border border-slate-200 bg-surface py-1 text-slate-800 shadow-xl"
             >
               <p className="px-2.5 py-1 text-micro font-semibold uppercase tracking-wide text-slate-500">
                 Add a card to
@@ -408,7 +408,7 @@ export function BoardDesignActions({
                 data-board-menu
                 role="menu"
                 aria-label="Board"
-                className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-surface p-1 shadow-xl"
+                className="motion-menu fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-surface p-1 shadow-xl"
                 style={{
                   left: at.left,
                   width: at.width,

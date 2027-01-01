@@ -111,6 +111,13 @@ column refuses the move with the same sentence, and a verb that would be refused
 The search field beside it searches every board by title, description and comment, and shows the
 line that matched.
 
+The built-in **Manual** opens from the book button in the top bar, the phone **More** menu, a signed-in
+account menu or the command palette. It is a focused modal over the dimmed screen: a searchable
+index on the left lists every important feature, view and element, and the right column shows that
+page's instructions, notes and screenshot. Links inside pages interlink like a wiki, and the
+keyboard shortcuts page points to the shortcut sheet. The manual and its images
+load only when opened.
+
 The app is drawn **light or dark**. It follows your device until you say otherwise: the appearance
 button in the top bar, to the right of **Keyboard shortcuts**, steps through **System**, **Light** and
 **Dark**, its icon shows the answer in force, and the command palette takes each by name
@@ -700,9 +707,8 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
 
 - **Discovery** — the board's working discovery flow: **Ideas**, **Explore** and **Ready to commit**
   columns. New options start at the bottom of Ideas as type None; **Option** adds one. The view
-  wears a warm neutral dot-grid scratchpad canvas, a warm parchment **Discovery Mode** bar with a
-  warm-stone bottom stripe explaining that it shapes and validates ideas before Delivery, deeper
-  column washes/headers and dashed column frames; an over-limit discovery column wears the same
+  wears a warm neutral dot-grid scratchpad canvas, a warm parchment bar with a warm-stone bottom
+  stripe, deeper column washes/headers and dashed column frames; an over-limit discovery column wears the same
   rose hazard-tape **Over WIP limit** breach as Delivery, and its at-limit state uses the same
   amber **At limit** reading.
   Splits, WIP limits, policy, exit criteria and drags inside discovery behave like a cards flow,

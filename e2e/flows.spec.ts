@@ -751,6 +751,15 @@ test('an initiative dragged over a cards workflow shows the no-drop cursor', asy
   ).toBeVisible()
 })
 
+test('empty board space keeps the default cursor until a pan starts', async ({ page }) => {
+  await openBoard(page)
+  const cursor = (selector: string) =>
+    page.locator(selector).first().evaluate((el) => getComputedStyle(el).cursor)
+  expect(await cursor('[data-board-scroll]')).toBe('auto')
+  expect(await cursor('[data-workflow="cards"] [data-flow-scroll]')).toBe('auto')
+  expect(await cursor('[data-workflow="initiatives"]')).toBe('auto')
+})
+
 test('an initiative dragged within its own section shows a grabbing cursor over another card', async ({ page }) => {
   await openBoard(page)
   const initiatives = page.locator('[data-workflow="initiatives"]')

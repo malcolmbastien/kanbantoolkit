@@ -17,6 +17,8 @@ describe('stage progress bars', () => {
     }
     // The neutral track carries the chart-furniture token, not a stage colour.
     expect(html).toContain('bg-chart-track')
+    // Segment widths glide to their new share on a progress change.
+    expect(html).toContain('motion-progress-seg')
   })
 
   it('can draw one separated dash per item, grouped in stage order', () => {

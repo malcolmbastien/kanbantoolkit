@@ -377,7 +377,7 @@ export function LaneEditControls({
           aria-label="Layout options"
           onKeyDown={onMenuKeyDown}
           style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: 'hidden' }}
-          className="fixed z-50 max-h-[min(26rem,calc(100vh-1rem))] w-60 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-2xl"
+          className="motion-menu fixed z-50 max-h-[min(26rem,calc(100vh-1rem))] w-60 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-2xl"
         >
           {actions.map((action) => (
             <Fragment key={action.key}>

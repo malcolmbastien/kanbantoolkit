@@ -27,6 +27,7 @@ import { AlertTriangle, ChevronDown, ChevronRight, ChevronsRight, Plus } from 'l
 import { useStore } from '@/store'
 import { useDrag } from '@/lib/drag'
 import { useHandheld } from '@/lib/viewport'
+import { useFreshIds } from '@/lib/useFreshIds'
 import type { IssueType, Item, Lane, Stage } from '@/domain/types'
 import { initiativesFlow } from '@/domain/flows'
 import { childSymbols } from './childSymbols'
@@ -163,6 +164,12 @@ export function BoardSummary({
       : boardInitiatives({ items, edges, links, placements, lanes }, boardId, issueTypes)
   }, [onlyKey, items, edges, links, placements, lanes, issueTypes, boardId])
   const initiatives = allInitiatives
+  const arrivedItemId = useStore((s) => s.arrivedItemId)
+  const doneInitiativeIds = useMemo(
+    () => initiatives.filter((initiative) => model.rollup.get(initiative.id)?.bucket === 'done').map((initiative) => initiative.id),
+    [initiatives, model],
+  )
+  const justDoneInitiativeIds = useFreshIds(doneInitiativeIds, 400, `${boardId}:${onlyKey ?? 'own'}`)
 
   /**
    * A section is a typed column; its cells are its leaves — itself, until it's split.
@@ -468,6 +475,8 @@ export function BoardSummary({
         item={c}
         type={typeOf(c.typeId)}
         detail={detail}
+        arriving={arrivedItemId === c.id}
+        freshDone={justDoneInitiativeIds.has(c.id)}
         parent={parent}
         wide
         users={users}

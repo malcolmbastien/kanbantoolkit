@@ -206,7 +206,7 @@ export function ItemPicker({
           <div
             ref={panelRef}
             data-item-picker
-            className="fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-surface shadow-xl"
+            className="motion-menu fixed z-[60] overflow-hidden rounded-lg border border-slate-200 bg-surface shadow-xl"
             style={{
               left: position.left,
               width: position.width,

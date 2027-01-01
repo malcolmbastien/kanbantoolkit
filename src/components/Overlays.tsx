@@ -3,6 +3,7 @@ import { CornerDownRight, X } from 'lucide-react'
 import { useStore } from '@/store'
 import { useMay } from '@/lib/permissions'
 import { SHORTCUTS_EVENT } from '@/lib/shortcutDialog'
+import { MANUAL_EVENT } from '@/lib/manualDialog'
 
 /**
  * The consent screen is only ever seen from a link a tool printed, so it is not part of the first
@@ -12,6 +13,7 @@ const ApprovalPrompt = lazy(() => import('./ApprovalPrompt').then((m) => ({ defa
 const CardMenu = lazy(() => import('./CardMenu').then((m) => ({ default: m.CardMenu })))
 const CommitPicker = lazy(() => import('./CommitPicker').then((m) => ({ default: m.CommitPicker })))
 const ShortcutsSheet = lazy(() => import('./ShortcutsSheet').then((m) => ({ default: m.ShortcutsSheet })))
+const Manual = lazy(() => import('./Manual').then((m) => ({ default: m.Manual })))
 
 /**
  * The code this page was opened with, read once at module load.
@@ -62,12 +64,27 @@ export function Overlays() {
   // open. Reading is unaffected: the card, its panel and its history are still there.
   const may = useMay()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [manualOpen, setManualOpen] = useState(false)
+  const [manualPageId, setManualPageId] = useState<string | undefined>(undefined)
 
   // The sheet is a lazy chunk: the trigger lives here so a board that never asks for it does not
   // carry the reference. The checks are the sheet's own — a field keeps its `?`, and one layer at
   // a time.
   useEffect(() => {
-    const show = () => setShortcutsOpen(true)
+    const showManual = (event: Event) => {
+      setManualPageId((event as CustomEvent<string | undefined>).detail)
+      setShortcutsOpen(false)
+      setManualOpen(true)
+    }
+    window.addEventListener(MANUAL_EVENT, showManual)
+    return () => window.removeEventListener(MANUAL_EVENT, showManual)
+  }, [])
+
+  useEffect(() => {
+    const show = () => {
+      setManualOpen(false)
+      setShortcutsOpen(true)
+    }
     const onKey = (event: KeyboardEvent) => {
       const question = event.key === '?' || (event.key === '/' && event.shiftKey)
       if (!question || event.metaKey || event.ctrlKey || event.altKey) return
@@ -154,6 +171,11 @@ export function Overlays() {
       {shortcutsOpen && (
         <Suspense fallback={null}>
           <ShortcutsSheet onClose={() => setShortcutsOpen(false)} />
+        </Suspense>
+      )}
+      {manualOpen && (
+        <Suspense fallback={null}>
+          <Manual initialPage={manualPageId} onClose={() => setManualOpen(false)} />
         </Suspense>
       )}
     </>

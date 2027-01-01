@@ -9,6 +9,7 @@ export function CardFooter({
   item,
   complete,
   done,
+  doneFresh = false,
   ageDays,
   aged,
   checklistDone,
@@ -22,6 +23,8 @@ export function CardFooter({
   item: Item
   complete: boolean
   done: boolean
+  /** The item just became done; animate the stamp once. */
+  doneFresh?: boolean
   ageDays?: number
   aged: boolean
   checklistDone: number
@@ -56,7 +59,7 @@ export function CardFooter({
             <Clock size={11} /> {ageDays}d in lane
           </span>
         )}
-        {done && <DoneStamp />}
+        {done && <DoneStamp fresh={doneFresh} />}
       </div>
       {(hasExternalLink(item) || assignees.length > 0) && (
         <div data-card-footer-end className="flex min-w-0 shrink-0 items-center gap-1">

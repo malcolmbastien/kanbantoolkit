@@ -121,7 +121,7 @@ export function LaneSettings({
       ref={panelRef}
       data-lane-settings
       style={{ top: pos.top, left: pos.left }}
-      className="fixed z-50 w-72 space-y-3 rounded-lg border border-slate-200 bg-surface p-3 text-meta text-slate-800 shadow-2xl"
+      className="motion-menu fixed z-50 w-72 space-y-3 rounded-lg border border-slate-200 bg-surface p-3 text-meta text-slate-800 shadow-2xl"
     >
       {!nameFixed && (
         <div>

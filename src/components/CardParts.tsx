@@ -126,13 +126,30 @@ export function CardPeople({
  * re-tinting every card in it would make the most finished part of the board the loudest; a
  * watermark would eat into the legibility the type scale bought.
  */
-export function DoneStamp() {
+export function DoneStamp({ fresh = false }: { fresh?: boolean }) {
   return (
     <span
-      className={cn('inline-flex shrink-0 select-none items-center gap-1 rounded-full bg-emerald-100 px-1.5 text-micro font-bold text-emerald-800 ring-1 ring-emerald-200', FOOT_CHIP)}
+      data-done-stamp
+      className={cn(
+        'inline-flex shrink-0 select-none items-center gap-1 rounded-full bg-emerald-100 px-1.5 text-micro font-bold text-emerald-800 ring-1 ring-emerald-200',
+        FOOT_CHIP,
+        fresh && 'motion-stamp',
+      )}
       title="Everything below this is finished"
     >
-      <Check size={11} strokeWidth={3} /> Done
+      <svg viewBox="0 0 20 20" width="11" height="11" aria-hidden="true" className="shrink-0">
+        <path
+          className={fresh ? 'motion-stamp-check' : undefined}
+          d="M4 10.2 8 14l8-8.5"
+          pathLength="1"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      Done
     </span>
   )
 }
@@ -737,7 +754,7 @@ export function ChecklistPill({
       </span>
       <span className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-200" title={`${pct}% of the sub-tasks done`}>
         <span
-          className="block h-full rounded-full transition-all"
+          className="motion-progress-seg block h-full rounded-full"
           style={{ width: `${pct}%`, backgroundColor: done === total ? STAGE_STACK.done : STAGE_STACK.inProgress }}
         />
       </span>

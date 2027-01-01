@@ -59,6 +59,7 @@ import { StageProgressBar } from './StageProgressBar'
 import { dropLease, takeLease } from '@/lib/lease'
 import { useAuth } from '@/lib/auth'
 import { useMay } from '@/lib/permissions'
+import { usePulse } from '@/lib/usePulse'
 import { itemOnArchivedBoard } from '@/domain/archivedBoard'
 import { useSync } from '@/lib/sync'
 import { fetchItemLog, fetchMovements, fetchWholeItemLog, mergeLog, movesOf, type BoardMove, type LogPage } from '@/lib/history'
@@ -476,6 +477,7 @@ export function ItemPanel({ itemId }: Props) {
   // The Archive reads filed work. Nothing there is edited: filed-away fields are closed until it
   // is restored, and its warnings are not raised for work that has left play.
   const archived = Boolean(item?.archived)
+  const justBlocked = usePulse(Boolean(item?.blocked && !archived))
   const archivedLabel = archived && item ? archiveBadge(archiveOutcome(item, graph)) : undefined
   // Somebody else's pen: the presence feed when it has arrived, the lock route's refusal when it
   // has not. `mine` is the same person's other tab, which is told rather than shut out.
@@ -1950,7 +1952,7 @@ export function ItemPanel({ itemId }: Props) {
       {...layer}
       {...intentHandlers}
       className={cn(
-        'flex h-full w-full max-w-[460px] shrink-0 flex-col short:overflow-y-auto [scrollbar-gutter:stable] border-l border-slate-300 bg-surface shadow-[-10px_0_24px_-14px_rgba(15,23,42,0.25)]',
+        'motion-drawer flex h-full w-full max-w-[460px] shrink-0 flex-col short:overflow-y-auto [scrollbar-gutter:stable] border-l border-slate-300 bg-surface shadow-[-10px_0_24px_-14px_rgba(15,23,42,0.25)]',
         PANEL_LAYER,
         'handheld:z-[46]',
       )}
@@ -2165,6 +2167,7 @@ export function ItemPanel({ itemId }: Props) {
             className={cn(
               'mt-2 flex gap-2 rounded-xl bg-rose-50 px-3 py-2 text-rose-900 ring-1 ring-rose-200',
               item.blockedReason ? 'items-start' : 'items-center',
+              justBlocked && 'motion-callout',
             )}
           >
             <Ban size={14} className={cn('shrink-0 text-rose-600', item.blockedReason && 'mt-0.5')} aria-hidden />
@@ -2728,7 +2731,7 @@ export function ItemPanel({ itemId }: Props) {
                       <ChevronDown size={12} className="ml-auto shrink-0 text-slate-400" />
                     </button>
                     {priorityOpen && (
-                      <div data-priority-menu className="absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg">
+                      <div data-priority-menu className="motion-menu absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg">
                         <button
                           onClick={() => { setItemFields(item.id, { priority: undefined }); setPriorityOpen(false) }}
                           className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-meta text-slate-600 hover:bg-slate-50"
@@ -2781,7 +2784,7 @@ export function ItemPanel({ itemId }: Props) {
                         <div
                           role="listbox"
                           aria-label="Category"
-                          className="absolute left-0 z-20 mt-1 w-max min-w-full max-w-[16rem] overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
+                          className="motion-menu absolute left-0 z-20 mt-1 w-max min-w-full max-w-[16rem] overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
                         >
                           <button
                             type="button"
@@ -2861,7 +2864,7 @@ export function ItemPanel({ itemId }: Props) {
                         <div
                           role="listbox"
                           aria-label="Type"
-                          className="absolute left-0 z-20 mt-1 w-max min-w-full max-w-[16rem] overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
+                          className="motion-menu absolute left-0 z-20 mt-1 w-max min-w-full max-w-[16rem] overflow-hidden rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
                         >
                           {typeOptions.map((t) => (
                             <button
@@ -3284,7 +3287,7 @@ export function ItemPanel({ itemId }: Props) {
                           role="listbox"
                           aria-label={`Person for ${entry.text}`}
                           style={{ left: personAt.left, top: personAt.top }}
-                          className="fixed z-[60] max-h-64 w-[224px] overflow-y-auto rounded-lg border border-slate-300 bg-surface py-1 shadow-xl"
+                          className="motion-menu fixed z-[60] max-h-64 w-[224px] overflow-y-auto rounded-lg border border-slate-300 bg-surface py-1 shadow-xl"
                         >
                           <button
                             type="button"
@@ -3913,7 +3916,7 @@ function StatusColumnField({
             <div
               role="listbox"
               aria-label="Column"
-              className="absolute right-0 z-20 mt-1 max-h-72 w-max min-w-full max-w-[min(18rem,calc(100vw-1rem))] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
+              className="motion-menu absolute right-0 z-20 mt-1 max-h-72 w-max min-w-full max-w-[min(18rem,calc(100vw-1rem))] overflow-y-auto rounded-lg border border-slate-200 bg-surface py-0.5 shadow-lg"
             >
               {columns.map((column) => (
                 <button

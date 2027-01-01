@@ -301,6 +301,10 @@ export interface Ctx {
   selectedItemId: string | null
   /** Cards to render. */
   boardItems: Item[]
+  /** The item just created, so only its card takes the settle entrance. */
+  arrivedItemId: string | null
+  /** The ids that just became done, so only their completion stamps settle. */
+  justDoneIds: ReadonlySet<string>
   /** The board being read — needed for the boundary links, which are about the edge of *this* board. */
   boardId: string
   /** The card waiting for a parent, if any. See `startParentPick`. */
@@ -1204,6 +1208,8 @@ export function LaneBox({
               item={c}
               type={typeOf(c.typeId)}
               detail={ctx.detail}
+              arriving={ctx.arrivedItemId === c.id}
+              freshDone={ctx.justDoneIds.has(c.id)}
               parent={parent}
               selected={ctx.selectedItemId === c.id}
               dropTarget={ctx.drag.dropTargetId === c.id}

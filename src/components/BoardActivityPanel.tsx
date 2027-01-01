@@ -133,7 +133,7 @@ export function BoardActivityPanel() {
       data-panel="activity"
       aria-label={`Board activity: ${board?.name ?? 'this board'}`}
       {...layer}
-      className={cn('flex h-full w-full max-w-[460px] shrink-0 flex-col border-l border-slate-300 bg-slate-50', PANEL_LAYER, 'handheld:z-[46]')}
+      className={cn('motion-drawer flex h-full w-full max-w-[460px] shrink-0 flex-col border-l border-slate-300 bg-slate-50', PANEL_LAYER, 'handheld:z-[46]')}
     >
       <header data-panel-start tabIndex={-1} className="flex shrink-0 items-start outline-none gap-2 border-b border-slate-200 bg-surface px-4 py-3 handheld:items-center handheld:py-1.5 handheld:pr-2">
         <History size={16} className="mt-0.5 shrink-0 text-indigo-600" />

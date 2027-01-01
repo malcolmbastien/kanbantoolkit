@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState } from 'react'
-import { Activity, Lightbulb, MoreHorizontal, Plus, SlidersHorizontal, X } from 'lucide-react'
+import { Activity, MoreHorizontal, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { BoardCanvas } from './BoardCanvas'
 import { BoardDesignActions } from './BoardActions'
 import { ArchivedBoardChip } from './ArchivedBoardChip'
@@ -93,14 +93,6 @@ export function DiscoveryView({
 
   const toolbarTone =
     'border-b border-discovery-bar-border bg-discovery-bar text-meta text-discovery-bar-ink shadow-[inset_0_-2px_0_var(--color-discovery-bar-stripe)]'
-  const modeLabel = (
-    <div data-discovery-mode className="flex min-w-0 shrink items-center gap-1.5">
-      <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-discovery-bar-pill px-1.5 py-0.5 text-discovery-bar-pill-ink">
-        <Lightbulb size={13} className="shrink-0 text-discovery-bar-ink" aria-hidden />
-        <span className="min-w-0 truncate font-bold uppercase tracking-wide">Discovery Mode</span>
-      </span>
-    </div>
-  )
   const optionButton = editable && !phone ? (
     <button
       type="button"
@@ -150,7 +142,6 @@ export function DiscoveryView({
           className={cn('relative z-40 flex min-h-8 items-center gap-1 pb-1 pl-2 pr-1 pt-0.5', toolbarTone)}
         >
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
-            {modeLabel}
             {board.archived && <ArchivedBoardChip />}
             {editModeBadge}
           </div>
@@ -225,14 +216,8 @@ export function DiscoveryView({
           className={cn('relative z-40 flex min-h-8 min-w-0 flex-nowrap items-center gap-x-2 px-3 pb-1 pt-0.5', toolbarTone)}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            {modeLabel}
             {board.archived && <ArchivedBoardChip />}
             {optionButton}
-            {barMode === 'full' && (
-              <span data-discovery-mode-note className="hidden min-w-0 truncate text-meta text-discovery-bar-pill-ink lg:inline">
-                — shape and validate ideas before committing to Delivery
-              </span>
-            )}
           </div>
           <div data-edit-mode-slot className="flex min-w-0 items-center justify-center px-1">
             {editModeBadge}

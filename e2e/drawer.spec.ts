@@ -1482,6 +1482,10 @@ test('a blocker is stated once in the drawer, with its reason, and left out of t
   const reason = panel.getByPlaceholder('Why is it blocked? (optional)')
   await reason.fill('Waiting for legal')
   await reason.press('Enter')
+  await Promise.all([
+    expect(callout).toHaveClass(/motion-callout/),
+    expect(page.locator('[data-card-id="st-enterprise-sso"]')).toHaveClass(/motion-blocked-wash/),
+  ])
   await expect(callout).toContainText('Blocked')
   await expect(callout.locator('[data-blocked-reason]')).toHaveText('Waiting for legal')
   await expect(panel.getByRole('button', { name: 'Mark blocked' })).toHaveCount(0)
@@ -1493,6 +1497,8 @@ test('a blocker is stated once in the drawer, with its reason, and left out of t
   await panel.getByPlaceholder('Why is it blocked? (optional)').press('Enter')
   const noReason = panel.locator('[data-blocked-callout]')
   await expect(noReason.locator('[data-blocked-reason]')).toHaveCount(0)
+  await expect(noReason).toHaveCSS('transform', 'none')
+
   const label = await noReason.getByText('Blocked', { exact: true }).boundingBox()
   const icon = await noReason.locator('svg').first().boundingBox()
   const unblock = await noReason.getByRole('button', { name: 'Unblock' }).boundingBox()

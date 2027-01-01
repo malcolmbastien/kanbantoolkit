@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Command, Keyboard, LayoutGrid, ListChecks, LogOut, MoreHorizontal, Pencil, Plus, Search, Settings, UserRound } from 'lucide-react'
+import { BookOpen, Check, Command, Keyboard, LayoutGrid, ListChecks, LogOut, MoreHorizontal, Pencil, Plus, Search, Settings, UserRound } from 'lucide-react'
 import { InboxBell } from './InboxBell'
 import { AccountMenu, signOutHere, useAccountOffered } from './AccountMenu'
 import { SyncNotice, useSyncNotice } from './SyncNotice'
@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/auth'
 import { useMay } from '@/lib/permissions'
 import { openShortcuts } from '@/lib/shortcutDialog'
+import { openManual } from '@/lib/manualDialog'
 import { openAccountMenu, openCommandPalette } from '@/lib/shellEvents'
 import { useCoarsePointer } from '@/lib/viewport'
 import { canAddInitiative, canDesignBoard, isAggregating, NONE_TYPE_ID } from '@/domain/board'
@@ -245,6 +246,7 @@ export function PhoneTopBar(props: TopBarProps) {
           ) : (
             <SheetItem icon={icon(UserRound)} label="Sign in" onSelect={() => then(openAccountMenu)} />
           ))}
+        <SheetItem icon={icon(BookOpen)} label="Manual" onSelect={() => then(() => openManual())} />
         {/* A finger has no keys to learn. */}
         {!coarse && <SheetItem icon={icon(Keyboard)} label="Keyboard shortcuts" onSelect={() => then(openShortcuts)} />}
         <ThemeToggle variant="sheet" />

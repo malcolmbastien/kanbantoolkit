@@ -278,6 +278,8 @@ export interface ViewState {
   titleFocusItemId: string | null
   /** The comment a mention opened, so the drawer can scroll to it and mark it. View state. */
   commentFocusId: string | null
+  /** The item just created, so only its card plays the settle entrance once. View state. */
+  arrivedItemId: string | null
   search: string
   /** Board design controls (split / add / rename / delete lanes) only show in edit mode. */
   editMode: boolean
@@ -1122,6 +1124,17 @@ function lockedBoardOfFlow(state: Pick<Store, 'boards' | 'flows'>, flowId: strin
 
 function lockedBoardOfLane(state: Pick<Store, 'boards' | 'lanes'>, laneId: string): boolean {
   return boardLocked(state, state.lanes.find((lane) => lane.id === laneId)?.boardId)
+}
+
+let arrivedTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Mark a newly created item for the one-shot settle entrance, then let the flag drop. */
+function noteItemArrival(id: string, set: (state: Pick<ViewState, 'arrivedItemId'>) => void, get: () => Store): void {
+  if (arrivedTimer !== undefined) clearTimeout(arrivedTimer)
+  set({ arrivedItemId: id })
+  arrivedTimer = setTimeout(() => {
+    if (get().arrivedItemId === id) set({ arrivedItemId: null })
+  }, 320)
 }
 
 export const useStore = create<Store>()(
@@ -3385,6 +3398,7 @@ export const useStore = create<Store>()(
             ? { edges: [...get().edges, { id: uid(), kind: 'decomposition' as const, from: parentId, to: id }] }
             : {}),
         })
+        noteItemArrival(item.id, set, get)
         get().appendBoardActivity(activityEvent(boardId, 'card.created', item.id))
         // A card just made is the card in front: open it and ask its title field for the caret, so
         // the placeholder name can be replaced in one gesture.
@@ -3789,6 +3803,7 @@ export const useStore = create<Store>()(
           (ordered) => ordered.findIndex((p) => p.id === at.id) + 1,
           { stampDone: false, record: false },
         )
+        noteItemArrival(item.id, set, get)
         // A copy is made, not moved: the stream says created, once.
         get().appendBoardActivity(activityEvent(sourceBoardId, 'card.created', item.id))
         return item.id
@@ -4495,6 +4510,7 @@ export const useStore = create<Store>()(
           placements: [...state.placements, { id: uid(), boardId, itemId: item.id, laneId: lane.id, laneEnteredAt: Date.now() }],
           edges: [...state.edges, { id: uid(), kind: 'decomposition', from: parentId, to: item.id }],
         })
+        noteItemArrival(item.id, set, get)
         get().appendBoardActivity(activityEvent(boardId, 'card.created', item.id))
       },
 

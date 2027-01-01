@@ -169,7 +169,7 @@ export function FilterPanel() {
       data-panel="filters"
       aria-label={showDiscovery ? 'Option filters' : 'Card filters'}
       {...layer}
-      className={cn('flex h-full w-full max-w-[460px] shrink-0 flex-col border-l border-slate-300 bg-slate-50', PANEL_LAYER, 'handheld:z-[46]')}
+      className={cn('motion-drawer flex h-full w-full max-w-[460px] shrink-0 flex-col border-l border-slate-300 bg-slate-50', PANEL_LAYER, 'handheld:z-[46]')}
     >
       <div data-panel-start tabIndex={-1} className="flex shrink-0 items-center gap-2 outline-none border-b border-slate-200 bg-surface px-4 py-3 handheld:py-1.5 handheld:pr-2">
         <div className="min-w-0 flex-1">

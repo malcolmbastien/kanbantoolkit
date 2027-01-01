@@ -75,7 +75,7 @@ test('Discovery is a working view with three fixed stages and creates an untyped
   await expect(ideas.locator('[data-card-id]').last()).toContainText('New option')
 })
 
-test('Discovery wears a warm scratchpad canvas, a mode bar and dashed lanes', async ({ page }) => {
+test('Discovery wears a warm scratchpad canvas, a parchment bar and dashed lanes', async ({ page }) => {
   await page.goto(ATLAS_DISCOVERY)
   const view = page.locator('[data-discovery-view]')
   await expect(view).toHaveAttribute('data-discovery-canvas', 'true')
@@ -85,11 +85,11 @@ test('Discovery wears a warm scratchpad canvas, a mode bar and dashed lanes', as
   })
   expect(surface.image).toContain('radial-gradient')
   expect(surface.size).toBe('18px 18px')
-  await expect(view.locator('[data-discovery-mode]')).toContainText('Discovery Mode')
-  await expect(view.locator('[data-discovery-mode-note]')).toBeVisible()
-  await expect(view.locator('[data-discovery-mode-note]')).toContainText(
-    'shape and validate ideas before committing to Delivery',
-  )
+  const toolbar = view.locator('[data-discovery-toolbar]')
+  await expect(view.locator('[data-discovery-mode]')).toHaveCount(0)
+  await expect(view.locator('[data-discovery-mode-note]')).toHaveCount(0)
+  await expect(toolbar).not.toContainText('Discovery Mode')
+  await expect(toolbar).not.toContainText('shape and validate ideas before committing to Delivery')
   const ideas = laneRegion(page, 'Ideas', 'Discovery')
   expect(await ideas.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe('dashed')
   for (const [name, surface, border, header] of [
@@ -106,9 +106,7 @@ test('Discovery wears a warm scratchpad canvas, a mode bar and dashed lanes', as
     const head = await column.locator('[data-lane-header]').first().evaluate((element) => getComputedStyle(element).backgroundColor)
     expect(head, `${name} column header`).toBe(header)
   }
-  // The create action sits right after the mode label at the left of the bar, never mid-board.
-  const toolbar = view.locator('[data-discovery-toolbar]')
-  const mode = view.locator('[data-discovery-mode]')
+  // The create action sits at the left of the bar, never mid-board.
   const option = view.getByRole('button', { name: 'Option', exact: true })
   const chrome = await toolbar.evaluate((element) => {
     const style = getComputedStyle(element)
@@ -117,11 +115,6 @@ test('Discovery wears a warm scratchpad canvas, a mode bar and dashed lanes', as
   expect(chrome.background, 'the Discovery bar is warm parchment').toBe('rgb(247, 244, 236)')
   expect(chrome.border, 'the Discovery bar hairline is warm stone').toBe('rgb(214, 207, 194)')
   expect(chrome.shadow, 'a warm stone stripe runs along its bottom').toContain('rgb(168, 159, 145)')
-  const modePill = await mode.locator(':scope > span').first().evaluate((element) => {
-    const style = getComputedStyle(element)
-    return { background: style.backgroundColor, color: style.color }
-  })
-  expect(modePill).toEqual({ background: 'rgb(237, 232, 220)', color: 'rgb(68, 64, 60)' })
   expect(await option.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(68, 64, 60)')
   expect(await option.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(255, 255, 255)')
   const optionRect = (await option.boundingBox())!
@@ -130,9 +123,8 @@ test('Discovery wears a warm scratchpad canvas, a mode bar and dashed lanes', as
   const topGap = optionRect.y - toolbarRect.y
   const bottomGap = toolbarRect.y + toolbarRect.height - 3 - (optionRect.y + optionRect.height)
   expect(Math.abs(topGap - bottomGap), 'bar controls sit centred above the stripe').toBeLessThanOrEqual(1)
-  const [barBox, modeBox, optionBox] = await Promise.all([toolbar.boundingBox(), mode.boundingBox(), option.boundingBox()])
+  const [barBox, optionBox] = await Promise.all([toolbar.boundingBox(), option.boundingBox()])
   expect(optionBox!.x).toBeLessThan(barBox!.x + barBox!.width / 2)
-  expect(optionBox!.x - (modeBox!.x + modeBox!.width)).toBeLessThan(24)
 
   // Delivery keeps its flat operational ground and solid lane framing.
   await page.getByRole('button', { name: 'Delivery', exact: true }).click()
@@ -206,11 +198,6 @@ test('Discovery keeps its warm sub-nav and canvas in the dark theme', async ({ p
   expect(chrome.background).toBe('rgb(36, 33, 29)')
   expect(chrome.border).toBe('rgb(58, 53, 46)')
   expect(chrome.shadow).toContain('rgb(140, 130, 115)')
-  const modePill = await view.locator('[data-discovery-mode] > span').first().evaluate((element) => {
-    const style = getComputedStyle(element)
-    return { background: style.backgroundColor, color: style.color }
-  })
-  expect(modePill).toEqual({ background: 'rgb(51, 46, 40)', color: 'rgb(214, 207, 194)' })
   const option = view.getByRole('button', { name: 'Option', exact: true })
   expect(await option.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(214, 207, 194)')
   expect(await option.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(36, 33, 29)')

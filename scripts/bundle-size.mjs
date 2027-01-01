@@ -45,10 +45,13 @@ const DIST = 'dist'
  * entry to 244.5 KB, so the ceiling is 245 KB. Workspace view preloading and the Full card's
  * explicit dependency-link readings took it to 245.9 KB, so the ceiling is 247 KB. The built-in
  * General category and the archived-board read-only guards across the eager store and domain took
- * it to 247.2 KB, so the ceiling is 248 KB. A raise belongs in this comment with the reason, so the
- * budget is a decision rather than drift.
+ * it to 247.2 KB, so the ceiling is 248 KB. The built-in manual's event trigger and book button in
+ * the eager top bars and account menu add only the opener and icon (~0.6 KB); its content, pages
+ * and screenshots stay in the lazy manual chunk, taking the entry to 248.6 KB, so the ceiling is
+ * 249 KB. A raise belongs in this comment with the reason, so the budget is a decision rather than
+ * drift.
  */
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 248)
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 249)
 
 const manifestFile = join(DIST, '.vite/manifest.json')
 if (!existsSync(manifestFile)) {

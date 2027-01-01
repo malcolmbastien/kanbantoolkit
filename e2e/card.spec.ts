@@ -591,6 +591,18 @@ test('a new card is selected, with its title ready to type', async ({ page }) =>
   await expect(page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'A fresh card' })).toHaveCount(1)
   await expect(page.locator('[data-workflow="cards"] [data-card-id]')).toHaveCount(before + 1)
 })
+test('a newly created card settles into its lane and an existing one stays still', async ({ page }) => {
+  await openBoard(page)
+  const existing = page.locator('[data-workflow="cards"] [data-card-id="st-enterprise-sso"]')
+  const newCard = page.locator('[data-workflow="cards"] [data-card-id]').filter({ hasText: 'New card' })
+
+  await page.getByRole('button', { name: 'Add card to Committed' }).first().click()
+  await expect(newCard).toHaveClass(/motion-settle/)
+  await expect(existing).not.toHaveClass(/motion-settle/)
+  // The entrance is one-shot: the class drops once the card has settled.
+  await expect(newCard).not.toHaveClass(/motion-settle/, { timeout: 2000 })
+})
+
 test('Full cards list dependency links in both directions and open the linked item', async ({ page }) => {
   await openBoard(page)
   await page.waitForFunction(() => Boolean(localStorage.getItem('kanbantoolkit-state-v3')))

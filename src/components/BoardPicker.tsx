@@ -171,7 +171,7 @@ export function BoardPicker({ boards, boardId, onSelect, disabled = false }: Pro
           role="listbox"
           aria-label="Boards"
           style={{ left: at.left, top: at.top }}
-          className="fixed z-50 max-h-[70vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-slate-200 bg-surface py-1 shadow-xl"
+          className="motion-menu fixed z-50 max-h-[70vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-slate-200 bg-surface py-1 shadow-xl"
         >
           {sorted.map((b, i) => {
             const style = BAND_STYLES[b.band] ?? BAND_STYLES.team

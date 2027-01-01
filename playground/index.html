@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en" data-reduce-motion="false">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Motion playground · Kanban Toolkit</title>
+    <meta
+      name="description"
+      content="A standalone page for testing small interaction animations before they enter the application."
+    />
+    <link rel="stylesheet" href="./playground.css" />
+    <script src="./playground.js" defer></script>
+  </head>
+  <body>
+    <header class="page-head">
+      <div class="head-copy">
+        <span class="eyebrow">Developer playground</span>
+        <h1>Motion playground</h1>
+        <p>
+          Standalone prototypes for small state-change animations. Nothing here is wired into the
+          app, its data or its build — test the timing, then take or leave each idea.
+        </p>
+      </div>
+      <div class="head-controls" role="group" aria-label="Playback controls">
+        <label class="speed-control" for="speed">
+          <span>Playback speed</span>
+          <input id="speed" type="range" min="0.5" max="2" step="0.25" value="1" />
+          <output id="speed-output" for="speed">1×</output>
+        </label>
+        <label class="check-control">
+          <input id="reduce-motion" type="checkbox" />
+          <span>Reduce motion</span>
+        </label>
+        <button id="reset-all" type="button" class="btn btn-quiet">Reset demos</button>
+      </div>
+    </header>
+
+    <main class="playground-grid">
+      <!-- 1. New item settle -->
+      <section class="panel" data-demo="new-item" aria-labelledby="new-item-title">
+        <header class="panel-head">
+          <span class="eyebrow">01 · Creation</span>
+          <h2 id="new-item-title">New item settles into its lane</h2>
+          <p>A new card fades in with a short rise. Only the created card moves.</p>
+        </header>
+        <div class="stage stage-lane">
+          <div class="mock-lane">
+            <div class="lane-head">
+              <span>Committed</span>
+              <span class="count" data-new-count>2 items</span>
+            </div>
+            <div class="lane-cards" data-new-list></div>
+            <button type="button" class="btn btn-primary btn-full" data-add-card>
+              Add card
+            </button>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-quiet" data-reset-new>Reset</button>
+          <span class="hint">180ms · fade + 6px rise · ease-out</span>
+        </div>
+      </section>
+
+      <!-- 2. Card drop settle -->
+      <section class="panel" data-demo="drop-settle" aria-labelledby="drop-title">
+        <header class="panel-head">
+          <span class="eyebrow">02 · Movement</span>
+          <h2 id="drop-title">Card drop settles</h2>
+          <p>Drag a card between columns, or use the button, for a tiny landing settle.</p>
+        </header>
+        <div class="stage stage-columns">
+          <div class="mock-column" data-dropzone="doing">
+            <div class="lane-head"><span>In progress</span></div>
+            <div class="column-cards" data-drop-list="doing"></div>
+          </div>
+          <div class="mock-column" data-dropzone="done">
+            <div class="lane-head"><span>Done</span></div>
+            <div class="column-cards" data-drop-list="done"></div>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" data-drop-next>Drop into Done</button>
+          <button type="button" class="btn btn-quiet" data-reset-drop>Reset</button>
+          <span class="hint">140ms · scale 0.99 → 1</span>
+        </div>
+      </section>
+
+      <!-- 3. Drawer and menu entrance -->
+      <section class="panel" data-demo="overlays" aria-labelledby="overlays-title">
+        <header class="panel-head">
+          <span class="eyebrow">03 · Overlays</span>
+          <h2 id="overlays-title">Drawer &amp; menu entrances</h2>
+          <p>The drawer enters from the edge; the menu rises from its trigger. Closing is instant.</p>
+        </header>
+        <div class="stage overlay-stage" data-overlay-stage>
+          <div class="mock-toolbar">
+            <span class="mock-board-title">Atlas / Delivery</span>
+            <div class="toolbar-actions">
+              <button type="button" class="btn btn-small" data-open-drawer aria-expanded="false">
+                Open drawer
+              </button>
+              <div class="menu-anchor">
+                <button
+                  type="button"
+                  class="btn btn-small btn-primary"
+                  data-menu-trigger
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                >
+                  Open menu
+                </button>
+                <div class="preview-menu" data-menu role="menu" hidden>
+                  <button type="button" role="menuitem" data-menu-item>Open card</button>
+                  <button type="button" role="menuitem" data-menu-item>Move to…</button>
+                  <button type="button" role="menuitem" data-menu-item>Archive</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-canvas" aria-hidden="true">
+            <div class="ghost-col">
+              <span class="ghost-head"></span>
+              <span class="ghost-card"></span>
+              <span class="ghost-card short"></span>
+            </div>
+            <div class="ghost-col">
+              <span class="ghost-head"></span>
+              <span class="ghost-card"></span>
+            </div>
+            <div class="ghost-col">
+              <span class="ghost-head"></span>
+              <span class="ghost-card short"></span>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="preview-scrim"
+            data-drawer-scrim
+            aria-label="Close drawer"
+            hidden
+          ></button>
+          <aside class="preview-drawer" data-drawer aria-label="Example card details" hidden>
+            <div class="drawer-head">
+              <span class="eyebrow">Card details</span>
+              <button type="button" class="icon-btn" data-close-drawer aria-label="Close drawer">×</button>
+            </div>
+            <strong>Enterprise SSO</strong>
+            <p class="drawer-copy">
+              Waiting on the identity platform before this card can move forward.
+            </p>
+            <span class="pill pill-story">User Story</span>
+          </aside>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-quiet" data-close-overlays>Close overlays</button>
+          <span class="hint">Drawer 180ms · menu 120ms · no exit animation</span>
+        </div>
+      </section>
+
+      <!-- 4. Blocked callout -->
+      <section class="panel" data-demo="blocked" aria-labelledby="blocked-title">
+        <header class="panel-head">
+          <span class="eyebrow">04 · State change</span>
+          <h2 id="blocked-title">Blocked callout reveals</h2>
+          <p>Blocking warms the card surface and opens the reason row with a short reveal.</p>
+        </header>
+        <div class="stage stage-center">
+          <article class="state-card" data-block-card>
+            <div class="state-card-head">
+              <span class="pill pill-story">User Story</span>
+              <span class="priority">High</span>
+            </div>
+            <h3>Enterprise SSO</h3>
+            <div class="block-callout" data-block-callout aria-hidden="true">
+              <div class="block-callout-inner">
+                <div class="block-callout-box">
+                  <p class="callout-title">
+                    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                      <path
+                        d="M8 1.8 14.2 13H1.8L8 1.8Z"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linejoin="round"
+                      />
+                      <path d="M8 6v3.2M8 11.2v.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                    </svg>
+                    Blocked
+                  </p>
+                  <p class="callout-reason">Waiting on the gateway contract</p>
+                </div>
+              </div>
+            </div>
+            <p class="state-meta">Waiting on Identity platform · In progress</p>
+          </article>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" data-toggle-block aria-pressed="false">
+            Mark blocked
+          </button>
+          <button type="button" class="btn btn-quiet" data-reset-block>Reset</button>
+          <span class="hint">160ms · callout expand + fade</span>
+        </div>
+      </section>
+
+      <!-- 5. Done stamp -->
+      <section class="panel" data-demo="done-stamp" aria-labelledby="done-title">
+        <header class="panel-head">
+          <span class="eyebrow">05 · Completion</span>
+          <h2 id="done-title">Done stamp &amp; check draw</h2>
+          <p>A small stamp settle and a drawn check mark the moment a card completes.</p>
+        </header>
+        <div class="stage stage-center">
+          <article class="state-card done-card" data-done-card>
+            <div class="state-card-head">
+              <span class="pill pill-story">Task</span>
+            </div>
+            <h3>Tighten card headers</h3>
+            <p class="state-meta">Moved to Done</p>
+            <div class="done-stamp" data-done-stamp aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                <path
+                  class="stamp-check"
+                  d="M4 10.2 8 14l8-8.5"
+                  pathLength="1"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>Done</span>
+            </div>
+          </article>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" data-complete-card>Complete card</button>
+          <button type="button" class="btn btn-quiet" data-reset-done>Reset</button>
+          <span class="hint">180ms · stamp settle + check draw</span>
+        </div>
+      </section>
+
+      <!-- 6. Progress changes -->
+      <section class="panel" data-demo="progress" aria-labelledby="progress-title">
+        <header class="panel-head">
+          <span class="eyebrow">06 · Rollup</span>
+          <h2 id="progress-title">Progress changes</h2>
+          <p>Stage widths glide to their new share when work moves forward.</p>
+        </header>
+        <div class="stage stage-center">
+          <article class="initiative-card" data-progress-card>
+            <div class="init-head">
+              <span class="eyebrow">Initiative</span>
+              <span class="percent" data-progress-percent>25%</span>
+            </div>
+            <h3>Improve activation</h3>
+            <div class="segmented-bar" data-progress-bar role="img" aria-label="25 percent done">
+              <span class="seg seg-committed" data-seg="committed" style="width: 50%"></span>
+              <span class="seg seg-progress" data-seg="progress" style="width: 25%"></span>
+              <span class="seg seg-done" data-seg="done" style="width: 25%"></span>
+            </div>
+            <p class="progress-meta" data-progress-meta>2 committed · 1 in progress · 1 done</p>
+          </article>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" data-advance-progress>
+            Move a card forward
+          </button>
+          <button type="button" class="btn btn-quiet" data-reset-progress>Reset</button>
+          <span class="hint">300ms · width transition · ease-out</span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="page-foot">
+      <p>
+        Motion rules used here: 120–300ms, one easing curve
+        <code>cubic-bezier(0.22, 1, 0.36, 1)</code>, transform/opacity or colour where possible.
+        The checkbox overrides the OS <code>prefers-reduced-motion</code> setting so both paths can
+        be compared in one place.
+      </p>
+    </footer>
+  </body>
+</html>

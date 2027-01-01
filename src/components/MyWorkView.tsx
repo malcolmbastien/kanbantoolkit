@@ -128,7 +128,7 @@ export function MyWorkView() {
       data-panel="mywork"
       aria-label="My work"
       {...layer}
-      className={cn('flex h-full min-h-0 w-[420px] shrink-0 flex-col border-l-2 border-sky-300 bg-slate-50', PANEL_LAYER, 'handheld:z-[45]')}
+      className={cn('motion-drawer flex h-full min-h-0 w-[420px] shrink-0 flex-col border-l-2 border-sky-300 bg-slate-50', PANEL_LAYER, 'handheld:z-[45]')}
     >
       <div data-panel-start tabIndex={-1} className="flex shrink-0 items-center gap-2 outline-none border-b border-sky-200 bg-sky-50/90 px-3 py-2 handheld:py-1.5 handheld:pr-2">
         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-sky-100 text-sky-700 ring-1 ring-sky-200">

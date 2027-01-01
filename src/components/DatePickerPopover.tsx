@@ -142,7 +142,7 @@ export function DatePickerPopover({
       aria-modal="true"
       aria-label={label}
       style={{ left: at.left, top: at.top, width: WIDTH }}
-      className="fixed z-[60] rounded-lg border border-slate-300 bg-surface p-3 shadow-xl"
+      className="motion-menu fixed z-[60] rounded-lg border border-slate-300 bg-surface p-3 shadow-xl"
     >
       <div className="flex items-center justify-between">
         <button

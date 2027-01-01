@@ -109,7 +109,7 @@ export function StageProgressBar({
               key={`${segment.stage}-${index}`}
               data-stage-segment={segment.stage}
               style={{ backgroundColor: segment.color }}
-              className="h-full min-w-0 flex-1 rounded-full transition-all"
+              className="motion-progress-seg h-full min-w-0 flex-1 rounded-full"
             />
           ))
         : parts.map((segment) => (
@@ -117,7 +117,7 @@ export function StageProgressBar({
               key={segment.stage}
               data-stage-segment={segment.stage}
               style={{ width: `${(countOf(segment.stage) / counts.total) * 100}%`, backgroundColor: segment.color }}
-              className="h-full shrink-0 transition-all"
+              className="motion-progress-seg h-full shrink-0"
             />
           ))}
     </div>
