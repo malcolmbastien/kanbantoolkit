@@ -463,15 +463,16 @@ body {
 
 /*
  * Small state-change motion: shorter than the view slide, one curve throughout. These are applied
- * only to the element whose state actually changed — an arriving item, an opening drawer/menu, a
+ * only to the element whose state actually changed — an arriving item, an opening sheet or menu, a
  * revealed blocker, a completion stamp, a changed progress bar — so a board rendering hundreds of
- * still cards does no animation work. The reduced-motion rule below turns every one into an
- * immediate state.
+ * still cards does no animation work. Side drawers open instantly so they never animate over the
+ * board or push the page sideways. The reduced-motion rule below turns every one into an immediate
+ * state.
  */
 :root {
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-menu: 120ms;
-  --motion-drawer: 180ms;
+  --motion-sheet: 180ms;
   --motion-settle: 180ms;
   --motion-state: 160ms;
   --motion-stamp: 180ms;
@@ -493,33 +494,6 @@ body {
   animation: motion-item-settle var(--motion-settle) var(--motion-ease) backwards;
 }
 
-@keyframes motion-drawer-in {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-.motion-drawer {
-  animation: motion-drawer-in var(--motion-drawer) var(--motion-ease) backwards;
-}
-
-.motion-drawer-settled {
-  animation: none;
-}
-
-/* A handheld side panel covers the whole screen, so it is a sheet-like replacement rather than a
-   drawer beside a board: it arrives without sliding from an edge outside the viewport. */
-@media (max-width: 639.98px), (max-height: 479.98px) {
-  .motion-drawer {
-    animation: none;
-  }
-}
-
 @keyframes motion-sheet-in {
   from {
     opacity: 0;
@@ -532,7 +506,7 @@ body {
 }
 
 .motion-sheet {
-  animation: motion-sheet-in var(--motion-drawer) var(--motion-ease) backwards;
+  animation: motion-sheet-in var(--motion-sheet) var(--motion-ease) backwards;
 }
 
 @keyframes motion-scrim-in {
@@ -545,7 +519,7 @@ body {
 }
 
 .motion-scrim {
-  animation: motion-scrim-in var(--motion-drawer) ease-out backwards;
+  animation: motion-scrim-in var(--motion-sheet) ease-out backwards;
 }
 
 @keyframes motion-menu-in {

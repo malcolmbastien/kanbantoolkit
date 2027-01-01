@@ -532,7 +532,7 @@ test('the description toolbar adds a link, a list and a heading', async ({ page 
   await page.keyboard.press('Backspace')
   await page.keyboard.type('Docs')
   await page.keyboard.press('Control+A')
-  await page.getByRole('button', { name: 'Link' }).click()
+  await page.getByRole('button', { name: 'Link', exact: true }).click()
   await page.getByRole('textbox', { name: 'Link address' }).fill('example.com/docs')
   await page.keyboard.press('Enter')
   await expect(editor.locator('a')).toHaveAttribute('href', 'https://example.com/docs')
@@ -1695,8 +1695,11 @@ test('Relationships marks a blocked dependency on its own Depends on row', async
   await expect(blockedRow).toContainText('Identity platform')
   await expect(blockedRow.locator('[data-link-blocked-badge]')).toContainText('Blocked')
   await expect(blockedRow.locator('button[title^="Open Identity platform"]')).toHaveClass(/bg-rose-50/)
-  // The unblocked dependency keeps its ordinary row without a Blocked badge.
-  const openButton = panel.getByRole('button', { name: /^Define the identity contract/ })
+  // The unblocked dependency keeps its ordinary row without a Blocked badge. Scope to the
+  // Dependencies section: the card also mentions the contract in its description, so the
+  // Mentioned by row carries the same title.
+  const dependencies = panel.locator('section').filter({ has: page.getByRole('heading', { name: 'Dependencies', exact: true }) })
+  const openButton = dependencies.getByRole('button', { name: /^Define the identity contract/ })
   await expect(openButton).toBeVisible()
   const openRow = openButton.locator('xpath=..')
   await expect(openRow).not.toHaveAttribute('data-link-blocked', 'true')

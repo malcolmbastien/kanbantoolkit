@@ -3,7 +3,6 @@ import { useItemWarnings } from './item-panel/useItemWarnings'
 import { WarningReason } from './WarningReason'
 import { CardActionsMenu, type CardAction } from './item-panel/CardActionsMenu'
 import { BoardTarget, IconButton, PANEL_LAYER, PlanRow, stageCount, usePanelLayer, whenLabel } from './item-panel/parts'
-import { usePanelEntrance } from '@/lib/usePanelEntrance'
 import { CommentsTab, HistoryTab } from './item-panel/tabs'
 import { Attachments } from './item-panel/Attachments'
 import { InitiativeInvolvement } from './item-panel/InitiativeInvolvement'
@@ -200,7 +199,6 @@ export function ItemPanel({ itemId }: Props) {
   useReturnFocus()
   const panelRef = useRef<HTMLElement>(null)
   const layer = usePanelLayer(panelRef, () => close(null))
-  const entrance = usePanelEntrance()
   const setItemFields = useStore((s) => s.setItemFields)
   const setInitiativeCategory = useStore((s) => s.setInitiativeCategory)
   const setDueDate = useStore((s) => s.setDueDate)
@@ -1954,7 +1952,7 @@ export function ItemPanel({ itemId }: Props) {
       {...layer}
       {...intentHandlers}
       className={cn(
-        `${entrance} flex h-full w-full max-w-[460px] shrink-0 flex-col short:overflow-y-auto [scrollbar-gutter:stable] border-l border-slate-300 bg-surface shadow-[-10px_0_24px_-14px_rgba(15,23,42,0.25)]`,
+        'flex h-full w-full max-w-[460px] shrink-0 flex-col short:overflow-y-auto [scrollbar-gutter:stable] border-l border-slate-300 bg-surface shadow-[-10px_0_24px_-14px_rgba(15,23,42,0.25)]',
         PANEL_LAYER,
         'handheld:z-[46]',
       )}

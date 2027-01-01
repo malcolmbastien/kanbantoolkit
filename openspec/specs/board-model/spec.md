@@ -2009,20 +2009,20 @@ layout, and be hidden on handheld screens where the column strip names the colum
 
 ### Requirement: Top-level column names step up from sub-columns
 
-A top-level column name SHALL use the meta type step in capitals. A sub-column name SHALL stay at
-the micro type step in normal case. A workflow header SHALL use the title type step, clearly above
-the meta top-level column names.
+A top-level column name SHALL use the body type step in capitals. A sub-column name SHALL use the
+meta type step in normal case. A workflow header SHALL use the title type step, clearly above the
+body top-level column names.
 
 #### Scenario: A top-level column and its sub-column
 
 - **WHEN** a card sits in the Dev sub-column under In Progress
-- **THEN** In Progress is drawn in capitals at the meta size
-- **AND** Dev is drawn in normal case at the smaller micro size
+- **THEN** In Progress is drawn in capitals at the body size
+- **AND** Dev is drawn in normal case at the smaller meta size
 
 #### Scenario: Workflow headers match columns
 
 - **WHEN** the Cards workflow header and the Backlog column header are visible together
-- **THEN** the workflow header uses the title type step above the column header's meta size
+- **THEN** the workflow header uses the title type step above the column header's body size
 
 ### Requirement: Coordination boards use the team board secondary-bar order
 
@@ -3839,10 +3839,10 @@ bottom stack cue SHALL deepen on hover. Locked or inert cards SHALL NOT answer h
 ### Requirement: Small state changes use short one-shot motion
 
 Creation, overlay entry, blocking, completion and progress changes SHALL animate only the changed
-element with one shared curve and no bounce: a settle for new items, slide-in for drawers and
-sheets, rise for menus, reveal for blocker callouts and blocked wash, stamp settle and check draw
-for completion, and a width/colour glide for progress. Motion SHALL be one-shot, exits instant,
-and reduced motion SHALL make it instant.
+element with one shared curve and no bounce: a settle for new items, rise for sheets, menus and
+pickers, reveal for blocker callouts and blocked wash, stamp settle and check draw for completion,
+and a width/colour glide for progress. Motion SHALL be one-shot, exits instant, and reduced motion
+SHALL make it instant.
 
 #### Scenario: A new item is created
 
@@ -3850,11 +3850,10 @@ and reduced motion SHALL make it instant.
 - **THEN** the new item fades and rises into its lane once
 - **AND** existing cards, a board opening and a filter change do not take the entrance
 
-#### Scenario: A drawer, sheet or menu opens
+#### Scenario: A sheet or menu opens
 
-- **WHEN** a wide side drawer, a phone sheet or a floating menu opens
-- **THEN** the drawer slides in from the right, the sheet rises from the foot and the menu rises
-  from its trigger
+- **WHEN** a phone sheet or a floating menu opens
+- **THEN** the sheet rises from the foot and the menu rises from its trigger
 - **AND** closing them is instant
 
 #### Scenario: A card becomes blocked
@@ -3878,3 +3877,14 @@ and reduced motion SHALL make it instant.
 
 - **WHEN** the person prefers reduced motion
 - **THEN** every change above happens immediately with the final state shown
+
+### Requirement: Wide side drawers open instantly
+
+Wide side drawers SHALL open instantly with no slide, fade or transform, so the board and page
+never shift sideways or gain a horizontal scrollbar.
+
+#### Scenario: Opening a wide side drawer
+
+- **WHEN** a person opens a card, filters or board activity in a side drawer on a wide window
+- **THEN** the drawer appears immediately with no slide, fade or transform
+- **AND** the page gains no horizontal overflow or scrollbar

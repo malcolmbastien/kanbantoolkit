@@ -705,13 +705,18 @@ test('a boundary dependency keeps its compact summary at Mini', async ({ page })
   await expect(card).toContainText('linked')
 })
 
-test('a drawer enters from the edge and a menu rises from its trigger', async ({ page }) => {
+test('a side drawer opens instantly and a menu rises from its trigger', async ({ page }) => {
   await openBoard(page)
   const card = page.locator('[data-workflow="cards"] [data-card-id="st-signup-rebuild"]')
   await card.click()
   const panel = page.locator('[data-item-panel]')
   await expect(panel).toBeVisible()
-  await expect(panel).toHaveClass(/motion-drawer/)
+  await expect(panel).not.toHaveClass(/motion-drawer/)
+  expect(await panel.evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    'opening the drawer never widens the page into a horizontal scrollbar',
+  ).toBeLessThanOrEqual(0)
   await panel.getByRole('button', { name: 'Close' }).click()
   await expect(panel).toHaveCount(0)
 

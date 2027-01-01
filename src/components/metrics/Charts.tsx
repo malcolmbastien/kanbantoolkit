@@ -157,7 +157,7 @@ export function CycleHistogram({
         data-cycle-histogram-details
         className="mt-auto border-t border-slate-100 pt-2 text-micro text-slate-600"
       >
-        <summary className="cursor-pointer select-none font-medium text-slate-600 hover:text-slate-900">
+        <summary className="cursor-pointer select-none font-medium text-slate-600 hover:text-slate-900 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center">
           Details
         </summary>
         <p className="mt-2">{noteText}</p>

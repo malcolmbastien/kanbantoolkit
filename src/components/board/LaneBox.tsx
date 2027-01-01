@@ -44,12 +44,12 @@ export const HEAD_ROW = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center g
  * initiatives flow and the boundary workflow — so a column reads as the same object on each.
  *
  * A header is one 26px line (`--spacing-lane-head`). The levels are told apart by case and a
- * type step: a top-level column is in capitals at `text-meta`, a sub-column stays at `text-micro`
+ * type step: a top-level column is in capitals at `text-body`, a sub-column stays at `text-meta`
  * in normal case, and both sit below the flow's own header and above the cards.
  */
 export const LANE_HEAD = 'mx-1 mt-1 mb-0.5 flex min-h-lane-head flex-col justify-center rounded-md px-1.5'
-export const LANE_TITLE = 'text-meta font-semibold uppercase tracking-[0.02em] leading-[1.3] stack:leading-[1.3] pb-0'
-export const LANE_SUBTITLE = 'text-micro font-semibold'
+export const LANE_TITLE = 'text-body font-semibold uppercase tracking-[0.02em] leading-[1.3] stack:leading-[1.3] pb-0'
+export const LANE_SUBTITLE = 'text-meta font-semibold'
 // Under a finger a name breaks between words only: whether it then fits beside the controls is
 // measured (`useHeaderStack`), and when it does not it takes its own line rather than a broken word.
 const LANE_NAME_BASE = 'min-w-0 break-words pointer-coarse:[overflow-wrap:normal] pb-px text-center leading-3 line-clamp-2 '

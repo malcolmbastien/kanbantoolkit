@@ -257,14 +257,14 @@ task-master list            # terminal 2
 - **Small state changes carry short, one-shot motion.** One shared curve
   (`cubic-bezier(0.22, 1, 0.36, 1)`) runs 120–300ms and no animation loops or bounces. A newly
   created card, option or initiative settles into its lane with a 180ms fade and 6px rise; only
-  that item animates, never existing cards, a board opening or a filter change. Wide side drawers
-  slide in 16px from the right and phone sheets rise from their foot over 180ms; floating menus and
-  pickers rise 4px over 120ms; closes are instant. Becoming blocked reveals the callout with a
-  160ms fade/shift and warms the card wash once; becoming done settles the stamp and draws its
-  check over 180ms. Progress segments glide width and colour over 300ms. `motion-*` classes live in
-  `src/index.css` and use `backwards` fill so no finished entrance leaves a transform on a drawer
-  that would trap fixed children. Card roots still carry no CSS transition; the reduced-motion rule
-  makes every one of these changes instant.
+  that item animates, never existing cards, a board opening or a filter change. Side drawers open
+  instantly — they never animate over the board or push the page sideways; phone sheets rise from
+  their foot over 180ms; floating menus and pickers rise 4px over 120ms; closes are instant.
+  Becoming blocked reveals the callout with a 160ms fade/shift and warms the card wash once;
+  becoming done settles the stamp and draws its check over 180ms. Progress segments glide width and
+  colour over 300ms. `motion-*` classes live in `src/index.css` and use `backwards` fill so no
+  finished entrance leaves a transform on a sheet that would trap fixed children. Card roots still
+  carry no CSS transition; the reduced-motion rule makes every one of these changes instant.
 - **A card's type is a 3px cap over a soft-tinted header strip.** `cardTypeColors` turns a type or
   category colour into a saturated `3px` cap, a pale tinted strip background, a `1px` hairline,
   and contrast-safe label and icon tones (the four seeded types match the Soft Tint + Cap guide
@@ -339,7 +339,7 @@ task-master list            # terminal 2
   and Kind on one row, policy, exit criteria), with the kind options simply **Active** and
   **Queue**. Cards flows, the initiatives flow and the template editor share
   that one component; edit-mode headers keep the read-mode height and centring. A top-level
-  column name is `text-meta` in capitals, a step above the `text-micro` sub-columns; workflow
+  column name is `text-body` in capitals, a step above the `text-meta` sub-columns; workflow
   headers use `text-title`, clearly above the top-level columns. **A workflow row
   with columns beyond its edge shows a soft edge fade scrim and vertically centered round chevron
   signal on that side** (`FlowScrollHint`, per row, pointer-transparent, hidden on handheld where
