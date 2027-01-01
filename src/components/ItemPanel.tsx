@@ -291,6 +291,7 @@ export function ItemPanel({ itemId }: Props) {
   // Free text is logged once, when the field is left: a title is typed a letter at a time, and
   // a history of every keystroke is not a history. See `logTextEdit`.
   const textEditRef = useRef<{ id: string; field: 'title' | 'description'; before: string } | null>(null)
+  const [titleEditing, setTitleEditing] = useState(false)
   const startTextEdit = (id: string, field: 'title' | 'description', before: string) => {
     textEditRef.current = { id, field, before }
   }
@@ -2060,15 +2061,37 @@ export function ItemPanel({ itemId }: Props) {
             rows={1}
             value={item.title}
             disabled={locked}
-            onFocus={() => startTextEdit(item.id, 'title', item.title)}
-            onBlur={() => endTextEdit('title')}
+            onFocus={() => {
+              setTitleEditing(true)
+              startTextEdit(item.id, 'title', item.title)
+            }}
+            onBlur={() => {
+              setTitleEditing(false)
+              endTextEdit('title')
+            }}
             onChange={(e) => setItemFields(item.id, { title: e.target.value.replace(/[\r\n]+/g, ' ') })}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') e.preventDefault()
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                e.currentTarget.blur()
+              }
             }}
             aria-label="Title"
             className="block min-w-0 flex-1 resize-none overflow-hidden break-words rounded-lg border border-transparent bg-transparent p-0 text-heading font-semibold leading-snug text-slate-900 transition hover:border-slate-200 focus:border-indigo-300 focus:outline-none pointer-coarse:min-h-11"
           />
+          {!locked && titleEditing && (
+            <button
+              type="button"
+              data-title-done
+              aria-label="Finish editing name"
+              title="Finish editing name"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => titleRef.current?.blur()}
+              className="tap inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 text-micro font-semibold text-indigo-800 transition hover:border-indigo-300 hover:bg-indigo-100"
+            >
+              <Check size={12} aria-hidden /> Done
+            </button>
+          )}
           {!locked && !item.blocked && (
             <button
               type="button"

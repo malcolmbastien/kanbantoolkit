@@ -83,7 +83,9 @@ import { reflectAccount } from '@/lib/workspaceSync'
 import type { ImportPlan } from '@/domain/import'
 import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE, viewOf, type ViewName } from '@/lib/url'
 import type { FlowWindow } from '@/domain/flowWindow'
+import type { FlowSection } from '@/domain/flowSection'
 import { isPlanningWindow, type PlanningWindow } from '@/domain/planningWindow'
+import type { PlanningSection } from '@/domain/planningSection'
 import type { ServiceBasis } from '@/domain/metrics'
 import type { TimelineScale } from '@/domain/timelineScale'
 import type { TimelineColourBy, TimelineColumn, TimelineFilters, TimelineGrouping, TimelineGroupState, TimelineSort } from '@/domain/timelineFilter'
@@ -324,10 +326,12 @@ export interface ViewState {
   showDiscovery: boolean
   /** Show the board's read-only End-to-end view. */
   showEndToEnd: boolean
-  /** The Planning view's window, in four-week periods, or all recorded history. */
+  /** The Planning view's history window, in calendar months, or all recorded history. */
   planningWindow: PlanningWindow
   /** The initiative category the Planning view reads, or null for every category on the board. */
   planningCategoryId: string | null
+  /** The Planning view's active section. Part of the place in the URL. */
+  planningSection: PlanningSection
   /**
    * The Flow view's window: how many weeks back, or all recorded history. View state, so a board
    * read over a quarter and the same board read over a year are two readings of one dataset.
@@ -348,6 +352,8 @@ export interface ViewState {
    * reading of the same sample, so it is view state rather than workspace data.
    */
   metricsServiceBasis: ServiceBasis
+  /** The Flow view's active section. Part of the place in the URL. */
+  metricsSection: FlowSection
   /**
    * The Flow view's confidence, in percent. The days are read from it; a custom value is kept as a
    * decimal so a duration the reader typed can round-trip through the URL.
@@ -541,6 +547,8 @@ export interface Actions {
   setMetricsServiceBasis: (basis: ServiceBasis) => void
   /** The Flow view's service-level confidence, in percent. Kept between 1 and 99. */
   setMetricsServiceShare: (share: number) => void
+  /** The Flow view's active section, from the section navigation or the URL. */
+  setMetricsSection: (section: FlowSection) => void
   /** The board's initiative planning — delivery history and forecasts, derived, never stored. */
   setPlanning: (v: boolean) => void
   /** The team board's read-only Work map — live initiatives and their people, derived. */
@@ -549,10 +557,12 @@ export interface Actions {
   setDiscovery: (v: boolean) => void
   /** The board's read-only End-to-end view. */
   setEndToEnd: (v: boolean) => void
-  /** The Planning view's window — a number of four-week periods, or all history. */
+  /** The Planning view's window — a number of calendar months, or all history. */
   setPlanningWindow: (window: PlanningWindow) => void
   /** The initiative category the Planning view reads, or null for every category. */
   setPlanningCategory: (categoryId: string | null) => void
+  /** The Planning view's active section, from the section navigation or the URL. */
+  setPlanningSection: (section: PlanningSection) => void
   /** How much of a card one board draws. Remembered in this browser, per board. */
   setBoardDetail: (boardId: string, detail: BoardDetail) => void
   /** How cards are ordered inside a lane on one board. */
@@ -2198,6 +2208,7 @@ export const useStore = create<Store>()(
         if (isPlanningWindow(planningWindow)) set({ planningWindow })
       },
       setPlanningCategory: (planningCategoryId) => set({ planningCategoryId }),
+      setPlanningSection: (planningSection) => set({ planningSection }),
       setFlowWindow: (flowWindow) => set({ flowWindow }),
       setMetricsFlow: (metricsFlowId) => set({ metricsFlowId }),
       setMetricsType: (metricsTypeId) => set({ metricsTypeId }),
@@ -2208,6 +2219,7 @@ export const useStore = create<Store>()(
         if (!Number.isFinite(share) || share < 1 || share > 99) return
         set({ metricsServiceShare: Math.round(share * 10) / 10 })
       },
+      setMetricsSection: (metricsSection) => set({ metricsSection }),
       setBoardDetail: (boardId, detail) => {
         // A value this build cannot draw is not written; the default is Full, and a stale entry
         // would keep a board on a level no renderer knows.

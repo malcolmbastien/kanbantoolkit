@@ -104,6 +104,7 @@ export function DiscoveryView({
   const optionButton = editable && !phone ? (
     <button
       type="button"
+      data-board-add="option"
       onClick={newOption}
       disabled={editMode}
       title="Add an option to Ideas"

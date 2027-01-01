@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { decodeViewSnapshot, filtersFromParam } from '@/domain/filters'
 import { useStore } from '@/store'
 import { DEFAULT_FLOW_WINDOW } from '@/domain/flowWindow'
+import { DEFAULT_FLOW_SECTION } from '@/domain/flowSection'
 import { DEFAULT_PLANNING_WINDOW } from '@/domain/planningWindow'
+import { DEFAULT_PLANNING_SECTION } from '@/domain/planningSection'
 import { DEFAULT_TIMELINE_SCALE } from '@/domain/timelineScale'
 import { DEFAULT_TIMELINE_COLUMNS, EMPTY_TIMELINE_FILTERS } from '@/domain/timelineViewConfig'
 import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE, placeFromQuery, urlQuery, viewOf, type Place } from './url'
@@ -44,9 +46,11 @@ export function useUrl() {
   const metricsTypeId = useStore((s) => s.metricsTypeId)
   const metricsServiceBasis = useStore((s) => s.metricsServiceBasis)
   const metricsServiceShare = useStore((s) => s.metricsServiceShare)
+  const metricsSection = useStore((s) => s.metricsSection)
   // The Planning view's reading: the four-week window and the initiative category.
   const planningWindow = useStore((s) => s.planningWindow)
   const planningCategoryId = useStore((s) => s.planningCategoryId)
+  const planningSection = useStore((s) => s.planningSection)
   // The Timeline's reading, subscribed for the same reason: a change to it changes the place.
   const timelineScale = useStore((s) => s.timelineScale)
   const timelineFilters = useStore((s) => s.timelineFilters)
@@ -105,6 +109,7 @@ export function useUrl() {
     // opens the default 85% cycle-time reading, not whatever the last person left behind.
     s.setMetricsServiceBasis(place.serviceBasis ?? DEFAULT_SERVICE_BASIS)
     s.setMetricsServiceShare(place.serviceShare ?? DEFAULT_SERVICE_SHARE)
+    s.setMetricsSection(place.flowSection ?? DEFAULT_FLOW_SECTION)
   }, [])
 
   /**
@@ -120,6 +125,7 @@ export function useUrl() {
     const board = s.boards.find((candidate) => candidate.id === s.boardId)
     const known = Boolean(categoryId) && Boolean(board?.initiativeCategories?.some((c) => c.id === categoryId))
     s.setPlanningCategory(known ? categoryId! : null)
+    s.setPlanningSection(place.planningSection ?? DEFAULT_PLANNING_SECTION)
   }, [])
 
   /**
@@ -251,8 +257,8 @@ export function useUrl() {
       boardId: s.boardId,
       view: currentView,
       itemId: s.selectedItemId,
-      ...(flow ? { range: s.flowWindow, flowId: s.metricsFlowId, typeId: s.metricsTypeId, serviceBasis: s.metricsServiceBasis, serviceShare: s.metricsServiceShare } : {}),
-      ...(currentView === 'planning' ? { planningWindow: s.planningWindow, planningCategoryId: s.planningCategoryId } : {}),
+      ...(flow ? { range: s.flowWindow, flowId: s.metricsFlowId, typeId: s.metricsTypeId, serviceBasis: s.metricsServiceBasis, serviceShare: s.metricsServiceShare, flowSection: s.metricsSection } : {}),
+      ...(currentView === 'planning' ? { planningWindow: s.planningWindow, planningCategoryId: s.planningCategoryId, planningSection: s.planningSection } : {}),
       ...(currentView === 'timeline'
         ? {
             scale: s.timelineScale,
@@ -303,7 +309,7 @@ export function useUrl() {
     const target = `${window.location.pathname}${query}`
     if (wasFirst || samePlace) window.history.replaceState(null, '', target)
     else window.history.pushState(null, '', target)
-  }, [boardId, view, homeTab, homeBand, homeCategoryId, homeLabelIds, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, planningWindow, planningCategoryId, timelineScale, timelineFilters, timelineGrouping, timelineSort, timelineShowDependencies, timelineConflictsOnly, timelineCriticalPath, timelineWeekdays, timelineColourBy, timelineColumns, timelineGroupState, timelineManualOrder, boardSearch])
+  }, [boardId, view, homeTab, homeBand, homeCategoryId, homeLabelIds, selectedItemId, flowWindow, metricsFlowId, metricsTypeId, metricsServiceBasis, metricsServiceShare, metricsSection, planningWindow, planningCategoryId, planningSection, timelineScale, timelineFilters, timelineGrouping, timelineSort, timelineShowDependencies, timelineConflictsOnly, timelineCriticalPath, timelineWeekdays, timelineColourBy, timelineColumns, timelineGroupState, timelineManualOrder, boardSearch])
 
   // ---- And back: the places the app has been ----
   useEffect(() => {

@@ -7,7 +7,9 @@
 
 import { NO_FILTERS } from '@/domain/filters'
 import { DEFAULT_FLOW_WINDOW } from '@/domain/flowWindow'
+import { DEFAULT_FLOW_SECTION } from '@/domain/flowSection'
 import { DEFAULT_PLANNING_WINDOW } from '@/domain/planningWindow'
+import { DEFAULT_PLANNING_SECTION } from '@/domain/planningSection'
 import { DEFAULT_TIMELINE_SCALE } from '@/domain/timelineScale'
 import { DEFAULT_TIMELINE_COLUMNS, EMPTY_TIMELINE_FILTERS } from '@/domain/timelineFilter'
 import { DEFAULT_SERVICE_BASIS, DEFAULT_SERVICE_SHARE } from '@/lib/url'
@@ -40,10 +42,12 @@ export const initialView: ViewState = {
   flowWindow: DEFAULT_FLOW_WINDOW,
   planningWindow: DEFAULT_PLANNING_WINDOW,
   planningCategoryId: null,
+  planningSection: DEFAULT_PLANNING_SECTION,
   metricsFlowId: null,
   metricsTypeId: null,
   metricsServiceBasis: DEFAULT_SERVICE_BASIS,
   metricsServiceShare: DEFAULT_SERVICE_SHARE,
+  metricsSection: DEFAULT_FLOW_SECTION,
   boardDetail: {},
   boardSort: {},
   boardGrouping: {},

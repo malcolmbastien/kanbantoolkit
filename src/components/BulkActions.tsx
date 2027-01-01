@@ -926,26 +926,24 @@ export function BulkActions() {
       >
         {fileKind === 'archive' ? <Archive size={13} /> : <ArchiveX size={13} />} {fileWord}
       </button>
-      {!discoverySelection && (
-        <button
-          disabled={Boolean(held)}
-          onClick={() =>
-            file(() =>
-              askConfirm({
-                title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
-                body: "This can't be undone.",
-                confirmLabel: `Delete ${count}`,
-                danger: true,
-                onConfirm: () => deleteItems(multiSelect),
-              }),
-            )
-          }
-          className={DANGER_CLS}
-          title="Delete the selected cards permanently"
-        >
-          <Trash2 size={13} /> Delete
-        </button>
-      )}
+      <button
+        disabled={Boolean(held)}
+        onClick={() =>
+          file(() =>
+            askConfirm({
+              title: `Delete ${count} ${discoverySelection ? 'option' : 'card'}${count === 1 ? '' : 's'}?`,
+              body: "This can't be undone.",
+              confirmLabel: `Delete ${count}`,
+              danger: true,
+              onConfirm: () => deleteItems(multiSelect),
+            }),
+          )
+        }
+        className={DANGER_CLS}
+        title={`Delete the selected ${discoverySelection ? 'options' : 'cards'} permanently`}
+      >
+        <Trash2 size={13} /> Delete
+      </button>
     </>
   )
 

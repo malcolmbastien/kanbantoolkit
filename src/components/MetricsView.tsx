@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Download, TrendingUp } from 'lucide-react'
+import { Clock, Download, Layers, TrendingUp } from 'lucide-react'
 import {
   bucketsFor,
   cumulativeFlow,
@@ -19,6 +19,8 @@ import {
   scatterPoints,
   serviceLevelOf,
   shareWithinDays,
+  stageAging,
+  stageTimeSummaries,
   throughput,
   WEEK_MS,
   windowStart,
@@ -36,6 +38,7 @@ import type { IssueType } from '@/domain/types'
 import type { Item } from '@/domain/types'
 import { cardsFlows, kindOf } from '@/domain/flows'
 import { FLOW_WINDOWS, type FlowWindow } from '@/domain/flowWindow'
+import type { FlowSection } from '@/domain/flowSection'
 import { fetchMovements, type BoardBlockedEntry, type BoardMove } from '@/lib/history'
 import { isDemoWorkspace } from '@/lib/demo'
 import { SEED_TODAY } from '@/domain/seed'
@@ -43,7 +46,6 @@ import { DAY_MS, SERVICE_PRESETS, calendarDate, days, shareLabel, shortDate } fr
 import { ProgramFlowView } from './ProgramFlowView'
 import { InfoTip } from './metrics/InfoTip'
 import {
-  AgingWork,
   CycleHistogram,
   CycleScatter,
   FlowStability,
@@ -51,10 +53,11 @@ import {
   Stat,
   TypeLegend,
   WeeklyCycleRange,
-  WipAging,
   countAtMost,
   forecastRefusal,
 } from './metrics/Charts'
+import { AgingWipByStage, StageCycleTime } from './metrics/StageCharts'
+import { CardsInFlight, WipAging } from './metrics/WorkInProgressCharts'
 
 /**
  * Flow metrics for one board: lead time, cycle time, throughput and a cumulative flow diagram.
@@ -73,6 +76,8 @@ import {
  * overview of its linked workflows. A portfolio has no Flow view; the guard keeps an old link
  * from opening an empty report.
  */
+const ROW_PANEL = 'mb-0 h-full w-full'
+
 export function MetricsView({ boardId }: { boardId: string }) {
   const board = useStore((s) => s.boards.find((candidate) => candidate.id === boardId))
   if (isPortfolio(board)) return null
@@ -101,9 +106,11 @@ function TeamFlowView({ boardId }: { boardId: string }) {
   const flowWindow = useStore((s) => s.flowWindow)
   const metricsFlowId = useStore((s) => s.metricsFlowId)
   const metricsTypeId = useStore((s) => s.metricsTypeId)
+  const metricsSection = useStore((s) => s.metricsSection)
   const setFlowWindow = useStore((s) => s.setFlowWindow)
   const setMetricsFlow = useStore((s) => s.setMetricsFlow)
   const setMetricsType = useStore((s) => s.setMetricsType)
+  const setMetricsSection = useStore((s) => s.setMetricsSection)
 
   // A focused week belongs to one reading. Changing the window, flow or type is a different
   // sample, so the pick is cleared rather than left pointing at a week that is no longer drawn.
@@ -227,6 +234,8 @@ function TeamFlowView({ boardId }: { boardId: string }) {
   const cycles = flowPoints.map((point) => point.cycle)
   const cycleCap = Math.max(1, Math.ceil(percentile(cycles, 98) ?? 1))
   const deliveredTotal = delivered.reduce((sum, n) => sum + n, 0)
+  const stageSummaries = stageTimeSummaries(records, now, since)
+  const stageAgingEntries = stageAging(records, now)
 
   // Throughput read by type: the same weekly buckets as the bars, split by the card's type. The
   // order is the board's own type order, so each board keeps its own vocabulary.
@@ -460,10 +469,57 @@ function TeamFlowView({ boardId }: { boardId: string }) {
                     <dt className="font-semibold text-slate-800">Flow efficiency</dt>
                     <dd>Active, unblocked time over time since commitment: blocked time counts as waiting.</dd>
                   </div>
+                  <div>
+                    <dt className="font-semibold text-slate-800">Time in stage</dt>
+                    <dd>
+                      Wall-clock time in Committed or In Progress, from entering that stage until leaving it or
+                      now. Moving between cells in the same stage keeps the clock; discovery and pre-commit time
+                      are not counted.
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-800">Aging WIP</dt>
+                    <dd>
+                      Open delivery cards, aged in their current stage and compared with the p85 time delivered
+                      cards spent in that stage for the selected window.
+                    </dd>
+                  </div>
                 </dl>
               </InfoTip>
             </div>
           </div>
+        </div>
+
+        <div
+          data-flow-sections
+          role="group"
+          aria-label="Flow sections"
+          className="mb-3 flex flex-wrap gap-1 rounded-lg border border-slate-300 bg-surface p-1 shadow-sm"
+        >
+          {(
+            [
+              { id: 'cycle', label: 'Cycle time', Icon: Clock },
+              { id: 'wip', label: 'Work in progress', Icon: Layers },
+              { id: 'delivery', label: 'Delivery & forecast', Icon: TrendingUp },
+            ] as { id: FlowSection; label: string; Icon: typeof Clock }[]
+          ).map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              data-flow-section-tab={id}
+              aria-pressed={metricsSection === id}
+              onClick={() => setMetricsSection(id)}
+              className={cn(
+                'tap flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-meta font-semibold transition',
+                metricsSection === id
+                  ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200'
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+              )}
+            >
+              <Icon size={14} aria-hidden />
+              {label}
+            </button>
+          ))}
         </div>
 
         {records.length === 0 ? (
@@ -472,44 +528,78 @@ function TeamFlowView({ boardId }: { boardId: string }) {
           </div>
         ) : (
           <>
-            <CycleScatter
-              records={records}
-              since={since}
-              openItem={openItem}
-              selectedItemId={selectedItemId}
-              typeFor={typeFor}
-              typeOrder={typeOrder}
-              service={serviceLine}
-              focusWeek={cycleWeekFocus}
-            />
+            {metricsSection === 'cycle' && (
+              <div data-flow-section="cycle">
+                <CycleScatter
+                  records={records}
+                  since={since}
+                  openItem={openItem}
+                  selectedItemId={selectedItemId}
+                  typeFor={typeFor}
+                  typeOrder={typeOrder}
+                  service={serviceLine}
+                  focusWeek={cycleWeekFocus}
+                />
 
-            <WeeklyCycleRange
-              weeks={cycleByWeek(records, buckets)}
-              cap={cycleCap}
-              median={summary.cycle.p50}
-              focus={cycleWeekFocus}
-              onFocus={setCycleWeekFocus}
-            />
+                <div className="mb-3 grid gap-3 lg:grid-cols-12">
+                  <div className="flex min-w-0 lg:col-span-7">
+                    <StageCycleTime summaries={stageSummaries} className={ROW_PANEL} />
+                  </div>
+                  <div className="flex min-w-0 lg:col-span-5">
+                    <CycleHistogram
+                      cycles={cycles}
+                      p50={summary.cycle.p50}
+                      p85={summary.cycle.p85}
+                      service={serviceLine}
+                      className={ROW_PANEL}
+                    />
+                  </div>
+                </div>
 
-            <CycleHistogram cycles={cycles} p50={summary.cycle.p50} p85={summary.cycle.p85} service={serviceLine} />
+                <WeeklyCycleRange
+                  weeks={cycleByWeek(records, buckets)}
+                  cap={cycleCap}
+                  median={summary.cycle.p50}
+                  focus={cycleWeekFocus}
+                  onFocus={setCycleWeekFocus}
+                />
+              </div>
+            )}
 
-            <AgingWork
-              records={records}
-              now={now}
-              placements={placements}
-              boardId={boardId}
-              laneOf={laneOf}
-              lanes={lanes}
-              items={items}
-              issueTypes={issueTypes}
-              p85={summary.cycle.p85}
-              openItem={openItem}
-            />
+            {metricsSection === 'wip' && (
+              <div data-flow-section="wip">
+                <AgingWipByStage
+                  entries={stageAgingEntries}
+                  summaries={stageSummaries}
+                  typeFor={typeFor}
+                  typeOrder={typeOrder}
+                  openItem={openItem}
+                  selectedItemId={selectedItemId}
+                />
 
-            <WipAging records={records} since={since} flowWindow={flowWindow} buckets={buckets} now={now} />
+                <div className="mb-3 grid gap-3 lg:grid-cols-12">
+                  <div className="flex min-w-0 lg:col-span-7">
+                    <CardsInFlight
+                      entries={stageAgingEntries}
+                      summaries={stageSummaries}
+                      typeFor={typeFor}
+                      openItem={openItem}
+                      selectedItemId={selectedItemId}
+                      className={ROW_PANEL}
+                    />
+                  </div>
+                  <div className="flex min-w-0 lg:col-span-5">
+                    <WipAging
+                      records={records}
+                      buckets={buckets}
+                      now={now}
+                      className={ROW_PANEL}
+                    />
+                  </div>
+                </div>
 
-            <Panel
-              title="Cumulative flow"
+                <Panel
+                  title="Cumulative flow"
               note="Where the work stood at the end of each week. A rejected card shows as work moving back."
             >
               <div className="flex gap-1.5">
@@ -555,10 +645,17 @@ function TeamFlowView({ boardId }: { boardId: string }) {
                 ))}
               </div>
             </Panel>
+              </div>
+            )}
 
+            {metricsSection === 'delivery' && (
+              <div data-flow-section="delivery">
+                <div className="mb-3 grid gap-3 lg:grid-cols-12">
+                  <div className="flex min-w-0 lg:col-span-6">
             <Panel
               title="Throughput"
               note={`Cards that reached Done in each week: delivery, not activity. ${deliveredTotal} in ${delivered.length} week${delivered.length === 1 ? '' : 's'}; the busiest week had ${Math.max(...delivered)}.`}
+              className={ROW_PANEL}
             >
               {deliveredTotal === 0 ? (
                 <div className="text-meta text-slate-600">No cards reached Done in this window.</div>
@@ -598,8 +695,11 @@ function TeamFlowView({ boardId }: { boardId: string }) {
               )}
               <TypeLegend types={throughputTypes} />
             </Panel>
-
-            <FlowStability records={records} buckets={buckets} />
+                  </div>
+                  <div className="flex min-w-0 lg:col-span-6">
+                    <FlowStability records={records} buckets={buckets} className={ROW_PANEL} />
+                  </div>
+                </div>
 
             {/* One planning row, not three stacked sections: the past reading (service level) sits
                 beside the two questions about the future, and they share a window and a model. */}
@@ -855,6 +955,8 @@ function TeamFlowView({ boardId }: { boardId: string }) {
                 </section>
               </div>
             </Panel>
+              </div>
+            )}
 
           </>
         )}

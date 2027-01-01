@@ -188,7 +188,7 @@ blocker that is itself blocked or overdue gives the door an amber tone; the card
 badge remains the hard stop, because waiting and blocked are different facts.
 
 A Full card also names its open dependency links explicitly in a **Links (N)** section below the
-footer and exit-criteria checklist. **Depends on** (amber accent) lists the
+footer and exit-criteria checklist. **Depends on** (*must finish first*, amber accent) lists the
 open work this card waits on, then **Waiting on this** (*waiting on this card*, indigo accent)
 lists the open work waiting on it. Closed and satisfied links stay in the drawer; if every link is
 closed, the section is not drawn. Each row names the linked item with its current stage pill — an

@@ -15,16 +15,16 @@ export const SERVICE_PRESETS = [50, 85, 90, 95] as const
 /** The WIP age bands, youngest first, with the labels and tones the chart uses. */
 export const WIP_AGE_ORDER: WipAgeBucket[] = ['le1', 'le7', 'le14', 'gt14']
 export const WIP_AGE_LABELS: Record<WipAgeBucket, string> = {
-  le1: '≤1 day',
-  le7: '≤7 days',
-  le14: '≤14 days',
-  gt14: '>14 days',
+  le1: '≤1d',
+  le7: '2–7d',
+  le14: '8–14d',
+  gt14: '>14d',
 }
 export const WIP_AGE_ACCENTS: Record<WipAgeBucket, string> = {
-  le1: '#c7d2fe',
-  le7: '#818cf8',
-  le14: '#6366f1',
-  gt14: '#4338ca',
+  le1: 'var(--color-indigo-200)',
+  le7: 'var(--color-indigo-400)',
+  le14: 'var(--color-amber-400)',
+  gt14: 'var(--color-rose-500)',
 }
 
 /** Days, quiet: a whole number, or one decimal for an in-between median. */
@@ -32,6 +32,8 @@ export const days = (n: number | undefined) => (n === undefined ? '—' : `${Num
 /** A confidence, with a decimal only when the day-first input produced one. */
 export const shareLabel = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)}%`
 export const shortDate = (at: number) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+export const monthShort = (at: number) =>
+  new Date(at).toLocaleDateString(undefined, { month: 'short', year: '2-digit' })
 export const calendarDate = (at: number | undefined) =>
   at === undefined
     ? '—'

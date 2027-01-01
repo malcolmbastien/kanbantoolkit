@@ -2,23 +2,28 @@ import { describe, expect, it } from 'vitest'
 import {
   forecastInitiativeCapacity,
   forecastInitiativesWhen,
+  initiativeTargetRisk,
   likelyInitiativeFinish,
-  MAX_ALL_PLANNING_PERIODS,
-  MIN_PLANNING_DELIVERED,
-  MIN_PLANNING_PERIODS,
+  MAX_ALL_PLANNING_MONTHS,
   nextQuarterEnd,
   planningBuckets,
   planningBucketsForCount,
+  planningCommitments,
   planningDelivered,
+  planningDeliveryByMonth,
   planningDeliveryStats,
   planningDeliveryTimes,
+  planningForecastFinishCounts,
+  planningFutureMonths,
+  planningMonthDelivered,
+  planningOpenSeries,
+  planningTargetDate,
+  planningTargetDemand,
   planningInitiatives,
   planningLeaves,
-  planningPeriodDelivered,
   planningRecord,
   planningThroughput,
   planningWindowStart,
-  PLANNING_PERIOD_MS,
   type InitiativePlanRecord,
 } from './initiativePlanning'
 import { isPlanningWindow } from './planningWindow'
@@ -27,8 +32,9 @@ import type { Edge, IssueType, Item, Lane, Placement, Stage } from './types'
 import type { StageMove } from './metrics'
 
 const DAY = 86_400_000
-const PERIOD = PLANNING_PERIOD_MS
-const T = Date.UTC(2026, 9, 15, 9)
+const T = new Date(2026, 9, 15, 12).getTime()
+const monthEnd = (year: number, month: number) => new Date(year, month + 1, 0, 23, 59, 59, 999).getTime()
+const monthStart = (year: number, month: number) => new Date(year, month, 1, 0, 0, 0, 0).getTime()
 
 const initiativeType = 't-initiative'
 const types: IssueType[] = [
@@ -221,29 +227,33 @@ describe('initiative delivery history', () => {
     ...over,
   })
 
-  it('buckets four-week periods ending at now, and windows by period count', () => {
-    expect(planningWindowStart(6, T)).toBe(T - 6 * PERIOD)
+  it('buckets calendar months ending at now, and windows by month count', () => {
+    expect(planningWindowStart(6, T)).toBe(monthStart(2026, 4))
     expect(planningWindowStart('all', T)).toBeUndefined()
-    expect(planningBucketsForCount(3, T)).toEqual([T - 2 * PERIOD, T - PERIOD, T])
-    const records = [record({ createdAt: T - 20 * PERIOD })]
-    expect(planningBuckets('all', records, T)).toHaveLength(20)
-    expect(planningBuckets('all', [record({ createdAt: T - 100 * PERIOD })], T)).toHaveLength(
-      MAX_ALL_PLANNING_PERIODS,
+    expect(planningBucketsForCount(3, T)).toEqual([
+      monthEnd(2026, 7),
+      monthEnd(2026, 8),
+      T,
+    ])
+    const twentyMonthsAgo = new Date(2025, 1, 15, 12).getTime()
+    expect(planningBuckets('all', [record({ createdAt: twentyMonthsAgo })], T)).toHaveLength(21)
+    const longAgo = new Date(2015, 0, 15, 12).getTime()
+    expect(planningBuckets('all', [record({ createdAt: longAgo })], T)).toHaveLength(
+      MAX_ALL_PLANNING_MONTHS,
     )
   })
 
-  it('counts delivered initiatives in each period, from the window’s completed sample', () => {
+  it('counts delivered initiatives in each calendar month, from the window’s completed sample', () => {
     const records = [
       record({ id: 'a', delivered: true, committedAt: T - 80 * DAY, completedAt: T - 3 * DAY }),
-      record({ id: 'b', delivered: true, committedAt: T - 90 * DAY, completedAt: T - 2 * PERIOD - 5 * DAY }),
-      record({ id: 'c', delivered: true, committedAt: T - 100 * DAY, completedAt: T - 9 * PERIOD }),
+      record({ id: 'b', delivered: true, committedAt: T - 90 * DAY, completedAt: new Date(2026, 8, 5, 12).getTime() }),
+      record({ id: 'c', delivered: true, committedAt: T - 100 * DAY, completedAt: new Date(2025, 0, 15, 12).getTime() }),
       record({ id: 'open', committedAt: T - 5 * DAY }),
     ]
     const buckets = planningBuckets(6, records, T)
-    expect(planningThroughput(records, buckets)).toEqual([0, 0, 0, 1, 0, 1])
-    expect(planningPeriodDelivered(records, T).map((r) => r.id)).toEqual(['a'])
-    expect(planningDelivered(records, T - 6 * PERIOD).map((r) => r.id)).toEqual(['a', 'b'])
-    expect(planningDelivered(records, T - 2 * PERIOD).map((r) => r.id)).toEqual(['a'])
+    expect(planningThroughput(records, buckets)).toEqual([0, 0, 0, 0, 1, 1])
+    expect(planningMonthDelivered(records, T).map((r) => r.id)).toEqual(['a'])
+    expect(planningDelivered(records, planningWindowStart(6, T)).map((r) => r.id)).toEqual(['a', 'b'])
   })
 
   it('reads delivery times committed to delivered, with missing clocks left out', () => {
@@ -257,66 +267,107 @@ describe('initiative delivery history', () => {
     expect(planningDeliveryStats(records, T - 15 * DAY).n).toBe(1)
   })
 
-  it('answers when an open scope is done, or refuses a thin sample', () => {
-    const flat = (n: number, value: number) => Array.from({ length: n }, () => value)
-    expect(forecastInitiativesWhen(0, flat(4, 1), T)).toMatchObject({ ok: false, reason: 'no-scope' })
-    expect(forecastInitiativesWhen(2, [], T)).toMatchObject({ ok: false, reason: 'no-throughput' })
-    expect(forecastInitiativesWhen(2, flat(MIN_PLANNING_PERIODS - 1, 2), T)).toMatchObject({
+  it('answers when an open scope is done from lead times, or refuses a thin sample', () => {
+    const open = (id: string, over: Partial<InitiativePlanRecord> = {}) =>
+      record({ id, committedAt: T - 10 * DAY, stage: 'inProgress', ...over })
+    const samples = [30, 40, 50, 60]
+    expect(forecastInitiativesWhen([], samples, T)).toMatchObject({ ok: false, reason: 'no-scope' })
+    expect(forecastInitiativesWhen([open('a')], [], T)).toMatchObject({ ok: false, reason: 'no-history' })
+    expect(forecastInitiativesWhen([open('a')], [30, 40], T)).toMatchObject({
       ok: false,
       reason: 'thin-history',
     })
-    expect(forecastInitiativesWhen(2, Array.from({ length: MIN_PLANNING_PERIODS }, (_, i) => (i < MIN_PLANNING_DELIVERED - 1 ? 1 : 0)), T)).toMatchObject({
-      ok: false,
-      reason: 'thin-history',
-    })
+    expect(
+      forecastInitiativesWhen([open('a', { commitmentKnown: false })], samples, T),
+    ).toMatchObject({ ok: false, reason: 'unknown-commitment' })
 
-    const first = forecastInitiativesWhen(4, flat(6, 1), T, { seed: 7 })
-    const again = forecastInitiativesWhen(4, flat(6, 1), T, { seed: 7 })
+    const records = [open('a'), open('b', { committedAt: T - 5 * DAY })]
+    const first = forecastInitiativesWhen(records, samples, T, { seed: 7 })
+    const again = forecastInitiativesWhen(records, samples, T, { seed: 7 })
     expect(first).toEqual(again)
     expect(first.ok && again.ok).toBe(true)
     if (first.ok && again.ok) {
-      expect(first.periods.p50).toBe(4)
-      expect(first.periods.p50!).toBeLessThanOrEqual(first.periods.p85!)
-      expect(first.periods.p85!).toBeLessThanOrEqual(first.periods.p95!)
-      expect(first.dates.p50).toBe(T + 4 * PERIOD)
       expect(first.trials).toBe(5000)
-      expect(first.sampledPeriods).toBe(6)
-      expect(first.delivered).toBe(6)
+      expect(first.sampledDeliveries).toBe(4)
+      expect(first.remaining).toBe(2)
+      expect(first.dates.p50).toBeGreaterThan(T)
+      expect(first.dates.p50!).toBeLessThanOrEqual(first.dates.p85!)
+      expect(first.dates.p85!).toBeLessThanOrEqual(first.dates.p95!)
+      expect(first.outcomes).toHaveLength(2)
+      for (const outcome of first.outcomes) {
+        expect(outcome.dates.p50).toBeGreaterThan(T)
+        expect(outcome.pastHistory).toBe(false)
+      }
     }
   })
 
-  it('forecasts capacity by a date, including the chance of the planned count', () => {
-    const flat = (n: number) => Array.from({ length: n }, () => 1)
-    expect(forecastInitiativeCapacity(flat(4), T, T - 1)).toMatchObject({ ok: false, reason: 'past-date' })
-    expect(forecastInitiativeCapacity([], T, T + PERIOD)).toMatchObject({ ok: false, reason: 'no-throughput' })
-    expect(forecastInitiativeCapacity(flat(MIN_PLANNING_PERIODS - 1), T, T + 2 * PERIOD)).toMatchObject({
+  it('conditions lead times on elapsed time and gives a target-date chance', () => {
+    // Committed 20 days ago; only the 30- and 50-day deliveries survive, leaving 10 or 30 days.
+    const aged = record({ id: 'aged', committedAt: T - 20 * DAY, stage: 'inProgress' })
+    const forecast = forecastInitiativesWhen([aged], [10, 30, 50], T, { trials: 200, seed: 5 })
+    expect(forecast.ok).toBe(true)
+    if (forecast.ok) {
+      const outcome = forecast.outcomes[0]
+      expect(outcome.dates.p50).toBeGreaterThanOrEqual(T + 10 * DAY)
+      expect(outcome.dates.p95).toBeLessThanOrEqual(T + 30 * DAY)
+    }
+
+    const today = record({
+      id: 'today',
+      committedAt: T,
+      stage: 'inProgress',
+      targetEndDate: new Date(T + 60 * DAY).toISOString().slice(0, 10),
+    })
+    const certain = forecastInitiativesWhen([today], [30, 30, 30], T, { trials: 100, seed: 2 })
+    expect(certain.ok).toBe(true)
+    if (certain.ok) {
+      expect(certain.outcomes[0].chanceByTarget).toBe(1)
+    }
+    const old = record({
+      id: 'old',
+      committedAt: T - 40 * DAY,
+      stage: 'inProgress',
+      targetEndDate: new Date(T + 60 * DAY).toISOString().slice(0, 10),
+    })
+    const pastSample = forecastInitiativesWhen([old], [30, 30, 30], T, { trials: 100, seed: 2 })
+    expect(pastSample.ok && pastSample.outcomes[0].pastHistory).toBe(true)
+  })
+
+  it('forecasts how many scope initiatives finish by a date, including the chance of a planned count', () => {
+    const open = (id: string, committedAt = T) =>
+      record({ id, committedAt, stage: 'inProgress' })
+    const records = [open('a'), open('b'), open('c')]
+    const samples = [30, 30, 30]
+    expect(forecastInitiativeCapacity([], samples, T, T + 40 * DAY)).toMatchObject({
+      ok: false,
+      reason: 'no-scope',
+    })
+    expect(forecastInitiativeCapacity(records, samples, T, T - 1)).toMatchObject({
+      ok: false,
+      reason: 'past-date',
+    })
+    expect(forecastInitiativeCapacity(records, [], T, T + 40 * DAY)).toMatchObject({
+      ok: false,
+      reason: 'no-history',
+    })
+    expect(forecastInitiativeCapacity(records, [30, 40], T, T + 40 * DAY)).toMatchObject({
       ok: false,
       reason: 'thin-history',
     })
 
-    const result = forecastInitiativeCapacity(flat(6), T, T + 3 * PERIOD, { planned: 3, seed: 3 })
+    const result = forecastInitiativeCapacity(records, samples, T, T + 40 * DAY, {
+      planned: 3,
+      seed: 3,
+    })
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.atLeastCount).toEqual({ p50: 3, p85: 3, p95: 3 })
       expect(result.share).toBe(1)
       expect(result.mean).toBe(3)
-      expect(result.horizonPeriods).toBe(3)
       expect(result.planned).toBe(3)
     }
-    // A planned count beyond the capacity history has no chance.
-    const tooMany = forecastInitiativeCapacity(flat(6), T, T + 2 * PERIOD, { planned: 9, seed: 3 })
-    expect(tooMany.ok && tooMany.share).toBe(0)
-    // Confidence lowers the guaranteed count as the confidence rises.
-    const mixed = forecastInitiativeCapacity([0, 0, 1, 1, 2, 1, 0, 2], T, T + 4 * PERIOD, {
-      planned: 2,
-      seed: 11,
-    })
-    if (mixed.ok) {
-      expect(mixed.atLeastCount.p95).toBeLessThanOrEqual(mixed.atLeastCount.p85)
-      expect(mixed.atLeastCount.p85).toBeLessThanOrEqual(mixed.atLeastCount.p50)
-    } else {
-      throw new Error('expected a capacity answer')
-    }
+    const none = forecastInitiativeCapacity(records, samples, T, T + 20 * DAY, { planned: 2, seed: 3 })
+    expect(none.ok && none.share).toBe(0)
   })
 
   it('reads a likely finish only when the sample and commitment can carry it', () => {
@@ -355,5 +406,91 @@ describe('the Planning window', () => {
     expect(isPlanningWindow('all')).toBe(true)
     expect(isPlanningWindow(4)).toBe(false)
     expect(isPlanningWindow('12')).toBe(false)
+  })
+})
+
+describe('planning targets and horizons', () => {
+  const record = (over: Partial<InitiativePlanRecord> = {}): InitiativePlanRecord => ({
+    id: 'r1',
+    title: 'Initiative',
+    createdAt: T - 80 * DAY,
+    committedAt: T - 10 * DAY,
+    commitmentKnown: true,
+    delivered: false,
+    stage: 'inProgress',
+    percent: 25,
+    leaves: 4,
+    done: 1,
+    ...over,
+  })
+  const delivery = { n: 10, p50: 30, p85: 60, p95: 80 }
+
+  it('reads target end, falls back to due date, and classifies target risk against delivery p50/p85', () => {
+    expect(planningTargetDate(record({ targetEndDate: '2026-12-31', dueDate: '2026-11-01' }))).toBe('2026-12-31')
+    expect(planningTargetDate(record({ dueDate: '2026-11-01' }))).toBe('2026-11-01')
+    expect(planningTargetDate(record())).toBeUndefined()
+
+    expect(initiativeTargetRisk(record({ targetEndDate: '2026-12-31' }), delivery, T)).toBe('on-track')
+    expect(initiativeTargetRisk(record({ targetEndDate: '2026-11-25' }), delivery, T)).toBe('tight')
+    expect(initiativeTargetRisk(record({ targetEndDate: '2026-11-01' }), delivery, T)).toBe('at-risk')
+    expect(initiativeTargetRisk(record({ targetEndDate: '2026-10-01' }), delivery, T)).toBe('past-target')
+    expect(initiativeTargetRisk(record(), delivery, T)).toBe('no-target')
+    expect(initiativeTargetRisk(record({ targetEndDate: '2026-12-31' }), { n: 0 }, T)).toBe('unassessed')
+  })
+
+  it('buckets targeted demand into the next calendar months, leaving past and unscheduled out', () => {
+    const horizon = planningFutureMonths(T, 4)
+    expect(horizon).toHaveLength(4)
+    expect(horizon[0]).toBe(monthEnd(2026, 9))
+    const records = [
+      record({ id: 'first', targetEndDate: '2026-10-20' }),
+      record({ id: 'second-a', targetEndDate: '2026-11-05' }),
+      record({ id: 'second-b', targetEndDate: '2026-11-25' }),
+      record({ id: 'past', targetEndDate: '2026-09-20' }),
+      record({ id: 'none' }),
+    ]
+    expect(planningTargetDemand(records, horizon)).toEqual([1, 2, 0, 0])
+    expect(
+      planningForecastFinishCounts(
+        [
+          { dates: { p85: new Date(2026, 9, 20, 12).getTime() } },
+          { dates: { p85: new Date(2026, 10, 5, 12).getTime() } },
+        ],
+        horizon,
+      ),
+    ).toEqual([1, 1, 0, 0])
+  })
+
+  it('reads monthly commitments, open WIP over time and delivery-time shapes', () => {
+    const months = planningBucketsForCount(3, T)
+    const records = [
+      record({
+        id: 'early',
+        committedAt: new Date(2026, 7, 10, 12).getTime(),
+        completedAt: new Date(2026, 8, 20, 12).getTime(),
+        delivered: true,
+        stage: 'done',
+      }),
+      record({
+        id: 'mid',
+        committedAt: new Date(2026, 8, 10, 12).getTime(),
+        completedAt: new Date(2026, 9, 1, 12).getTime(),
+        delivered: true,
+        stage: 'done',
+      }),
+      record({
+        id: 'open',
+        committedAt: new Date(2026, 9, 5, 12).getTime(),
+        stage: 'inProgress',
+      }),
+    ]
+    expect(planningCommitments(records, months)).toEqual([1, 1, 1])
+    expect(planningOpenSeries(records, months)).toEqual([1, 1, 1])
+    const shapes = planningDeliveryByMonth(records, months)
+    expect(shapes[0].n).toBe(0)
+    expect(shapes[1].n).toBe(1)
+    expect(shapes[1].p50).toBeCloseTo(41)
+    expect(shapes[2].n).toBe(1)
+    expect(shapes[2].p50).toBeCloseTo(21)
   })
 })

@@ -27,6 +27,8 @@
  */
 
 import { DEFAULT_FLOW_WINDOW, flowWindowParam, isFlowWindow, type FlowWindow } from '@/domain/flowWindow'
+import { DEFAULT_FLOW_SECTION, isFlowSection, type FlowSection } from '@/domain/flowSection'
+import { DEFAULT_PLANNING_SECTION, isPlanningSection, type PlanningSection } from '@/domain/planningSection'
 import type { ServiceBasis } from '@/domain/metrics'
 import {
   DEFAULT_PLANNING_WINDOW,
@@ -104,10 +106,14 @@ export interface Place {
   planningWindow?: PlanningWindow
   /** The initiative category the Planning view reads, when it is one rather than every category. */
   planningCategoryId?: string | null
+  /** The Planning view's section, when it is not the default Plan section. */
+  planningSection?: PlanningSection
   /** The Flow view's service-level clock, when it is lead rather than cycle. */
   serviceBasis?: ServiceBasis
   /** The Flow view's service-level confidence, when it is not the default 85 percent. */
   serviceShare?: number
+  /** The Flow view's section, when it is not the default Cycle time section. */
+  flowSection?: FlowSection
   /**
    * The Timeline's semantic scale, when it is not the default. Like the Flow view's window, it is
    * part of the place: a link that opens the axis by weeks or quarters must open that.
@@ -195,13 +201,19 @@ export function urlQuery(place: Place): string {
     if (place.serviceShare !== undefined && place.serviceShare !== DEFAULT_SERVICE_SHARE) {
       params.set('sle-share', String(Math.round(place.serviceShare * 10) / 10))
     }
+    if (place.flowSection !== undefined && place.flowSection !== DEFAULT_FLOW_SECTION) {
+      params.set('section', place.flowSection)
+    }
   }
-  // The Planning view's window and initiative category are its reading, in four-week periods.
+  // The Planning view's window and initiative category are its reading, in calendar months.
   if (place.view === 'planning') {
     if (place.planningWindow !== undefined && place.planningWindow !== DEFAULT_PLANNING_WINDOW) {
-      params.set('periods', planningWindowParam(place.planningWindow))
+      params.set('months', planningWindowParam(place.planningWindow))
     }
     if (place.planningCategoryId) params.set('category', place.planningCategoryId)
+    if (place.planningSection !== undefined && place.planningSection !== DEFAULT_PLANNING_SECTION) {
+      params.set('section', place.planningSection)
+    }
   }
   // The same rule for the Timeline's scale: the default is left out, so an ordinary link stays
   // the shortest true thing to say.
@@ -315,9 +327,9 @@ export function placeFromQuery(search: string): Partial<Place> {
   if (flow) place.flowId = flow
   const type = params.get('type')
   if (type) place.typeId = type
-  const periods = params.get('periods')
-  if (periods !== null) {
-    const window = periods === 'all' ? 'all' : Number(periods)
+  const months = params.get('months') ?? params.get('periods')
+  if (months !== null) {
+    const window = months === 'all' ? 'all' : Number(months)
     if (isPlanningWindow(window)) place.planningWindow = window
   }
   const category = params.get('category') ?? params.get('kind')
@@ -329,6 +341,9 @@ export function placeFromQuery(search: string): Partial<Place> {
     const share = Number(sleShare)
     if (Number.isFinite(share) && share >= 1 && share <= 99) place.serviceShare = Math.round(share * 10) / 10
   }
+  const section = params.get('section')
+  if (view === 'flow' && section !== null && isFlowSection(section)) place.flowSection = section
+  if (view === 'planning' && section !== null && isPlanningSection(section)) place.planningSection = section
   // Semantic scale is the current Timeline reading. Old `zoom` links still land: compact was the
   // week-like reading and normal/wide stay on the day-by-day scale.
   const scale = params.get('scale')

@@ -438,8 +438,11 @@ toolbar. When the board has more than one cards workflow, the arrow beside **Car
 the card belongs to; choosing a flow also makes the card there. An initiative is made in the
 initiatives workflow's Committed footer (**Initiative**) or from **Initiative** in the toolbar.
 A discovery option is made with **Option** in the Discovery view (or **New** on a phone),
-in Ideas, as type None unless another card type is chosen. A card
-that turns out to be an outcome can be converted from its card menu (**Convert to initiative**):
+in Ideas, as type None unless another card type is chosen. These create buttons act on click
+only and keep an open side drawer in place, whether they sit in a column footer, the secondary
+bar or the Discovery bar. A newly created card, initiative or option opens in the drawer with
+its **Title** field focused and its placeholder selected, so typing immediately names it. A card that turns out to be an outcome can be converted from its card
+menu (**Convert to initiative**):
 the same item is kept — its id, people, tags, links, comments, dependencies, parent and history —
 and it takes the Initiative type, with the old type recorded in its history. Its placement leaves
 the cards flow for the initiatives section of the same stage; its category is left for you to choose.
@@ -522,7 +525,7 @@ exit-criteria and links sections are rose-50 with rose hairlines and a rose-300 
 type's icon glyph and name stay, the **Blocked** pill stays solid rose, and **Waiting on N** sits on
 the parent row in the body. A type None card draws no cap or strip. At Full, below the footer and
 exit-criteria checklist, a **Links (N)** section lists open dependencies in both directions:
-**Depends on** (amber) and **Waiting on this** (*waiting on this card*,
+**Depends on** (*must finish first*, amber) and **Waiting on this** (*waiting on this card*,
 indigo). Each row names the linked item, its stage pill, and a small rose **Blocked** badge when
 the linked item is marked blocked (with the reason in its title and a rose row edge). Closed and
 satisfied links stay in the drawer, and when none are open the section is not drawn. Pressing a
@@ -553,9 +556,11 @@ would be. **More** at the top of the drawer opens a small anchored menu for
 **Duplicate**, **Cancel**/**Discard**/**Archive** and **Delete** — or **Restore** for filed work, and
 with the reason stated when an action is unavailable — without moving the drawer's fields; Escape
 closes it back to **More**. An unfinished delivery card offers **Cancel**, sending it to the board's
-Archive recorded as **Cancelled** with any optional reason. A discovery option offers only
-**Discard** (never **Cancel**, **Archive** or **Delete**); discarding sends it to the board's Archive
-recorded as **Discarded** with any optional reason. Discovery options carry no dependencies in either
+Archive recorded as **Cancelled** with any optional reason. A single discovery option offers only
+**Discard** in its drawer and card menu (never **Cancel** or **Archive**); discarding sends it to the
+board's Archive recorded as **Discarded** with any optional reason. Selecting several items in the
+bulk bar also offers **Delete**, which permanently removes the selected cards or options after
+confirmation. Discovery options carry no dependencies in either
 direction and no parent; organize them with types and tags until they are committed to delivery.
 Their card menu disables **Set parent…** and **Remove parent**, and the drawer omits **Parent** and
 **Dependencies** controls. **Overview** opens with a compact **Details** summary — status and column,
@@ -579,7 +584,9 @@ menu and bulk bar apply the same rule. A due date before the plan is a warning, 
 **Due before target** names whether the promise falls before the planned start or finish.
 Select words in the description and the toolbar formats them in place while the field still stores Markdown. Markdown shortcuts work as you
 type too: `# ` starts a heading, `- ` or `1. ` a list, and `**bold**`, `*italic*` and `` `code` ``
-are recognised as they close. Typing `@` in the description offers a teammate to tag, and `#`
+are recognised as they close. Title and description save as you type; while either is focused a
+**Done** button beside it finishes editing, as do Enter for the title and Ctrl/Cmd+Enter for the
+description. Typing `@` in the description offers a teammate to tag, and `#`
 opens the searchable card picker at once: with nothing typed it lists the active cards on the board
 you are viewing, other than the card itself, and once you type it searches every matching active
 card across the workspace; archived cards are never offered. Escape closes the picker without
@@ -825,20 +832,24 @@ the card menu stays closed until the pick finishes, Escape cancels it, or its Ca
   its dated child cards and nested initiatives on indented rows — their dates are edited inline on
   the row, and the title opens the panel.
 - **Planning** — on a team or program board, how the board's delivery initiatives have actually
-  been delivered and when its open ones are likely to finish. Commitment is the first delivery
+  been delivered and how its open ones fit capacity and targets. Commitment is the first delivery
   leaf entering Committed and delivery is when the last leaf reaches Done; discovery options,
-  their moves and abandoned options stay out of the sample. Archived completed initiatives stay in
-  the sample and cancelled or discarded ones do not. The header reads open, committed, delivered in the window,
-  delivery time (median, p85, p95 and sample) and oldest open age. The charts show delivered
-  initiatives per four-week period and delivery-time distribution, and the lists name the open and
-  delivered initiatives (a row opens its panel). Two Monte Carlo forecasts answer the quarter
-  questions: **When all open initiatives are done** (p50/p85/p95 dates) and **How many can we
-  deliver by a date** (counts at 50/85/95% confidence and the chance of delivering at least a
-  planned count), with a reference finish date on each open row.
-  **Definitions** opens the time glossary on demand, and each panel or forecast card has an info
-  control for its explanation and trial assumptions, so the reading stays compact. The window
-  (6, 12 or 24 four-week periods, or all history capped at two years) and the initiative-category
-  filter are kept in the page's address. A portfolio has no own initiatives and no Planning view.
+  their moves and abandoned options stay out of the sample, archived completed initiatives stay in
+  the sample and cancelled or discarded ones do not. The header reads open, committed, delivered
+  in the window, delivery time (median, p85, p95 and sample) and oldest open age. Three sections
+  in the address separate the work: **Plan** holds the seeded lead-time forecasts (each open
+  initiative samples a remaining delivery time from delivered-initiative history, conditioned on
+  elapsed time since commitment; an inline, view-only scope chooser selects who is forecast),
+  **Target timeline** over the next six calendar months comparing target months with forecast p85
+  finishes, and **Target-date risk** plus **Planning gaps**; **Open initiatives** carries a
+  sortable target/risk list with forecast p50/p85 and chance by target, **Initiative age by
+  stage** and **Commitments vs deliveries**; **History** shows monthly throughput, delivery time
+  by month, the delivery-time distribution and delivered initiatives. Every row and age dot opens
+  its panel. **Definitions** opens the time glossary on demand, and each panel or forecast card
+  has an info control for its explanation and trial assumptions. The history window (6, 12 or 24
+  calendar months, or all history capped at two years of monthly charts) and the
+  initiative-category filter are kept in the page's address. A portfolio has no own initiatives
+  and no Planning view.
   Planning is separate from Flow: a team board's Flow is the cards reading, and a program
   board's Flow compares its linked workflows at a high level; both are explained in
   [Lean metrics](metrics.md).
@@ -881,18 +892,22 @@ pressing the empty canvas alone leaves both in place until the click completes. 
   opens that dependency inspector immediately, where the directions are named. The view
   is read-only and derived live; nothing is saved there. A portfolio board does not offer it.
 - **Flow** — reads delivery flows only; discovery options and moves before commitment enter no
-  chart or clock. On a team board, lead time (committed to done) and cycle time
-  (how long it takes to finish once work has started), their distributions and weekly ranges,
-  throughput, aging work, WIP by age, net flow, a service level you can read from either end (a
-  confidence gives the days, a duration gives the share) and a forecast of when the open work could
-  finish. **Definitions** opens the time glossary on demand and each chart's info icon explains that
-  chart, keeping the definitions and long chart notes out of the reading; **Export CSV** sits at the
-  top right of the header card. The time window (4 to 26 weeks, or all history), the cards-flow
-  filter and the card-type filter are kept in the page's address. A program board's Flow is a
-  higher-level comparison of its linked workflows: each linked delivery workflow shows in flight,
-  delivered, lead time, cycle time and flow efficiency, and each initiatives workflow shows open
-  committed initiatives, delivered, delivery time and the oldest open initiative; discovery flows
-  are ignored. The same window is in the address, each
+  chart or clock. On a team board its readings are grouped into **Cycle time**, **Work in progress**
+  and **Delivery & forecast** sections, with the chosen section kept in the address alongside the
+  window (4 to 26 weeks, or all history), cards-flow and card-type filters. The header keeps the
+  summary readings, Definitions and Export CSV above them. Cycle time covers lead and cycle
+  distributions, weekly ranges and **Stage cycle time** (median, p85 and p95 per delivery stage);
+  Work in progress covers **Aging WIP by stage** (open cards aged in their current stage against
+  that stage's historical p50/p85, with blocked and past-p85 marks), the compact oldest-first
+  **Cards in flight** list with stage-p85 bars, weekly **WIP and age** with its summary and folded
+  table, and cumulative flow; Delivery & forecast covers throughput, net flow, a service level you
+  can read from either end (a confidence gives the days, a duration gives the share) and a forecast
+  of when the open work could finish. **Definitions** opens the time glossary on demand and each
+  chart's info icon explains that chart, keeping the definitions and long chart notes out of the
+  reading. A program board's Flow is a higher-level comparison of its linked workflows: each linked
+  delivery workflow shows in flight, delivered, lead time, cycle time and flow efficiency, and each
+  initiatives workflow shows open committed initiatives, delivered, delivery time and the oldest
+  open initiative; discovery flows are ignored. The same window is in the address, each
   workflow is read independently from its own board, and the overview carries no detailed charts,
   forecast or CSV export. A portfolio board offers no Flow view. The definitions and the reasoning
   are in [Lean metrics](metrics.md).

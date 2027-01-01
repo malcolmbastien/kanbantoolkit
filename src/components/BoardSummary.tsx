@@ -989,6 +989,8 @@ function Cell({
 
       {onAddInitiative && !editMode && detail !== 'mini' && (stage === 'committed' || stage === 'backlog') && leaf ? (
         <button
+          type="button"
+          data-board-add="initiative"
           onClick={() => onAddInitiative(lane.id)}
           title={`Add initiative to ${lane.name || 'this column'}`}
           aria-label={`Add initiative to ${lane.name || 'this column'}`}

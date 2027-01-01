@@ -153,6 +153,11 @@ export function useReturnFocus(): void {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     return () => {
       queueMicrotask(() => {
+        // A panel replaced by another panel (opening a linked card, or making a new item) may
+        // already have put the caret in its own field. Only return the caret to the old opener
+        // when nothing else has claimed it.
+        const active = document.activeElement
+        if (active && active !== document.body && active.isConnected) return
         if (opener && document.contains(opener)) opener.focus()
       })
     }

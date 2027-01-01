@@ -9,7 +9,7 @@ import {
   type ReactNodeViewProps,
 } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { AtSign, Bold, Code, Hash, Heading2, Italic, Link2, List, ListOrdered, StickyNote, X } from 'lucide-react'
+import { AtSign, Bold, Check, Code, Hash, Heading2, Italic, Link2, List, ListOrdered, StickyNote, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { renderMarkdown } from '@/lib/markdown'
 import { STAGE_PILL } from '@/lib/colors'
@@ -425,7 +425,12 @@ export function DescriptionEditor({
         class:
           'rich-text min-h-[96px] max-h-72 overflow-auto px-3 py-2.5 text-meta leading-relaxed text-slate-700 outline-none',
       },
-      handleKeyDown: (_view, event) => {
+      handleKeyDown: (view, event) => {
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault()
+          view.dom.blur()
+          return true
+        }
         const current = suggestionRef.current
         if (!current) return false
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -604,6 +609,19 @@ export function DescriptionEditor({
             >
               <Heading2 size={13} />
             </Tool>
+            {focused && (
+              <button
+                type="button"
+                data-description-done
+                aria-label="Finish editing text"
+                title="Finish editing text"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => editor?.view.dom.blur()}
+                className="tap ml-auto inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 text-micro font-semibold text-indigo-800 transition hover:border-indigo-300 hover:bg-indigo-100"
+              >
+                <Check size={12} aria-hidden /> Done
+              </button>
+            )}
           </div>
         )}
 

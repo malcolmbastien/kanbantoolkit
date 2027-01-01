@@ -76,6 +76,12 @@ describe('the query a place writes', () => {
     expect(urlQuery(place({ view: 'flow', serviceBasis: 'lead', serviceShare: 87.5 }))).toBe(
       '?board=b-atlas&view=flow&sle=lead&sle-share=87.5',
     )
+    // The Flow section is part of the reading; the default Cycle time section is left out.
+    expect(urlQuery(place({ view: 'flow', flowSection: 'cycle' }))).toBe('?board=b-atlas&view=flow')
+    expect(urlQuery(place({ view: 'flow', flowSection: 'wip' }))).toBe('?board=b-atlas&view=flow&section=wip')
+    expect(urlQuery(place({ view: 'flow', flowSection: 'delivery' }))).toBe(
+      '?board=b-atlas&view=flow&section=delivery',
+    )
     // A window, a flow and a type mean nothing on a board's own flow or on another view: one place,
     // one URL.
     expect(urlQuery(place({ range: 4 }))).toBe('?board=b-atlas')
@@ -107,13 +113,20 @@ describe('the query a place writes', () => {
   it('writes a Planning reading, but not the default window', () => {
     expect(urlQuery(place({ view: 'planning' }))).toBe('?board=b-atlas&view=planning')
     expect(urlQuery(place({ view: 'planning', planningWindow: 12 }))).toBe('?board=b-atlas&view=planning')
-    expect(urlQuery(place({ view: 'planning', planningWindow: 6 }))).toBe('?board=b-atlas&view=planning&periods=6')
-    expect(urlQuery(place({ view: 'planning', planningWindow: 'all' }))).toBe('?board=b-atlas&view=planning&periods=all')
+    expect(urlQuery(place({ view: 'planning', planningWindow: 6 }))).toBe('?board=b-atlas&view=planning&months=6')
+    expect(urlQuery(place({ view: 'planning', planningWindow: 'all' }))).toBe('?board=b-atlas&view=planning&months=all')
     expect(urlQuery(place({ view: 'planning', planningCategoryId: 'c-bet' }))).toBe(
       '?board=b-atlas&view=planning&category=c-bet',
     )
     expect(urlQuery(place({ view: 'planning', planningWindow: 24, planningCategoryId: 'c-bet' }))).toBe(
-      '?board=b-atlas&view=planning&periods=24&category=c-bet',
+      '?board=b-atlas&view=planning&months=24&category=c-bet',
+    )
+    expect(urlQuery(place({ view: 'planning', planningSection: 'plan' }))).toBe('?board=b-atlas&view=planning')
+    expect(urlQuery(place({ view: 'planning', planningSection: 'open' }))).toBe(
+      '?board=b-atlas&view=planning&section=open',
+    )
+    expect(urlQuery(place({ view: 'planning', planningSection: 'history' }))).toBe(
+      '?board=b-atlas&view=planning&section=history',
     )
     // Planning's parts mean nothing on another view.
     expect(urlQuery(place({ planningWindow: 6, planningCategoryId: 'c-bet' }))).toBe('?board=b-atlas')
@@ -216,6 +229,13 @@ describe('the place a query names', () => {
     expect(placeFromQuery('?view=flow&sle-share=0').serviceShare).toBeUndefined()
     expect(placeFromQuery('?view=flow&sle-share=100').serviceShare).toBeUndefined()
     expect(placeFromQuery('?view=flow&sle-share=nonsense').serviceShare).toBeUndefined()
+  })
+
+  it('reads a Flow section and drops one it does not know', () => {
+    expect(placeFromQuery('?board=b-atlas&view=flow&section=wip').flowSection).toBe('wip')
+    expect(placeFromQuery('?view=flow&section=cycle').flowSection).toBe('cycle')
+    expect(placeFromQuery('?view=flow&section=delivery').flowSection).toBe('delivery')
+    expect(placeFromQuery('?view=flow&section=nonsense').flowSection).toBeUndefined()
   })
 
   it('reads a Timeline scale, dropping the ones it does not know and mapping old zoom links', () => {
@@ -358,7 +378,7 @@ describe('the place a query names', () => {
   })
 
   it('reads a Planning window and initiative category, dropping what it does not know', () => {
-    expect(placeFromQuery('?board=b-atlas&view=planning&periods=24&category=c-bet')).toEqual({
+    expect(placeFromQuery('?board=b-atlas&view=planning&months=24&category=c-bet')).toEqual({
       boardId: 'b-atlas',
       view: 'planning',
       planningWindow: 24,
@@ -366,9 +386,18 @@ describe('the place a query names', () => {
     })
     // An old kind link still names the category.
     expect(placeFromQuery('?view=planning&kind=c-legacy').planningCategoryId).toBe('c-legacy')
-    expect(placeFromQuery('?view=planning&periods=all').planningWindow).toBe('all')
-    expect(placeFromQuery('?view=planning&periods=4').planningWindow).toBeUndefined()
-    expect(placeFromQuery('?view=planning&periods=nonsense').planningWindow).toBeUndefined()
+    expect(placeFromQuery('?view=planning&months=all').planningWindow).toBe('all')
+    // Old periods= links still read as months; the canonical link writes months=.
+    expect(placeFromQuery('?view=planning&periods=6').planningWindow).toBe(6)
+    expect(placeFromQuery('?view=planning&months=4').planningWindow).toBeUndefined()
+    expect(placeFromQuery('?view=planning&months=nonsense').planningWindow).toBeUndefined()
+  })
+
+  it('reads a Planning section only on Planning and drops one it does not know', () => {
+    expect(placeFromQuery('?board=b-atlas&view=planning&section=open').planningSection).toBe('open')
+    expect(placeFromQuery('?view=planning&section=history').planningSection).toBe('history')
+    expect(placeFromQuery('?view=planning&section=wip').planningSection).toBeUndefined()
+    expect(placeFromQuery('?view=flow&section=open').flowSection).toBeUndefined()
   })
 
   it('reads every view the app has', () => {

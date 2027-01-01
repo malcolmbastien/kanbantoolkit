@@ -11,9 +11,10 @@
  * - **Delivery** is when the last leaf below it reaches Done. An archived completed initiative is
  *   still a delivery, and its work stays in the sample; a discarded initiative is not.
  *
- * Its forecasts are Monte Carlo over how many initiatives the board delivered in each four-week
- * period. A slower cadence needs a coarser grain and a smaller minimum sample than a card flow:
- * four periods and three delivered initiatives is enough to answer, and anything thinner says so.
+ * Its forecasts are lead-time Monte Carlo: each open initiative draws a remaining delivery time
+ * from the board's delivered-initiative duration sample, conditioned on the time it has already
+ * spent since commitment. There are no throughput-period buckets; three delivered initiatives are
+ * enough of a duration sample to answer, and anything thinner says so.
  */
 
 import {
@@ -23,13 +24,15 @@ import {
   stageOf,
   type Graph,
 } from './derive'
+import { isIsoDay, parseDay } from './dates'
 import { effectiveStage, isDeliveryWorkStage } from './lanes'
 import {
   committedAt,
   flowRecordFromMoves,
+  median,
   mulberry32,
+  percentile,
   sampleStats,
-  WEEK_MS,
   type Range,
   type SampleStats,
   type StageMove,
@@ -39,13 +42,9 @@ import type { IssueType, Item, Stage } from './types'
 
 const DAY_MS = 86_400_000
 
-/** The grain of the Planning view: four weeks, matching the cadence of initiative delivery. */
-export const PLANNING_PERIOD_MS = 4 * WEEK_MS
-export const PLANNING_PERIOD_WEEKS = 4
-/** The longest all-history axis: two years of four-week periods. */
-export const MAX_ALL_PLANNING_PERIODS = 26
-/** The least history a forecast is allowed to stand on. */
-export const MIN_PLANNING_PERIODS = 4
+/** The longest all-history chart axis: two years of calendar months. */
+export const MAX_ALL_PLANNING_MONTHS = 24
+/** The least delivered-sample size a forecast is allowed to stand on. */
 export const MIN_PLANNING_DELIVERED = 3
 /** Fixed so the same board and window give the same answer twice. */
 export const PLANNING_TRIALS = 5_000
@@ -69,6 +68,10 @@ export interface InitiativePlanRecord {
   percent: number
   leaves: number
   done: number
+  /** The dates a planner set on the initiative itself; planning reads them as the target. */
+  targetStartDate?: string
+  targetEndDate?: string
+  dueDate?: string
 }
 
 /**
@@ -220,6 +223,9 @@ export function planningRecord(
     percent: hasLeaves ? roll!.percent : rootStage === 'done' ? 100 : 0,
     leaves: hasLeaves ? roll!.total : 0,
     done: hasLeaves ? roll!.done : 0,
+    ...(root.targetStartDate ? { targetStartDate: root.targetStartDate } : {}),
+    ...(root.targetEndDate ? { targetEndDate: root.targetEndDate } : {}),
+    ...(root.dueDate ? { dueDate: root.dueDate } : {}),
   }
 }
 
@@ -233,20 +239,39 @@ export function planningRecords(
   return roots.map((root) => planningRecord(root, graph, boardId, moves))
 }
 
-/** The start of the selected history window, or `undefined` for every recorded period. */
-export function planningWindowStart(window: PlanningWindow, now: number): number | undefined {
-  return window === 'all' ? undefined : now - window * PLANNING_PERIOD_MS
+function startOfMonth(at: number, offset = 0): number {
+  const date = new Date(at)
+  date.setDate(1)
+  date.setHours(0, 0, 0, 0)
+  date.setMonth(date.getMonth() + offset)
+  return date.getTime()
 }
 
-/** Fixed four-week boundaries ending at `now`, oldest first. */
-export function planningBucketsForCount(count: number, now: number): number[] {
-  const periods = Math.max(1, count)
-  return Array.from({ length: periods }, (_, index) => now - (periods - 1 - index) * PLANNING_PERIOD_MS)
+function endOfMonth(at: number, offset = 0): number {
+  return startOfMonth(at, offset + 1) - 1
+}
+
+/** The start of the selected history window in calendar months, or all history. */
+export function planningWindowStart(window: PlanningWindow, now: number): number | undefined {
+  return window === 'all' ? undefined : startOfMonth(now, -(window - 1))
 }
 
 /**
- * The period boundaries a reading draws: the chosen number of periods, or all recorded history
- * capped at two years so a long-lived board stays readable.
+ * Calendar-month boundaries ending at `now`, oldest first. Previous months end at month end; the
+ * current month is the partial boundary `now`. A bucket spans its own calendar month up to that
+ * boundary.
+ */
+export function planningBucketsForCount(count: number, now: number): number[] {
+  const months = Math.max(1, count)
+  return Array.from({ length: months }, (_, index) => {
+    const monthsAgo = months - 1 - index
+    return monthsAgo === 0 ? now : endOfMonth(now, -monthsAgo)
+  })
+}
+
+/**
+ * The month boundaries a reading draws: the chosen number of calendar months, or all recorded
+ * history capped at two years of months so a long-lived board stays readable.
  */
 export function planningBuckets(
   window: PlanningWindow,
@@ -258,8 +283,13 @@ export function planningBuckets(
     (oldest, record) => Math.min(oldest, record.createdAt, record.completedAt ?? Number.POSITIVE_INFINITY),
     now,
   )
-  const periods = Math.max(1, Math.min(MAX_ALL_PLANNING_PERIODS, Math.ceil((now - earliest) / PLANNING_PERIOD_MS)))
-  return planningBucketsForCount(periods, now)
+  const earliestDate = new Date(earliest)
+  const nowDate = new Date(now)
+  const months =
+    (nowDate.getFullYear() - earliestDate.getFullYear()) * 12 +
+    (nowDate.getMonth() - earliestDate.getMonth()) +
+    1
+  return planningBucketsForCount(Math.max(1, Math.min(MAX_ALL_PLANNING_MONTHS, months)), now)
 }
 
 /** Delivered initiatives in the window, with a known completion date. */
@@ -293,7 +323,7 @@ export function planningDeliveryStats(
   return sampleStats(planningDeliveryTimes(records, since))
 }
 
-/** Delivered initiatives whose delivery falls in each four-week period. */
+/** Delivered initiatives whose delivery falls in each calendar-month bucket. */
 export function planningThroughput(
   records: readonly InitiativePlanRecord[],
   buckets: readonly number[],
@@ -304,14 +334,14 @@ export function planningThroughput(
         (record) =>
           record.delivered &&
           record.completedAt !== undefined &&
-          record.completedAt > boundary - PLANNING_PERIOD_MS &&
+          record.completedAt > startOfMonth(boundary) &&
           record.completedAt <= boundary,
       ).length,
   )
 }
 
-/** Delivered initiatives in a single period, for the chart's kind segments. */
-export function planningPeriodDelivered(
+/** Delivered initiatives in a single calendar-month bucket, for the chart's kind segments. */
+export function planningMonthDelivered(
   records: readonly InitiativePlanRecord[],
   boundary: number,
 ): InitiativePlanRecord[] {
@@ -319,77 +349,144 @@ export function planningPeriodDelivered(
     (record) =>
       record.delivered &&
       record.completedAt !== undefined &&
-      record.completedAt > boundary - PLANNING_PERIOD_MS &&
+      record.completedAt > startOfMonth(boundary) &&
       record.completedAt <= boundary,
   )
 }
 
-export type PlanningRefusalReason = 'no-scope' | 'no-throughput' | 'thin-history'
+export type PlanningRefusalReason =
+  | 'no-scope'
+  | 'no-history'
+  | 'thin-history'
+  | 'unknown-commitment'
+
+const refuseLeadTime = (
+  records: readonly InitiativePlanRecord[],
+  deliveryTimes: readonly number[],
+): PlanningRefusalReason | undefined => {
+  if (records.length === 0) return 'no-scope'
+  if (records.some((record) => !record.commitmentKnown || record.committedAt === undefined)) {
+    return 'unknown-commitment'
+  }
+  if (deliveryTimes.length === 0) return 'no-history'
+  if (deliveryTimes.length < MIN_PLANNING_DELIVERED) return 'thin-history'
+  return undefined
+}
+
+/**
+ * Sample each open initiative's finish from delivered-initiative durations, conditioned on the
+ * time it has already spent since commitment. Returns one finish-time array per record.
+ */
+function simulateLeadTimes(
+  records: readonly InitiativePlanRecord[],
+  deliveryTimes: readonly number[],
+  now: number,
+  trials: number,
+  seed: number,
+): { finishes: number[][]; pastHistory: boolean[] } {
+  const sorted = [...deliveryTimes].filter((days) => Number.isFinite(days) && days >= 0).sort((a, b) => a - b)
+  const fallback = sampleStats(sorted).p85 ?? Math.max(1, ...sorted)
+  const candidatesByRecord = records.map((record) => {
+    const elapsedDays = Math.max(0, (now - (record.committedAt ?? now)) / DAY_MS)
+    return sorted.filter((days) => days > elapsedDays)
+  })
+  const random = mulberry32(seed)
+  const finishes: number[][] = []
+  // Build per-record arrays with their own elapsed-conditioned candidates.
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index]
+    const elapsedDays = Math.max(0, (now - (record.committedAt ?? now)) / DAY_MS)
+    const candidates = candidatesByRecord[index]
+    const array: number[] = []
+    for (let trial = 0; trial < trials; trial += 1) {
+      const remaining =
+        candidates.length > 0
+          ? candidates[Math.floor(random() * candidates.length)] - elapsedDays
+          : Math.max(1, fallback)
+      array.push(now + Math.max(0, remaining) * DAY_MS)
+    }
+    finishes[index] = array
+  }
+  return {
+    finishes,
+    pastHistory: candidatesByRecord.map((candidates) => candidates.length === 0),
+  }
+}
+
+export interface InitiativeForecastOutcome {
+  id: string
+  title: string
+  targetDate?: string
+  /** Forecast finish timestamps for this initiative. */
+  dates: Range
+  /** Share of trials finishing on or before the planned target day, when it has one. */
+  chanceByTarget?: number
+  /** True when the initiative is already older than every recorded delivery. */
+  pastHistory: boolean
+}
 
 /**
  * When every initiative in the open scope is likely to be done.
  *
- * Each trial draws a four-week period's historical delivery count with replacement and consumes
- * the open scope until it reaches zero. Exactly the scope-based model Flow uses, with the grain
- * and minimums initiative delivery can support.
+ * Each trial draws a remaining delivery time for every open initiative from the delivered
+ * initiative duration sample, conditioned on elapsed time since commitment, and takes the latest
+ * finish as "all done". No throughput buckets are involved; an initiative already older than
+ * every recorded delivery uses one p85 of extra tail and is marked `pastHistory`.
  */
 export type InitiativeWhenForecast =
   | {
       ok: true
       remaining: number
       trials: number
-      sampledPeriods: number
-      delivered: number
-      periods: Range
+      sampledDeliveries: number
       dates: Range
+      outcomes: InitiativeForecastOutcome[]
     }
   | {
       ok: false
       reason: PlanningRefusalReason
       remaining: number
-      delivered: number
-      periods: number
+      sampledDeliveries: number
     }
 
 export function forecastInitiativesWhen(
-  remaining: number,
-  periodThroughput: readonly number[],
+  records: readonly InitiativePlanRecord[],
+  deliveryTimes: readonly number[],
   now: number,
   options: { trials?: number; seed?: number } = {},
 ): InitiativeWhenForecast {
-  const sampledPeriods = periodThroughput.length
-  const delivered = periodThroughput.reduce((sum, count) => sum + count, 0)
-  const refusal = (reason: PlanningRefusalReason): InitiativeWhenForecast => ({
-    ok: false,
-    reason,
-    remaining,
-    delivered,
-    periods: sampledPeriods,
-  })
-  if (remaining <= 0) return refusal('no-scope')
-  if (sampledPeriods === 0 || delivered === 0) return refusal('no-throughput')
-  if (sampledPeriods < MIN_PLANNING_PERIODS || delivered < MIN_PLANNING_DELIVERED) return refusal('thin-history')
-
+  const remaining = records.length
+  const sampledDeliveries = deliveryTimes.length
+  const reason = refuseLeadTime(records, deliveryTimes)
+  if (reason) return { ok: false, reason, remaining, sampledDeliveries }
   const trials = options.trials ?? PLANNING_TRIALS
-  const random = mulberry32(options.seed ?? 1)
-  const outcomes: number[] = []
-  for (let trial = 0; trial < trials; trial += 1) {
-    let left = remaining
-    let periods = 0
-    while (left > 0 && periods < 520) {
-      left -= periodThroughput[Math.floor(random() * sampledPeriods)]
-      periods += 1
+  const { finishes, pastHistory } = simulateLeadTimes(records, deliveryTimes, now, trials, options.seed ?? 1)
+  const allDone = Array.from({ length: trials }, (_, trial) => Math.max(...finishes.map((finish) => finish[trial])))
+  const allStats = sampleStats(allDone)
+  const outcomes = records.map((record, index) => {
+    const stats = sampleStats(finishes[index])
+    const targetAt = planningTargetAt(record)
+    const chanceByTarget =
+      targetAt === undefined
+        ? undefined
+        : finishes[index].filter((finish) => finish <= targetAt).length / trials
+    return {
+      id: record.id,
+      title: record.title,
+      ...(planningTargetDate(record) ? { targetDate: planningTargetDate(record) } : {}),
+      dates: { p50: stats.p50, p85: stats.p85, p95: stats.p95 },
+      ...(chanceByTarget === undefined ? {} : { chanceByTarget }),
+      pastHistory: pastHistory[index],
     }
-    outcomes.push(periods)
+  })
+  return {
+    ok: true,
+    remaining,
+    trials,
+    sampledDeliveries,
+    dates: { p50: allStats.p50, p85: allStats.p85, p95: allStats.p95 },
+    outcomes,
   }
-  const stats = sampleStats(outcomes)
-  const periods: Range = { p50: stats.p50, p85: stats.p85, p95: stats.p95 }
-  const dates: Range = {
-    p50: stats.p50 !== undefined ? now + stats.p50 * PLANNING_PERIOD_MS : undefined,
-    p85: stats.p85 !== undefined ? now + stats.p85 * PLANNING_PERIOD_MS : undefined,
-    p95: stats.p95 !== undefined ? now + stats.p95 * PLANNING_PERIOD_MS : undefined,
-  }
-  return { ok: true, remaining, trials, sampledPeriods, delivered, periods, dates }
 }
 
 /** The count reached with at least `share` confidence in a sorted distribution of counts. */
@@ -400,12 +497,10 @@ function atLeastWithConfidence(sorted: readonly number[], share: number): number
 }
 
 /**
- * How many initiatives the board can deliver by a date, at 50%, 85% and 95% confidence.
+ * How many initiatives in the scope can be delivered by a date, at 50%, 85% and 95% confidence.
  *
- * Each trial adds one sampled delivery count per full four-week period until the date. A partial
- * final period is drawn as a whole sampled period with probability equal to its share of a period,
- * so the expected answer tracks the time available without pretending deliveries land daily.
- * The same trials also answer the chance of delivering at least a planned number.
+ * Uses the same lead-time trials as the when forecast: each trial counts the selected open
+ * initiatives whose sampled finish falls on or before the date.
  */
 export type InitiativeCapacityForecast =
   | {
@@ -413,66 +508,53 @@ export type InitiativeCapacityForecast =
       planned: number
       share: number
       trials: number
-      sampledPeriods: number
-      delivered: number
-      horizonPeriods: number
+      sampledDeliveries: number
+      remaining: number
+      horizonDays: number
       mean: number
       atLeastCount: { p50: number; p85: number; p95: number }
     }
   | {
       ok: false
       reason: PlanningRefusalReason | 'past-date'
-      delivered: number
-      periods: number
+      remaining: number
+      sampledDeliveries: number
     }
 
 export function forecastInitiativeCapacity(
-  periodThroughput: readonly number[],
+  records: readonly InitiativePlanRecord[],
+  deliveryTimes: readonly number[],
   now: number,
   until: number,
   options: { planned?: number; trials?: number; seed?: number } = {},
 ): InitiativeCapacityForecast {
-  const sampledPeriods = periodThroughput.length
-  const delivered = periodThroughput.reduce((sum, count) => sum + count, 0)
-  const elapsed = until - now
-  const horizon = elapsed / PLANNING_PERIOD_MS
+  const remaining = records.length
+  const sampledDeliveries = deliveryTimes.length
   const refusal = (reason: PlanningRefusalReason | 'past-date'): InitiativeCapacityForecast => ({
     ok: false,
     reason,
-    delivered,
-    periods: sampledPeriods,
+    remaining,
+    sampledDeliveries,
   })
-  if (!Number.isFinite(until) || elapsed <= 0) return refusal('past-date')
-  if (sampledPeriods === 0 || delivered === 0) return refusal('no-throughput')
-  if (sampledPeriods < MIN_PLANNING_PERIODS || delivered < MIN_PLANNING_DELIVERED) return refusal('thin-history')
-
+  if (!Number.isFinite(until) || until <= now) return refusal('past-date')
+  const reason = refuseLeadTime(records, deliveryTimes)
+  if (reason) return refusal(reason)
   const trials = options.trials ?? PLANNING_TRIALS
-  const random = mulberry32(options.seed ?? 1)
-  const fullPeriods = Math.floor(horizon)
-  const partial = horizon - fullPeriods
+  const { finishes } = simulateLeadTimes(records, deliveryTimes, now, trials, options.seed ?? 1)
+  const counts = Array.from({ length: trials }, (_, trial) =>
+    finishes.reduce((sum, finish) => sum + (finish[trial] <= until ? 1 : 0), 0),
+  )
+  const sorted = [...counts].sort((a, b) => a - b)
   const planned = Math.max(0, Math.floor(options.planned ?? 1))
-  const outcomes: number[] = []
-  for (let trial = 0; trial < trials; trial += 1) {
-    let count = 0
-    for (let period = 0; period < fullPeriods; period += 1) {
-      count += periodThroughput[Math.floor(random() * sampledPeriods)]
-    }
-    if (partial > 0 && random() < partial) {
-      count += periodThroughput[Math.floor(random() * sampledPeriods)]
-    }
-    outcomes.push(count)
-  }
-  const sorted = [...outcomes].sort((a, b) => a - b)
-  const share = planned <= 0 ? 1 : outcomes.filter((count) => count >= planned).length / trials
   return {
     ok: true,
     planned,
-    share,
+    share: planned <= 0 ? 1 : counts.filter((count) => count >= planned).length / trials,
     trials,
-    sampledPeriods,
-    delivered,
-    horizonPeriods: horizon,
-    mean: outcomes.reduce((sum, count) => sum + count, 0) / trials,
+    sampledDeliveries,
+    remaining,
+    horizonDays: (until - now) / DAY_MS,
+    mean: counts.reduce((sum, count) => sum + count, 0) / trials,
     atLeastCount: {
       p50: atLeastWithConfidence(sorted, 0.5),
       p85: atLeastWithConfidence(sorted, 0.85),
@@ -511,6 +593,155 @@ export function likelyInitiativeFinish(
   if (now > p85) return { state: 'past-p85', p50, p85 }
   if (now > p50) return { state: 'past-p50', p50, p85 }
   return { state: 'expected', p50, p85 }
+}
+
+/** The day an initiative is planned for: its target end, else its due date. */
+export function planningTargetDate(record: InitiativePlanRecord): string | undefined {
+  if (record.targetEndDate && isIsoDay(record.targetEndDate)) return record.targetEndDate
+  if (record.dueDate && isIsoDay(record.dueDate)) return record.dueDate
+  return undefined
+}
+
+/** A planned day as a mid-day instant, so a date on today's calendar is not already past. */
+export function planningTargetAt(record: InitiativePlanRecord): number | undefined {
+  const date = parseDay(planningTargetDate(record))
+  return date ? date.getTime() + DAY_MS / 2 : undefined
+}
+
+export type InitiativeTargetRisk =
+  | 'on-track'
+  | 'tight'
+  | 'at-risk'
+  | 'past-target'
+  | 'no-target'
+  | 'unassessed'
+
+/**
+ * How an open initiative's planned day compares with its historical finish reference.
+ *
+ * This is a planning aid, not a promise: a target after p85 is on track, between p50 and p85 is
+ * tight, before p50 is at risk, and a planned day already gone is past target. A target with no
+ * usable delivery history is not guessed at.
+ */
+export function initiativeTargetRisk(
+  record: InitiativePlanRecord,
+  delivery: SampleStats,
+  now: number,
+): InitiativeTargetRisk {
+  const targetAt = planningTargetAt(record)
+  if (targetAt === undefined) return 'no-target'
+  if (targetAt < now) return 'past-target'
+  const finish = likelyInitiativeFinish(record, delivery, now)
+  if (finish.state === 'uncommitted' || finish.state === 'unknown' || finish.state === 'no-history') {
+    return 'unassessed'
+  }
+  if (finish.state === 'past-p85' || finish.state === 'past-p50') return 'at-risk'
+  if (targetAt < finish.p50) return 'at-risk'
+  if (targetAt < finish.p85) return 'tight'
+  return 'on-track'
+}
+
+/** The next `count` calendar-month ends starting with the current month, oldest first. */
+export function planningFutureMonths(now: number, count = 6): number[] {
+  return Array.from({ length: count }, (_, index) => endOfMonth(now, index))
+}
+
+/** Open initiatives whose planned target day falls in each calendar-month bucket. */
+export function planningTargetDemand(
+  records: readonly InitiativePlanRecord[],
+  buckets: readonly number[],
+): number[] {
+  return buckets.map((boundary) =>
+    records.filter((record) => {
+      const at = planningTargetAt(record)
+      return at !== undefined && at > startOfMonth(boundary) && at <= boundary
+    }).length,
+  )
+}
+
+/** Forecast finishes that land in each calendar-month bucket. */
+export function planningForecastFinishCounts(
+  outcomes: readonly { dates: Range }[],
+  buckets: readonly number[],
+): number[] {
+  return buckets.map(
+    (boundary) =>
+      outcomes.filter((outcome) => {
+        const at = outcome.dates.p85 ?? outcome.dates.p50
+        return at !== undefined && at > startOfMonth(boundary) && at <= boundary
+      }).length,
+  )
+}
+
+/** Initiatives whose first commitment fell in each calendar month. */
+export function planningCommitments(
+  records: readonly InitiativePlanRecord[],
+  buckets: readonly number[],
+): number[] {
+  return buckets.map(
+    (boundary) =>
+      records.filter((record) => {
+        const at = record.committedAt
+        return at !== undefined && at > startOfMonth(boundary) && at <= boundary
+      }).length,
+  )
+}
+
+/** Initiated and not yet delivered (or filed unfinished) at each month boundary. */
+export function planningOpenAt(records: readonly InitiativePlanRecord[], at: number): number {
+  return records.filter((record) => {
+    if (record.committedAt === undefined || record.committedAt > at) return false
+    if (record.completedAt !== undefined && record.completedAt <= at) return false
+    if (record.archivedAt !== undefined && record.archivedAt <= at) return false
+    return true
+  }).length
+}
+
+export function planningOpenSeries(
+  records: readonly InitiativePlanRecord[],
+  buckets: readonly number[],
+): number[] {
+  return buckets.map((boundary) => planningOpenAt(records, boundary))
+}
+
+/** One month's delivered-initiative delivery-time shape, for the history trend chart. */
+export interface PlanningMonthDelivery {
+  at: number
+  n: number
+  min?: number
+  p25?: number
+  p50?: number
+  p75?: number
+  p85?: number
+  max?: number
+}
+
+export function planningDeliveryByMonth(
+  records: readonly InitiativePlanRecord[],
+  buckets: readonly number[],
+): PlanningMonthDelivery[] {
+  return buckets.map((boundary) => {
+    const values = records.filter(
+      (record) =>
+        record.delivered &&
+        record.completedAt !== undefined &&
+        record.completedAt > startOfMonth(boundary) &&
+        record.completedAt <= boundary &&
+        record.committedAt !== undefined &&
+        record.completedAt >= record.committedAt,
+    ).map((record) => (record.completedAt! - record.committedAt!) / DAY_MS)
+    if (values.length === 0) return { at: boundary, n: 0 }
+    return {
+      at: boundary,
+      n: values.length,
+      min: Math.min(...values),
+      p25: percentile(values, 25),
+      p50: median(values),
+      p75: percentile(values, 75),
+      p85: percentile(values, 85),
+      max: Math.max(...values),
+    }
+  })
 }
 
 /** The last day of the next calendar quarter after `now`, as the ISO day the date input takes. */

@@ -1280,6 +1280,8 @@ export function LaneBox({
             ctx.discovery ? (
               stage === 'ideas' ? (
                 <button
+                  type="button"
+                  data-board-add="option"
                   onClick={() => ctx.onAddCard(lane.id)}
                   title={`Add option to ${lane.name || 'this column'}`}
                   aria-label={`Add option to ${lane.name || 'this column'}`}
@@ -1294,6 +1296,8 @@ export function LaneBox({
                  for the lane. A hover/focus brings the offer forward; a coarse pointer still gets a
                  full-height target. */
               <button
+                type="button"
+                data-board-add="card"
                 onClick={() => ctx.onAddCard(lane.id)}
                 title={`Add card to ${lane.name || 'this column'}`}
                 aria-label={`Add card to ${lane.name || 'this column'}`}

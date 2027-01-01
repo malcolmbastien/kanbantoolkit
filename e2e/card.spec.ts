@@ -703,3 +703,76 @@ test('dependency links draw only at Full and take the blocked card’s rose surf
   await page.getByRole('radio', { name: 'Full' }).click()
   await expect(card.locator('[data-card-links]')).toBeVisible()
 })
+
+test('board create buttons act on click and leave an open drawer alone on mouse down', async ({ page }) => {
+  await openBoard(page)
+  const panel = page.locator('[data-item-panel]')
+  const bar = page.locator('[data-board-toolbar]')
+  const cards = page.locator('[data-workflow="cards"] [data-card-id]:not([data-card-initiative])')
+  const initiatives = page.locator('[data-workflow="initiatives"]').first()
+  const cardCount = () => cards.count()
+  const initiativeCount = () => initiatives.locator('[data-card-id]').count()
+  const closePanel = async () => {
+    await panel.getByRole('button', { name: 'Close' }).click()
+    await expect(panel).toHaveCount(0)
+  }
+  const openExistingCard = async () => {
+    await cards.first().click()
+    await expect(panel).toBeVisible()
+    return panel.getByLabel('Title')
+  }
+  const pressWithoutRelease = async (button: import('@playwright/test').Locator, title: import('@playwright/test').Locator, before: () => Promise<number>) => {
+    await button.scrollIntoViewIfNeeded()
+    const box = (await button.boundingBox())!
+    const old = await title.inputValue()
+    const count = await before()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await expect(panel).toBeVisible()
+    await expect(title).toHaveValue(old)
+    await expect.poll(before).toBe(count)
+    await page.mouse.up()
+  }
+
+  // Embedded Add card and Add initiative buttons.
+  let before = await cardCount()
+  let title = await openExistingCard()
+  await pressWithoutRelease(
+    page.getByRole('button', { name: 'Add card to Committed' }).first(),
+    title,
+    cardCount,
+  )
+  await expect(panel.getByLabel('Title')).toHaveValue('New card')
+  await expect(panel.getByLabel('Title')).toBeFocused()
+  await expect.poll(cardCount).toBe(before + 1)
+  await closePanel()
+
+  before = await initiativeCount()
+  title = await openExistingCard()
+  await pressWithoutRelease(
+    initiatives.getByRole('button', { name: 'Add initiative to Committed' }),
+    title,
+    initiativeCount,
+  )
+  await expect(panel.getByLabel('Title')).toHaveValue('New initiative')
+  await expect(panel.getByLabel('Title')).toBeFocused()
+  await expect.poll(initiativeCount).toBe(before + 1)
+  await closePanel()
+
+  // Secondary-bar Card and Initiative create actions share the same click-only behaviour.
+  before = await cardCount()
+  title = await openExistingCard()
+  await pressWithoutRelease(bar.getByRole('button', { name: 'Card', exact: true }), title, cardCount)
+  await expect(panel.getByLabel('Title')).toHaveValue('New card')
+  await expect(panel.getByLabel('Title')).toBeFocused()
+  await expect.poll(cardCount).toBe(before + 1)
+  await closePanel()
+
+  before = await initiativeCount()
+  title = await openExistingCard()
+  await pressWithoutRelease(bar.getByRole('button', { name: 'Initiative', exact: true }), title, initiativeCount)
+  await expect(panel.getByLabel('Title')).toHaveValue('New initiative')
+  await expect(panel.getByLabel('Title')).toBeFocused()
+  await expect.poll(initiativeCount).toBe(before + 1)
+})
+

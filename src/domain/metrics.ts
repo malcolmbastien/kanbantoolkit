@@ -597,6 +597,141 @@ export function aging(
     })
 }
 
+/** The two delivery stages work spends time in before Done. */
+export const STAGE_TIME_STAGES = ['committed', 'inProgress'] as const
+export type StageTimeStage = (typeof STAGE_TIME_STAGES)[number]
+
+/** One delivery stage's delivered-card sample, in days. */
+export interface StageTimeSummary extends SampleStats {
+  stage: StageTimeStage
+}
+
+/** The stage key a stage's time lives under for this record's history family. */
+function stageSegmentKey(record: FlowRecord, stage: StageTimeStage): Stage {
+  return stage === 'committed' && isLegacyRecord(record) ? 'notStarted' : stage
+}
+
+/** Whether a delivered card ever sat in a delivery stage — not every card enters In Progress. */
+function enteredStage(record: FlowRecord, stage: StageTimeStage): boolean {
+  const key = stageSegmentKey(record, stage)
+  return record.startedIn === key || record.moves.some((move) => move.to === key)
+}
+
+/**
+ * Time delivered cards spent in each delivery stage, over the delivered window.
+ *
+ * A stage's sample is the delivered cards that entered it: a card moved straight from Committed
+ * to Done has no In Progress time and does not dilute that sample with a zero. The stage keeps
+ * its identity through splits and same-stage moves because `flowStats` already reads the durable
+ * stages; discovery and pre-commit waits stay outside the delivery clock.
+ */
+export function stageTimeSummaries(records: FlowRecord[], now: number, since?: number): StageTimeSummary[] {
+  const values = new Map<StageTimeStage, number[]>(STAGE_TIME_STAGES.map((stage) => [stage, []]))
+  for (const record of deliveredSince(records, since)) {
+    const times = cardStageTimes(record, now)
+    for (const stage of STAGE_TIME_STAGES) {
+      const value = times[stage]
+      if (value !== undefined) values.get(stage)!.push(value)
+    }
+  }
+  return STAGE_TIME_STAGES.map((stage) => ({ stage, ...sampleStats(values.get(stage)!) }))
+}
+
+/** One card's days in each delivery stage it entered. */
+export function cardStageTimes(record: FlowRecord, now: number): Partial<Record<StageTimeStage, number>> {
+  if (committedAt(record) === undefined) return {}
+  const stats = flowStats(record, now)
+  const result: Partial<Record<StageTimeStage, number>> = {}
+  for (const stage of STAGE_TIME_STAGES) {
+    if (!enteredStage(record, stage)) continue
+    const segment = stats.segments.find((entry) => entry.stage === stageSegmentKey(record, stage))
+    if (segment) result[stage] = segment.ms / DAY_MS
+  }
+  return result
+}
+
+/** A delivery stage's stable display key, folding legacy Not Started into Committed. */
+export function stageTimeKey(stage: Stage | undefined): StageTimeStage | undefined {
+  if (stage === 'committed' || stage === 'notStarted') return 'committed'
+  if (stage === 'inProgress') return 'inProgress'
+  return undefined
+}
+
+/** Where an open delivery card entered its current stage, ignoring moves within the stage. */
+function stageEntryAt(record: FlowRecord, now: number): { stage: StageTimeStage; enteredAt: number } | undefined {
+  const current = stageTimeKey(stageAt(record, now))
+  if (!current) return undefined
+  let tracked = stageTimeKey(record.startedIn)
+  let enteredAt: number | undefined = tracked === current ? record.createdAt : undefined
+  for (const move of record.moves) {
+    if (move.at > now) break
+    const next = stageTimeKey(move.to)
+    if (!next || next === tracked) continue
+    tracked = next
+    if (next === current) enteredAt = move.at
+  }
+  if (tracked !== current) return undefined
+  if (enteredAt === undefined) {
+    enteredAt = current === 'inProgress' ? inProgressAt(record) ?? record.createdAt : committedAt(record) ?? record.createdAt
+  }
+  return { stage: current, enteredAt }
+}
+
+export interface StageAgingEntry {
+  id: string
+  title: string
+  stage: StageTimeStage
+  /** When it entered its current stage; same-stage moves do not reset this. */
+  enteredAt: number
+  /** Days in the current stage at `now`. */
+  ageDays: number
+  committedAt?: number
+  /** Days since commitment, when it has been committed. */
+  daysSinceCommit?: number
+  /** Whether a blocked interval covers `now`. */
+  blocked: boolean
+}
+
+/**
+ * Open delivery cards, aged in the stage they sit in now.
+ *
+ * Only Committed and In Progress are aging in flight: backlog/inventory and discovery have not
+ * started the delivery clock, and Done or filed work has left it. The age is the current stage's
+ * clock, not the commitment clock — a card that has just moved from Committed to In Progress is
+ * young in Progress even if it was committed a month ago.
+ */
+export function stageAging(records: FlowRecord[], now: number): StageAgingEntry[] {
+  return records
+    .flatMap((record) => {
+      if (!inFlightAt(record, now)) return []
+      const entry = stageEntryAt(record, now)
+      if (!entry) return []
+      const committed = committedAt(record)
+      const blocked = Boolean(
+        record.blocked?.some((span) => span.from <= now && (span.to === undefined || span.to > now)),
+      )
+      return [
+        {
+          id: record.id,
+          title: record.title,
+          stage: entry.stage,
+          enteredAt: entry.enteredAt,
+          ageDays: Math.max(0, days(entry.enteredAt, now)),
+          ...(committed !== undefined
+            ? { committedAt: committed, daysSinceCommit: Math.max(0, days(committed, now)) }
+            : {}),
+          blocked,
+        },
+      ]
+    })
+    .sort(
+      (a, b) =>
+        STAGE_TIME_STAGES.indexOf(a.stage) - STAGE_TIME_STAGES.indexOf(b.stage) ||
+        b.ageDays - a.ageDays ||
+        a.id.localeCompare(b.id),
+    )
+}
+
 /** The four age bands a day's work in flight is drawn in. */
 export type WipAgeBucket = 'le1' | 'le7' | 'le14' | 'gt14'
 

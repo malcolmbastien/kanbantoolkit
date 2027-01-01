@@ -4,12 +4,36 @@ The plan for the **Flow** view: what it measures now, what to add, and what it s
 
 ## What the Flow view is now
 
-The screen is the header reading, the two-way service-level explorer, the cycle-time scatter and its
-weekly range, the cycle-time distribution, aging work, WIP and age, the cumulative flow diagram,
-throughput, flow stability, and one **Forecast** panel with three readings: the service level
-expectation, when the open work will be done, and how many by a date. The header card also exports
-the window's delivered cards — the rows the scatter used to list — as CSV from its top-right
-**Export CSV** button.
+The screen keeps the header reading and filters above three sections whose selected one is part of
+the place in the URL (`section`): **Cycle time**, **Work in progress** and **Delivery & forecast**.
+Wide screens lay each section's panels in a two-column grid and a phone stacks them in one column.
+The header card also exports the window's delivered cards — the rows the scatter used to list — as
+CSV from its top-right **Export CSV** button.
+
+- **Cycle time** holds the cycle-time scatter and its weekly range, the cycle-time distribution and
+  **Stage cycle time**.
+- **Work in progress** holds **Aging WIP by stage**, the cards-in-flight list, WIP and age, and the
+  cumulative flow diagram.
+- **Delivery & forecast** holds throughput, flow stability, and the **Forecast** panel with three
+  readings: the service level expectation, when the open work will be done, and how many by a date.
+
+**Stage cycle time** reads delivered cards in the chosen window, cards flow and card type, splitting
+their delivery time into **Committed** and **In Progress**. Each stage shows its median (typical),
+p85, p95 and sample count. A card that never entered a stage is not in that stage's sample; discovery
+and pre-commit time are excluded, legacy Not Started folds into Committed, and time across cells of
+one stage stays in that stage. The cycle-time scatter tooltip carries the same split for a card.
+
+**Aging WIP by stage** opens the work-in-progress section. It shows the open delivery cards in
+Committed and In Progress with the count per stage, each card aged from entering its current stage,
+and the p50 and p85 historical stage times from the same delivered sample behind each column. Cards
+past p85 are ringed in rose and blocked cards are marked; clicking a card opens its drawer. A stage
+with no delivered history still shows its open cards, without invented percentile lines. **Cards in
+flight** below it is a compact oldest-in-stage-first list: type mark, title, stage pill, blocked
+marker, time since commitment and age in stage against that stage's historical p85, with older cards
+past p85 marked in rose. The list always shows its scrollbar inside a measured five-row height, so
+every in-flight card is reachable by scrolling without the WIP and age panel beside it ever changing
+height. Its bars and statuses use the same stage summaries as Aging WIP by stage and Stage cycle
+time.
 
 The **service level** reads both ways. Choose a confidence and it names the days; type a duration and
 it names the share of the window's cards that finished within it. It can read **cycle time**
@@ -17,10 +41,11 @@ it names the share of the window's cards that finished within it. It can read **
 line drawn on the scatter and the distribution. The confidence, clock and window are part of the
 place.
 
-**WIP and age** draws the window a day at a time (a week at a time for the 26-week and all-history
-readings): work in flight stacked by time since commitment, the total on top, and the window's
-average WIP as a line. Discovery work is not in flight, and Done or filed work has left the flow.
-The chart is descriptive; it carries no warning threshold or score.
+**WIP and age** draws one column per week in the window: work in flight stacked by time since
+commitment in four bands (≤1d, 2–7d, 8–14d, >14d), with a summary of the current in-flight count,
+average age and cards older than seven days, the window's average WIP as a dashed line, and every
+week's numbers in a folded table. Discovery work is not in flight, and Done or filed work has left
+the flow. The chart is descriptive; it carries no warning threshold or score.
 
 **Flow stability** sits beside **Throughput**, which keeps its own weekly bars. Its chart is **net
 flow** — finished minus started — for each week: work above the line is clearing, work below it is
@@ -46,7 +71,8 @@ The header's **Definitions** control opens **How times are measured** on demand,
 moments the numbers are built from: **Created** (when the card was made), **Committed** (the first
 time it enters a delivery flow's Committed stage from discovery; a card made into a committed
 column counts from creation), **Lead time** (Committed → Done — discovery time is not counted),
-**Cycle time** (first entering In Progress → Done) and **Flow efficiency**. Each chart panel's info icon opens its own explanation on hover,
+**Cycle time** (first entering In Progress → Done), **Flow efficiency**, **Time in stage** and
+**Aging WIP**. Each chart panel's info icon opens its own explanation on hover,
 focus or tap instead of printing a long note under the panel title; the forecast cards keep their
 trial assumptions behind the same kind of control. Discovery options, discovery moves and
 abandoned options enter no Flow reading at all.
@@ -81,8 +107,8 @@ remain unbuilt, in Phase 3.
 The **Planning** view is the lighter, initiative-level companion to Flow. It lives on a team or
 program board and reads that board's own top-level initiatives, archived completed ones included,
 with each initiative's leaves followed across boards. It is not card Flow with another filter: an
-initiative's delivery is slower, so the grain is a **four-week period** and the windows are 6, 12
-or 24 periods, or all recorded history capped at two years. A board may also filter by its own
+initiative's delivery is slower, so its history window is **6, 12 or 24 calendar months**, or all
+recorded history capped at two years of monthly chart buckets. A board may also filter by its own
 
 
 The clocks are derived from the same recorded moves and fixed stages:
@@ -92,19 +118,45 @@ The clocks are derived from the same recorded moves and fixed stages:
   initiative reads its own placement and moves. Discovery options never contribute.
 - **Delivered** is when the last leaf reaches Done; an archived completed initiative stays in the
   sample and its Done stamps supply the date. A cancelled or discarded initiative is not a delivery.
-- **Delivery time** is committed → delivered in days. The view shows its median, p85 and p95 with
-  the sample count, a one-week distribution, delivered throughput per four-week period and both the
-  open and delivered initiative lists — every row opens the item panel.
+- **Delivery time** is committed → delivered in days.
 
-Two seeded Monte Carlo forecasts (5,000 trials) share the delivered-per-period sample. **When all
-open initiatives are done** draws periods with replacement until the open scope is consumed,
-reporting p50/p85/p95 dates. **How many can we deliver by a date** draws a period count for the time
-until a chosen date (a partial final period enters in proportion to its share) and reports the count
-deliverable at 50%, 85% and 95% confidence plus the chance of delivering at least a planned count.
-Discovery work and abandoned options never enter the open scope or forecast samples. Forecasts refuse below
-**4 periods and 3 delivered initiatives**, and a date not after today, naming what is missing.
-Each open row shows a likely-finish reference — commitment plus the window's p50/p85 delivery time —
-and says when a mark is already past rather than moving a date into the future.
+Planning is organised into three sections kept in the URL (`section=plan|open|history`, with Plan
+as the silent default), with the header readings, window, category filter and Definitions above
+them:
+
+- **Plan** holds the two seed-driven lead-time Monte Carlo forecasts and an inline **Forecast
+  scope** chooser over committed open initiatives. The chosen scope is view-only: narrowing it
+  changes the forecast without changing anything stored on an initiative. **Target timeline**
+  shows the next six calendar months: indigo bars count committed open initiatives by their target
+  end (else due) month and emerald bars count their forecast p85 finishes in that month.
+  **Target-date risk** compares each open initiative's target with the historical finish reference
+  (On track after p85, Tight between p50 and p85, At risk before p50, Past target, No target,
+  Unassessed) and sits beside **Planning gaps** naming missing targets, missing work below,
+  unknown commitments and open work past the p85 reference. A quiet capacity context compares
+  the open count with the historical average open WIP.
+- **Open initiatives** lists open initiatives sorted by target date, risk or oldest, with
+  category, stage, progress, target date, forecast p50/p85 finish, chance by target and risk
+  pill. **Initiative age by stage** plots open Committed and In Progress initiatives by days
+  since commitment against delivery p50/p85 bands; **Commitments vs deliveries** shows monthly
+  net flow and the open WIP line.
+- **History** shows delivered throughput per calendar month, delivery time by month as a
+  box/whisker range with overall median and p85 lines, the one-week delivery-time distribution
+  and the newest-first delivered initiatives list. Every row and age dot opens the item panel.
+
+Two seeded Monte Carlo forecasts (5,000 trials) share the delivered-initiative **delivery-time**
+sample rather than throughput periods. For every open initiative, each trial samples a remaining
+delivery time from the window's delivered durations, conditioned on the time already elapsed since
+commitment, then takes the latest finish across the selected scope. **When these initiatives are
+done** reports p50/p85/p95 completion dates. **How many can we deliver by a date** counts the
+selected initiatives whose sampled finish falls on or before the date, reporting counts at 50%,
+85% and 95% confidence and the chance of delivering at least a planned count. An initiative already
+older than every recorded delivery uses one p85 of extra tail and is marked past history; the
+independent model assumes parallel capacity similar to the history and shows the historical
+average open WIP beside the open scope. Discovery work and abandoned options never enter the open
+scope or forecast samples. Forecasts refuse with no open scope, no delivered history, fewer than
+**3 delivered initiatives**, unknown commitments, or a date not after today, naming what is missing.
+Each open row shows its sampled p50/p85 finish and, when it has a target, the share of trials
+finishing by that target.
 
 Nothing is stored or written: no initiative status, estimate, target or forecast snapshot. The
 instance reads workspace-wide moves through `GET /api/workspace/movements` so leaves on another

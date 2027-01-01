@@ -8,8 +8,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  aging,
-  dailyBuckets,
+  cardStageTimes,
   histogram,
   MIN_FORECAST_DELIVERED,
   MIN_FORECAST_WEEKS,
@@ -17,38 +16,38 @@ import {
   scatterPoints,
   throughputStability,
   WEEK_MS,
-  wipAgeSeries,
   type CycleWeek,
   type FlowRecord,
   type ScatterPoint,
 } from '@/domain/metrics'
 import { scatterFrame, scatterReading } from '@/domain/scatterChart'
 import { usePhone } from '@/lib/viewport'
-import { RowList, RowListItem } from '../RowList'
 import { InfoTip } from './InfoTip'
-import { STAGE_LABELS } from '@/domain/lanes'
-import { chipColors, STAGE_PILL } from '@/lib/colors'
 import { cn } from '@/lib/utils'
-import type { IssueType, Stage } from '@/domain/types'
-import type { FlowWindow } from '@/domain/flowWindow'
-import { useStore } from '@/store'
-import { days, shareLabel, shortDate, WIP_AGE_ACCENTS, WIP_AGE_LABELS, WIP_AGE_ORDER } from './format'
+import type { IssueType } from '@/domain/types'
+import { days, shareLabel, shortDate } from './format'
 
 export function CycleHistogram({
   cycles,
   p50,
   p85,
   service,
+  className,
 }: {
   cycles: number[]
   p50?: number
   p85?: number
   service?: { share: number; days: number }
+  className?: string
 }) {
   const buckets = histogram(cycles, 1, 60)
   if (buckets.length === 0) {
     return (
-      <Panel title="Cycle time distribution" note="Delivered cards, in one-day buckets.">
+      <Panel
+        title="Cycle time distribution"
+        note="Delivered cards, in one-day buckets."
+        className={className}
+      >
         <div className="text-meta text-slate-600">No cycle times in this window yet.</div>
       </Panel>
     )
@@ -75,6 +74,7 @@ export function CycleHistogram({
       note={`Delivered cards in one-day buckets. Most finished in ${peakLabel}; the longest took ${days(longest)}.${
         cycles.length < MIN_SAMPLE ? ` Only ${cycles.length} card${cycles.length === 1 ? '' : 's'} — a thin sample.` : ''
       }`}
+      className={className}
     >
       <div data-cycle-histogram className="relative">
         {/* The markers belong to the plot, not the axis: a 2px line through the labels would be
@@ -172,8 +172,6 @@ export function CycleHistogram({
     </Panel>
   )
 }
-
-export const MAX_AGING_ROWS = 100
 
 /**
  * The cycle-time shape of each week, under the scatter.
@@ -370,242 +368,21 @@ export function WeeklyCycleRange({
 }
 
 /**
- * What is old right now, oldest commitment first.
- *
- * Aging is the one panel about today rather than the window: a card is as old as it is, whatever
- * range the charts are drawn over. The cycle-time p85 comes from the window's delivered cards and
- * is drawn as a marker on each bar — a card past it has been in flight longer than 85% of the work
- * the team finished in that window, which is the conversation worth having.
- */
-export function AgingWork({
-  records,
-  now,
-  placements,
-  boardId,
-  laneOf,
-  lanes,
-  items,
-  issueTypes,
-  p85,
-  openItem,
-}: {
-  records: FlowRecord[]
-  now: number
-  placements: ReturnType<typeof useStore.getState>['placements']
-  boardId: string
-  laneOf: Map<string, string>
-  lanes: ReturnType<typeof useStore.getState>['lanes']
-  items: ReturnType<typeof useStore.getState>['items']
-  issueTypes: ReturnType<typeof useStore.getState>['issueTypes']
-  p85: number | undefined
-  openItem: (id: string | null) => void
-}) {
-  const entered = new Map(
-    placements
-      .filter((placement) => placement.boardId === boardId && placement.laneEnteredAt !== undefined)
-      .map((placement) => [placement.itemId, placement.laneEnteredAt as number]),
-  )
-  const allAged = aging(records, now, (record) => entered.get(record.id))
-  const phone = usePhone()
-  // Committed and In Progress are work in flight; Done is never here, because delivering is what
-  // leaves the aging list. Discovery options are not delivery work and never enter it.
-  const [stages, setStages] = useState<ReadonlySet<Stage>>(() => new Set<Stage>(['committed', 'inProgress']))
-  const toggleStage = (stage: Stage) =>
-    setStages((current) => {
-      const next = new Set(current)
-      if (next.has(stage)) next.delete(stage)
-      else next.add(stage)
-      return next
-    })
-  const aged = allAged.filter((entry) => stages.has(entry.stage))
-  const shown = aged.slice(0, MAX_AGING_ROWS)
-  const itemById = new Map(items.map((item) => [item.id, item]))
-  const typeById = new Map(issueTypes.map((type) => [type.id, type]))
-  const laneById = new Map(lanes.map((lane) => [lane.id, lane]))
-  const tallest = Math.max(1, p85 ?? 1, ...aged.map((entry) => entry.daysSinceCommit ?? entry.daysInColumn))
-
-  return (
-    <Panel
-      title="Aging work"
-      note="Open cards, oldest commitment first. Past the p85 line, a card has been in flight longer than 85% of what this window delivered."
-    >
-      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-600">
-        <span className="font-semibold uppercase tracking-wide">Columns</span>
-        {(['committed', 'inProgress'] as const).map((stage) => (
-          <label key={stage} className="flex items-center gap-1 pointer-coarse:min-h-11">
-            <input
-              type="checkbox"
-              checked={stages.has(stage)}
-              onChange={() => toggleStage(stage)}
-              className="accent-indigo-600"
-            />
-            {STAGE_LABELS[stage]}
-          </label>
-        ))}
-      </div>
-      {allAged.length === 0 ? (
-        <div className="text-meta text-slate-600">No work in flight.</div>
-      ) : aged.length === 0 ? (
-        <div className="text-meta text-slate-600">No cards in the selected columns.</div>
-      ) : (
-        <>
-          <div
-            data-flow-aging
-            className="-mx-4 -mb-3 mt-1 overflow-hidden rounded-b-lg border-t border-slate-200"
-          >
-            {phone ? (
-              <RowList label="Aging work">
-                {shown.map((entry) => {
-                  const item = itemById.get(entry.id)
-                  const type = item ? typeById.get(item.typeId) : undefined
-                  const lane = laneById.get(laneOf.get(entry.id) ?? '')
-                  const column = lane?.name?.trim() || STAGE_LABELS[entry.stage]
-                  const age = entry.daysSinceCommit ?? entry.daysInColumn
-                  return (
-                    <RowListItem
-                      key={entry.id}
-                      data-flow-aging-row
-                      data-card-id={entry.id}
-                      onOpen={() => openItem(entry.id)}
-                      title={entry.title}
-                      meta={
-                        <>
-                          <span className={cn('whitespace-nowrap rounded-md px-1.5 py-0.5 text-micro font-bold', STAGE_PILL[entry.stage])}>
-                            {STAGE_LABELS[entry.stage]}
-                          </span>
-                          <span
-                            className="rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
-                            style={chipColors(type?.color ?? '#64748b')}
-                          >
-                            {type?.name ?? 'No type'}
-                          </span>
-                          <span>In {column}</span>
-                        </>
-                      }
-                    >
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <AgeBar age={age} tallest={tallest} p85={p85} className="min-w-0 flex-1" />
-                        <span className="shrink-0 text-meta tabular-nums text-slate-700">{days(age)} old</span>
-                      </div>
-                    </RowListItem>
-                  )
-                })}
-              </RowList>
-            ) : (
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-100 text-micro uppercase tracking-wide text-slate-600">
-                  <th className="px-4 py-2 font-semibold">Card</th>
-                  <th className="px-4 py-2 font-semibold">Status</th>
-                  <th className="px-4 py-2 font-semibold">In column</th>
-                  <th className="px-4 py-2 text-right font-semibold">
-                    Age
-                    {p85 !== undefined && (
-                      <span className="ml-1 font-normal normal-case text-slate-600">· p85 {days(p85)}</span>
-                    )}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((entry) => {
-                  const item = itemById.get(entry.id)
-                  const type = item ? typeById.get(item.typeId) : undefined
-                  const lane = laneById.get(laneOf.get(entry.id) ?? '')
-                  const column = lane?.name?.trim() || STAGE_LABELS[entry.stage]
-                  const age = entry.daysSinceCommit ?? entry.daysInColumn
-                  return (
-                    <tr
-                      key={entry.id}
-                      data-flow-aging-row
-                      data-card-id={entry.id}
-                      onClick={() => openItem(entry.id)}
-                      className="cursor-pointer border-b border-slate-100 transition last:border-0 hover:bg-slate-50"
-                    >
-                      <td className="max-w-[340px] px-4 py-2.5">
-                        <span
-                          className="inline-flex items-center rounded-md px-1 py-px text-micro font-bold uppercase tracking-wide"
-                          style={chipColors(type?.color ?? '#64748b')}
-                        >
-                          {type?.name ?? 'No type'}
-                        </span>
-                        <button
-                          type="button"
-                          data-flow-aging-title
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            openItem(entry.id)
-                          }}
-                          className="mt-0.5 block w-full truncate text-left text-body font-medium text-slate-800 transition hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
-                        >
-                          {entry.title}
-                        </button>
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <span
-                          className={cn(
-                            'inline-flex items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-micro font-bold',
-                            STAGE_PILL[entry.stage],
-                          )}
-                        >
-                          {STAGE_LABELS[entry.stage]}
-                        </span>
-                      </td>
-                      <td className="max-w-[160px] truncate px-4 py-2.5 text-meta text-slate-600">{column}</td>
-                      <td className="px-4 py-2.5">
-                        <div className="flex items-center justify-end gap-2">
-                          <AgeBar age={age} tallest={tallest} p85={p85} className="w-40" />
-                          <span className="w-12 shrink-0 text-right text-meta tabular-nums text-slate-700">
-                            {days(age)}
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-            )}
-          </div>
-          {aged.length > shown.length && (
-            <div className="mt-1 text-micro text-slate-600">
-              Showing the oldest {shown.length} of {aged.length} open cards.
-            </div>
-          )}
-        </>
-      )}
-    </Panel>
-  )
-}
-
-/** A card's age as a bar against the oldest, with the window's cycle p85 marked on it. */
-function AgeBar({ age, tallest, p85, className }: { age: number; tallest: number; p85: number | undefined; className?: string }) {
-  return (
-    <span className={cn('relative h-2 shrink-0 rounded-md bg-slate-100', className)}>
-      <span
-        className="absolute inset-y-0 left-0 rounded-md bg-indigo-400"
-        style={{ width: `${Math.min(100, (age / tallest) * 100)}%` }}
-      />
-      {p85 !== undefined && (
-        <span
-          data-aging-p85
-          className="absolute inset-y-[-2px] w-0.5 bg-solid-rose-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
-          style={{ left: `${Math.min(100, (p85 / tallest) * 100)}%` }}
-          title={`Cycle p85: ${days(p85)}`}
-        />
-      )}
-    </span>
-  )
-}
-
-
-/**
  * Started versus finished each week, with the stability reading that follows.
  *
  * The Throughput panel above answers how much was delivered; this answers whether the team is
  * finishing what it starts and whether the pace is even. A quiet week is left out of the sample
  * rather than counted as a success. The reading is descriptive: no target, no grade.
  */
-export function FlowStability({ records, buckets }: { records: FlowRecord[]; buckets: number[] }) {
+export function FlowStability({
+  records,
+  buckets,
+  className,
+}: {
+  records: FlowRecord[]
+  buckets: number[]
+  className?: string
+}) {
   const stability = throughputStability(records, buckets)
   const { started, completed, net } = stability
   const maxAbs = Math.max(1, ...net.map((value) => Math.abs(value)))
@@ -616,6 +393,7 @@ export function FlowStability({ records, buckets }: { records: FlowRecord[]; buc
     <Panel
       title="Flow stability"
       note="Net flow each week: finished minus started. A week counts toward predictability only when something moved."
+      className={className}
     >
       {empty ? (
         <div className="text-meta text-slate-600">No work started or finished in this window.</div>
@@ -690,148 +468,6 @@ export function FlowStability({ records, buckets }: { records: FlowRecord[]; buc
 }
 
 /**
- * Work in flight at each day of the window, split by age since commitment.
- *
- * The aging table answers "what is old right now"; this is the same clock over time, so a rising
- * pile of old work is visible before it becomes a row somebody has to notice. Backlog is inventory,
- * not in flight, and Done or filed work has left the flow. The 12-week window is drawn daily;
- * longer windows are drawn weekly so the columns stay readable.
- */
-export function WipAging({
-  records,
-  since,
-  flowWindow,
-  buckets,
-  now,
-}: {
-  records: FlowRecord[]
-  since: number | undefined
-  flowWindow: FlowWindow
-  buckets: number[]
-  now: number
-}) {
-  const daily = since !== undefined && flowWindow !== 'all' && flowWindow <= 12
-  const grain = daily ? 'day' : 'week'
-  const boundaries = daily && since !== undefined ? dailyBuckets(since, now) : buckets
-  const points = wipAgeSeries(records, boundaries)
-  const totals = points.map((point) => point.total)
-  const tallest = Math.max(1, ...totals)
-  const average = points.length === 0 ? 0 : totals.reduce((sum, n) => sum + n, 0) / points.length
-  const empty = totals.every((total) => total === 0)
-  const labelEvery = Math.max(1, Math.ceil(points.length / 12))
-  const middle = points[Math.floor((points.length - 1) / 2)]
-
-  return (
-    <Panel
-      title="WIP and age"
-      note={`Work in flight, aged from commitment. ${
-        grain === 'day' ? 'Each column is a day' : 'Each column is a week'
-      }; discovery work, Done and filed work are not counted.`}
-    >
-      {empty ? (
-        <div className="text-meta text-slate-600">No work was in flight in this window.</div>
-      ) : (
-        <>
-          <div data-wip-age data-wip-age-grain={grain} className="relative">
-            <div className="flex gap-px text-center text-micro font-bold tabular-nums text-slate-600">
-              {points.map((point, index) => (
-                <div key={point.at} className="min-w-0 flex-1">
-                  {index % labelEvery === 0 || index === points.length - 1 ? point.total : ''}
-                </div>
-              ))}
-            </div>
-            <div className="relative mt-1 h-36">
-              <div className="flex h-full items-end gap-px">
-                {points.map((point) => (
-                  <div
-                    key={point.at}
-                    data-wip-age-column
-                    className="flex h-full min-w-0 flex-1 flex-col justify-end"
-                    title={`${shortDate(point.at)}: ${point.total} in flight · ${WIP_AGE_ORDER.map(
-                      (bucket) => `${WIP_AGE_LABELS[bucket]} ${point.counts[bucket]}`,
-                    ).join(' · ')}`}
-                  >
-                    {point.total > 0 &&
-                      WIP_AGE_ORDER.map((bucket) =>
-                        point.counts[bucket] === 0 ? null : (
-                          <div
-                            key={bucket}
-                            data-wip-age-bucket={bucket}
-                            style={{
-                              height: `${(point.counts[bucket] / tallest) * 100}%`,
-                              backgroundColor: WIP_AGE_ACCENTS[bucket],
-                            }}
-                          />
-                        ),
-                      )}
-                  </div>
-                ))}
-              </div>
-              {average > 0 && (
-                <span
-                  data-wip-age-average
-                  className="pointer-events-none absolute inset-x-0 border-t border-dashed border-slate-500"
-                  style={{ bottom: `${(average / tallest) * 100}%` }}
-                >
-                  <span className="absolute right-0 -top-2 bg-surface px-1 text-micro tabular-nums text-slate-600">
-                    avg {average.toFixed(1)}
-                  </span>
-                </span>
-              )}
-            </div>
-            <div className="mt-1 flex justify-between text-micro text-slate-500">
-              <span>{shortDate(points[0].at)}</span>
-              {middle && middle !== points[0] && middle !== points[points.length - 1] && (
-                <span>{shortDate(middle.at)}</span>
-              )}
-              <span>{shortDate(points[points.length - 1].at)}</span>
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-600">
-              {WIP_AGE_ORDER.map((bucket) => (
-                <span key={bucket} className="flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: WIP_AGE_ACCENTS[bucket] }} />
-                  {WIP_AGE_LABELS[bucket]}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <details data-wip-age-details className="mt-2 border-t border-slate-100 pt-2 text-micro text-slate-600">
-            <summary className="cursor-pointer select-none pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center">All {points.length} {grain}{points.length === 1 ? '' : 's'}</summary>
-            <table data-wip-age-table className="mt-1 w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-slate-200 uppercase tracking-wide text-slate-600">
-                  <th className="py-1 pr-2 font-semibold">{grain === 'day' ? 'Day' : 'Week'}</th>
-                  {WIP_AGE_ORDER.map((bucket) => (
-                    <th key={bucket} className="px-1 py-1 text-right font-semibold">
-                      {WIP_AGE_LABELS[bucket]}
-                    </th>
-                  ))}
-                  <th className="px-1 py-1 text-right font-semibold">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {points.map((point) => (
-                  <tr key={point.at} className="border-b border-slate-100 last:border-0">
-                    <td className="py-1 pr-2">{shortDate(point.at)}</td>
-                    {WIP_AGE_ORDER.map((bucket) => (
-                      <td key={bucket} className="px-1 py-1 text-right tabular-nums">
-                        {point.counts[bucket]}
-                      </td>
-                    ))}
-                    <td className="px-1 py-1 text-right font-semibold tabular-nums">{point.total}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
-        </>
-      )}
-    </Panel>
-  )
-}
-
-/**
  * Cycle time against the date work was delivered.
  *
  * One dot per card, so the shape and the outliers are visible rather than collapsed into a median.
@@ -887,6 +523,11 @@ export function CycleScatter({
 
   const reading = scatterReading(points, since, service)
   const { cap, shown, above, from, to, lines } = reading
+  const recordById = new Map(records.map((record) => [record.id, record]))
+  const splitFor = (id: string, resolvedAt: number) => {
+    const record = recordById.get(id)
+    return record ? cardStageTimes(record, resolvedAt) : {}
+  }
   const types = [
     ...new Map(
       points.map((point) => {
@@ -1079,6 +720,25 @@ export function CycleScatter({
             <span className="text-right text-slate-700">{shortDate(hover.point.createdAt)}</span>
             <span>Committed</span>
             <span className="text-right text-slate-700">{shortDate(hover.point.committedAt)}</span>
+            {(() => {
+              const split = splitFor(hover.point.id, hover.point.resolvedAt)
+              return (
+                <>
+                  {split.committed !== undefined && (
+                    <>
+                      <span data-scatter-stage="committed">In Committed</span>
+                      <span className="text-right tabular-nums text-slate-700">{days(split.committed)}</span>
+                    </>
+                  )}
+                  {split.inProgress !== undefined && (
+                    <>
+                      <span data-scatter-stage="inProgress">In Progress</span>
+                      <span className="text-right tabular-nums text-slate-700">{days(split.inProgress)}</span>
+                    </>
+                  )}
+                </>
+              )
+            })()}
           </div>
           <div className="mt-1.5 border-t border-slate-100 pt-1 text-micro text-slate-400">
             Click to open the card
@@ -1149,9 +809,27 @@ export function Stat({
   )
 }
 
-export function Panel({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+export function Panel({
+  title,
+  note,
+  children,
+  className,
+  bodyClassName,
+}: {
+  title: string
+  note?: string
+  children: ReactNode
+  className?: string
+  bodyClassName?: string
+}) {
   return (
-    <div className="mb-3 rounded-lg border border-slate-300 bg-surface px-4 py-3 shadow-sm">
+    <div
+      data-panel={title}
+      className={cn(
+        'mb-3 rounded-lg border border-slate-300 bg-surface px-4 py-3 shadow-sm',
+        className,
+      )}
+    >
       <div className="mb-2 flex flex-wrap items-center gap-x-1.5">
         <span className="text-meta font-bold uppercase tracking-wide text-slate-700">{title}</span>
         {note && (
@@ -1164,7 +842,7 @@ export function Panel({ title, note, children }: { title: string; note?: string;
           </InfoTip>
         )}
       </div>
-      {children}
+      {bodyClassName ? <div className={bodyClassName}>{children}</div> : children}
     </div>
   )
 }

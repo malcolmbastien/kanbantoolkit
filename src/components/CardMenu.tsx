@@ -924,7 +924,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           label={fileWord}
           onSelect={() => act(requestArchive)}
         />
-        {!discoverySelection && (
+        {(!discoverySelection || itemIds.length > 1) && (
           <SheetItem
             icon={<Trash2 size={18} />}
             label="Delete"
@@ -932,7 +932,7 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
             onSelect={() =>
               act(() =>
                 askConfirm({
-                  title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
+                  title: `Delete ${count} ${discoverySelection ? 'option' : 'card'}${count === 1 ? '' : 's'}?`,
                   body: "This can't be undone.",
                   confirmLabel: `Delete ${count}`,
                   danger: true,
@@ -1125,13 +1125,13 @@ export function CardMenu({ itemIds, x, y, boardId: contextBoardId, onClose }: Pr
           </span>
           <span className="flex-1">{fileWord}</span>
         </button>
-        {!discoverySelection && (
+        {(!discoverySelection || itemIds.length > 1) && (
           <button
             className={cn(ITEM, 'text-rose-600 hover:bg-rose-50')}
             onClick={() =>
               run(() =>
                 askConfirm({
-                  title: `Delete ${count} card${count === 1 ? '' : 's'}?`,
+                  title: `Delete ${count} ${discoverySelection ? 'option' : 'card'}${count === 1 ? '' : 's'}?`,
                   body: "This can't be undone.",
                   confirmLabel: `Delete ${count}`,
                   danger: true,

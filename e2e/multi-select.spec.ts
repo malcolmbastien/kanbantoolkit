@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardsIn, lane, openBoard } from './support'
+import { cardsIn, lane, laneRegion, openBoard } from './support'
 
 /**
  * Multi-select is a card group, not a filter on the board.
@@ -56,6 +56,7 @@ test('bulk triage sets priority, tags and target dates for the whole selection',
   for (const group of ['Move', 'Triage', 'Organize', 'File']) {
     await expect(bulk.locator('[data-bulk-group]').getByRole('heading', { name: group, exact: true })).toBeVisible()
   }
+  await expect(bulk.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
 
   const priorityTrigger = bulk.getByLabel('Set priority for selected cards')
   await priorityTrigger.click()
@@ -171,3 +172,32 @@ test('the wide card menu does not offer Select; Shift-click starts a selection',
   await card.click({ modifiers: ['Shift'] })
   await expect(page.locator('[data-bulk-actions]')).toContainText('1 selected')
 })
+
+test('the bulk bar deletes selected discovery options permanently', async ({ page }) => {
+  await page.goto('/app?board=b-atlas&view=discovery')
+  const ideas = laneRegion(page, 'Ideas', 'Discovery')
+  const options = ideas.locator('[data-card-id]')
+  // The seeded board has options; make sure there are two to select.
+  while ((await options.count()) < 2) {
+    await page.getByRole('button', { name: 'Option', exact: true }).click()
+    const panel = page.locator('[data-item-panel]')
+    await expect(panel).toBeVisible()
+    await panel.getByRole('button', { name: 'Close' }).click()
+    await expect(panel).toHaveCount(0)
+  }
+  const ids = await options.evaluateAll((cards) =>
+    cards.slice(0, 2).map((card) => card.getAttribute('data-card-id') ?? ''),
+  )
+  await ideas.locator(`[data-card-id="${ids[0]}"]`).click({ modifiers: ['Shift'] })
+  await ideas.locator(`[data-card-id="${ids[1]}"]`).click({ modifiers: ['Shift'] })
+  const bulk = page.locator('[data-bulk-actions]')
+  await expect(bulk).toContainText('2 selected')
+  await bulk.getByRole('button', { name: 'Delete', exact: true }).click()
+  const confirm = page.locator('[data-confirm-dialog]')
+  await expect(confirm).toContainText('Delete 2 options?')
+  await confirm.getByRole('button', { name: 'Delete 2', exact: true }).click()
+  await expect(bulk).toHaveCount(0)
+  await expect(ideas.locator(`[data-card-id="${ids[0]}"]`)).toHaveCount(0)
+  await expect(ideas.locator(`[data-card-id="${ids[1]}"]`)).toHaveCount(0)
+})
+

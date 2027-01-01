@@ -66,6 +66,7 @@ export function BoardCreateActions({
       {makesCards && (
         <div
           ref={flowMenuRef}
+          data-board-add="card"
           className="relative flex items-stretch"
           onKeyDown={(event) => {
             if (event.key === 'Escape') setFlowMenuOpen(false)
@@ -125,6 +126,7 @@ export function BoardCreateActions({
       {addsInitiatives && (
         <button
           type="button"
+          data-board-add="initiative"
           onClick={onAddInitiative}
           disabled={editMode}
           title="Initiative — a new initiative on this board"

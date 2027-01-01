@@ -407,6 +407,46 @@ test('a description is one rich editor, and the toolbar formats in place', async
   await expect(reopened.locator('em, i').first()).toBeVisible()
 })
 
+test('title and description offer a clear Done control to finish editing', async ({ page }) => {
+  await openBoard(page)
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  const panel = page.locator('[data-item-panel]')
+  const title = panel.getByLabel('Title')
+  await title.click()
+  const titleDone = panel.getByRole('button', { name: 'Finish editing name' })
+  await expect(titleDone).toBeVisible()
+  await title.fill('Confirmed title')
+  await titleDone.click()
+  await expect(titleDone).toHaveCount(0)
+  await expect(title).not.toBeFocused()
+  await expect(page.locator('[data-card-id="st-signup-rebuild"]')).toContainText('Confirmed title')
+
+  // Enter is the same finish gesture for the single-line title.
+  await title.click()
+  await title.fill('Confirmed title again')
+  await title.press('Enter')
+  await expect(panel.getByRole('button', { name: 'Finish editing name' })).toHaveCount(0)
+  await expect(title).not.toBeFocused()
+
+  const editor = panel.getByRole('textbox', { name: 'Description' })
+  await editor.click()
+  const descriptionDone = panel.getByRole('button', { name: 'Finish editing text' })
+  await expect(descriptionDone).toBeVisible()
+  await page.keyboard.type(' Confirmed description')
+  await descriptionDone.click()
+  await expect(descriptionDone).toHaveCount(0)
+  await expect(editor).not.toBeFocused()
+
+  // Ctrl/Cmd+Enter finishes the rich editor too, without inserting a new line.
+  await editor.click()
+  await page.keyboard.press('Control+Enter')
+  await expect(panel.getByRole('button', { name: 'Finish editing text' })).toHaveCount(0)
+  await expect(editor).not.toBeFocused()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await page.locator('[data-card-id="st-signup-rebuild"]').click()
+  await expect(page.getByRole('textbox', { name: 'Description' })).toContainText('Confirmed description')
+})
+
 test('the description placeholder leaves when the editor is active', async ({ page }) => {
   await openBoard(page)
   await page.locator('[data-card-id="st-pricing-cache"]').click()

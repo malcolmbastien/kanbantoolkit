@@ -1199,13 +1199,15 @@ criterion without opening or dragging the card.
 The multi-select bar SHALL present its selection count and **Clear selection** in a header row and
 group its actions into labelled **Move**, **Triage**, **Organize** and **File** sections. The
 handheld selection sheet SHALL use the same groups, and triage menus SHALL render above the fixed
-bar without clipping while keeping Escape and outside-press dismissal.
+bar without clipping while keeping Escape and outside-press dismissal. The **File** group SHALL
+include **Delete** for every selection, confirmed permanently.
 
 #### Scenario: Reading the bulk bar at a glance
 
 - **WHEN** a person selects several cards on a wide screen
 - **THEN** Move, Triage, Organize and File are separate labelled groups
 - **AND** selection count and Clear selection sit above them
+- **AND** File offers Delete
 
 #### Scenario: Using a triage menu
 
@@ -3738,3 +3740,53 @@ choice SHALL wear that view's colour tint rather than a shared indigo.
 
 - **WHEN** Work map is the active view and its row is shown in the menu
 - **THEN** that row wears Work map's cyan tint and text, with the check inheriting that colour
+
+### Requirement: Board create buttons keep an open drawer and act on click
+
+With a board side drawer open, pressing an embedded **Add card**, **Add option** or **Add
+initiative** footer, the Discovery **Option** button or the secondary-bar **Card** / **Initiative**
+actions SHALL leave the drawer and item count unchanged. Completing the click SHALL create the new
+item and show it in the drawer. These actions SHALL trigger only on click, never on mouse down.
+
+#### Scenario: Pressing a board create button while a drawer is open
+
+- **WHEN** a person presses and holds an embedded or secondary-bar create button while a card drawer is open
+- **THEN** the open drawer stays visible and no item is created yet
+- **AND** releasing the click creates one new item and opens it in the drawer
+
+#### Scenario: Clicking empty board ground still dismisses the drawer
+
+- **WHEN** a person presses empty board ground rather than a create button
+- **THEN** the open side drawer dismisses as before
+
+### Requirement: New items open with their name field focused
+
+Every new card, initiative or option SHALL open in the drawer with its Title field focused and its
+placeholder selected, so typing immediately replaces it. This SHALL hold whether the item was made
+from a column footer, the secondary bar or Discovery, and when the new item replaces another open
+card drawer.
+
+#### Scenario: Making a new item while a drawer is open
+
+- **WHEN** a person clicks Card, Initiative, Add card, Add initiative, Add option or Option while another card drawer is open
+- **THEN** the new item opens in the drawer with its Title field focused
+- **AND** typing replaces the placeholder name
+
+### Requirement: Title and description edits offer a clear finish control
+
+While the drawer's title or description field is focused, it SHALL offer a **Done** control that
+ends the edit and leaves the field unfocused; the value keeps saving live and its single history
+entry is written when the edit ends. Enter SHALL finish the single-line title and Ctrl/Cmd+Enter
+SHALL finish the description without inserting a new line.
+
+#### Scenario: Finishing the title
+
+- **WHEN** a person edits the title and clicks **Done** or presses Enter
+- **THEN** the title edit finishes, the field loses focus, and the control disappears
+- **AND** the new title remains on the card
+
+#### Scenario: Finishing the description
+
+- **WHEN** a person edits the description and clicks **Done** or presses Ctrl/Cmd+Enter
+- **THEN** the description edit finishes, the editor loses focus, and the control disappears
+- **AND** the saved description reopens with the added text

@@ -571,7 +571,7 @@ export function DependencyLinks({
   const total = links.dependencies.length + links.dependents.length
   if (total === 0) return null
   const groups = [
-    { key: 'dependencies', title: 'Depends on', hint: '', entries: links.dependencies },
+    { key: 'dependencies', title: 'Depends on', hint: 'must finish first', entries: links.dependencies },
     { key: 'dependents', title: 'Waiting on this', hint: 'waiting on this card', entries: links.dependents },
   ] as const
   return (

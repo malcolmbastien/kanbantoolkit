@@ -89,6 +89,12 @@ test('the Flow view has no barrier a machine can find', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=flow')
   await expect(page.locator('[data-flow-view]')).toBeVisible()
   expect(await barriers(page)).toEqual([])
+  await page.locator('[data-flow-section-tab="wip"]').click()
+  await expect(page.locator('[data-aging-wip]')).toBeVisible()
+  expect(await barriers(page)).toEqual([])
+  await page.locator('[data-flow-section-tab="delivery"]').click()
+  await expect(page.locator('[data-forecast]')).toBeVisible()
+  expect(await barriers(page)).toEqual([])
 })
 
 test('the Program Flow overview has no barrier a machine can find', async ({ page }) => {
@@ -103,6 +109,12 @@ test('the Planning view has no barrier a machine can find', async ({ page }) => 
   await expect(page.locator('[data-planning-view]')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Planning', exact: true })).toBeVisible()
   await expect(page.locator('[data-board-views-trigger] [data-bar-label]')).toHaveText('Planning')
+  expect(await barriers(page)).toEqual([])
+  await page.locator('[data-planning-section-tab="open"]').click()
+  await expect(page.locator('[data-planning-section="open"]')).toBeVisible()
+  expect(await barriers(page)).toEqual([])
+  await page.locator('[data-planning-section-tab="history"]').click()
+  await expect(page.locator('[data-planning-section="history"]')).toBeVisible()
   expect(await barriers(page)).toEqual([])
 })
 

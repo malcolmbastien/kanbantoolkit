@@ -270,6 +270,9 @@ export default function App() {
         // never closes one panel before the map's click can close or change the other.
         target?.closest('[data-workmap]') ||
         target?.closest('[data-board-actions]') ||
+        // Embedded board create actions add work (and open the new item's drawer) on click;
+        // pressing one must not dismiss the open side drawer on the way down.
+        target?.closest('[data-board-add]') ||
         target?.closest('[data-timeline-controls]') ||
         // How a finger reaches another column — the strip, a column's header, the flow's — so a
         // selection made in one column can take in a card from the next. The strip is only on a

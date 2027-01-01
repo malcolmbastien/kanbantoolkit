@@ -502,7 +502,7 @@ export function createSeed(): FlowState {
     decompose(id, leaves.map((leaf) => leaf.id))
   }
 
-  // Eight delivered Team Atlas initiatives over the last eight four-week periods, with varied
+  // Eight delivered Team Atlas initiatives over the last several calendar months, with varied
   // delivery times so the Planning view's history and forecast read like a team's real cadence.
   deliveredInitiative('init-hist-checkout', 'Self-serve checkout', 'b-atlas', a.init.done.id, 8, undefined, ['u-mb'], 'b-atlas', a.done, [
     { id: 'st-hist-checkout-ui', title: 'Checkout summary screen', typeId: 't-story', createdDaysAgo: 74, doneDaysAgo: 8, assignees: ['u-rk'] },

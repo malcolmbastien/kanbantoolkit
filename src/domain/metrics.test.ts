@@ -31,7 +31,9 @@ import {
   serviceLevel,
   serviceLevelOf,
   shareWithinDays,
+  stageAging,
   stageAt,
+  stageTimeSummaries,
   startedCounts,
   throughput,
   throughputStability,
@@ -466,6 +468,111 @@ describe('aging work', () => {
     const old = rec({ id: 'old', createdAt: T - 40 * DAY, moves: [move(T - 35 * DAY, 'inProgress', 'backlog')] })
     const waiting = rec({ id: 'waiting', createdAt: T - 60 * DAY, moves: [] })
     expect(aging([young, old, waiting], T).map((entry) => entry.id)).toEqual(['old', 'young', 'waiting'])
+  })
+})
+
+describe('stage cycle time and aging', () => {
+  it('summarises delivered stage time per stage, with independent samples', () => {
+    const worked = rec({
+      id: 'worked',
+      createdAt: T - 10 * DAY,
+      resolvedAt: T - 2 * DAY,
+      startedIn: 'committed',
+      moves: [move(T - 6 * DAY, 'inProgress', 'committed'), move(T - 2 * DAY, 'done', 'inProgress')],
+    })
+    const skipped = rec({
+      id: 'skipped',
+      createdAt: T - 9 * DAY,
+      resolvedAt: T - 7 * DAY,
+      startedIn: 'committed',
+      moves: [move(T - 7 * DAY, 'done', 'committed')],
+    })
+    const open = rec({
+      id: 'open',
+      createdAt: T - 8 * DAY,
+      startedIn: 'committed',
+      moves: [move(T - 5 * DAY, 'inProgress', 'committed')],
+    })
+    const summaries = stageTimeSummaries([worked, skipped, open], T)
+    const committed = summaries.find((s) => s.stage === 'committed')!
+    const inProgress = summaries.find((s) => s.stage === 'inProgress')!
+    expect(committed.n).toBe(2)
+    expect(committed.p50).toBeCloseTo(3) // (4 + 2) / 2 days
+    expect(inProgress.n).toBe(1)
+    expect(inProgress.p50).toBeCloseTo(4)
+    expect(inProgress.p85).toBeCloseTo(4)
+
+    // The window narrows the delivered sample, not the open card or older deliveries.
+    const recent = stageTimeSummaries([worked, skipped, open], T, T - 4 * DAY)
+    expect(recent.find((s) => s.stage === 'committed')?.n).toBe(1)
+    expect(recent.find((s) => s.stage === 'inProgress')?.n).toBe(1)
+  })
+
+  it('folds legacy Not Started into Committed and excludes the backlog wait', () => {
+    const legacy = rec({
+      id: 'legacy',
+      createdAt: T - 20 * DAY,
+      resolvedAt: T - 2 * DAY,
+      startedIn: 'backlog',
+      moves: [
+        move(T - 12 * DAY, 'notStarted', 'backlog'),
+        move(T - 8 * DAY, 'inProgress', 'notStarted'),
+        move(T - 2 * DAY, 'done', 'inProgress'),
+      ],
+    })
+    const summaries = stageTimeSummaries([legacy], T)
+    expect(summaries.find((s) => s.stage === 'committed')).toMatchObject({ n: 1, p50: 4 })
+    expect(summaries.find((s) => s.stage === 'inProgress')).toMatchObject({ n: 1, p50: 6 })
+  })
+
+  it('ages open cards in their current stage, ignoring same-stage moves', () => {
+    const committed = rec({
+      id: 'committed',
+      createdAt: T - 5 * DAY,
+      startedIn: 'committed',
+      blocked: [{ from: T - 2 * DAY }],
+    })
+    const moved = rec({
+      id: 'moved',
+      createdAt: T - 10 * DAY,
+      startedIn: 'committed',
+      moves: [
+        move(T - 3 * DAY, 'inProgress', 'committed'),
+        move(T - 1 * DAY, 'inProgress', 'inProgress'),
+      ],
+    })
+    const back = rec({
+      id: 'back',
+      createdAt: T - 10 * DAY,
+      startedIn: 'committed',
+      moves: [move(T - 5 * DAY, 'inProgress', 'committed'), move(T - 1 * DAY, 'committed', 'inProgress')],
+    })
+    const entries = stageAging([committed, moved, back], T)
+    const byId = new Map(entries.map((entry) => [entry.id, entry]))
+    expect(byId.get('committed')).toMatchObject({ stage: 'committed', ageDays: 5, blocked: true })
+    expect(byId.get('moved')).toMatchObject({ stage: 'inProgress', ageDays: 3 })
+    expect(byId.get('moved')?.daysSinceCommit).toBeCloseTo(10)
+    expect(byId.get('back')).toMatchObject({ stage: 'committed', ageDays: 1 })
+    // Committed work comes before In Progress, oldest first.
+    expect(entries.map((entry) => entry.id)).toEqual(['committed', 'back', 'moved'])
+  })
+
+  it('leaves done, filed and discovery work out of stage aging', () => {
+    const done = rec({
+      id: 'done',
+      createdAt: T - 8 * DAY,
+      resolvedAt: T - 1 * DAY,
+      startedIn: 'committed',
+      moves: [move(T - 1 * DAY, 'done', 'committed')],
+    })
+    const filed = rec({
+      id: 'filed',
+      createdAt: T - 8 * DAY,
+      archivedAt: T - 2 * DAY,
+      startedIn: 'inProgress',
+    })
+    const option = rec({ id: 'option', createdAt: T - 8 * DAY, startedIn: 'ideas' })
+    expect(stageAging([done, filed, option], T)).toEqual([])
   })
 })
 

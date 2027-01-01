@@ -157,7 +157,7 @@ The End-to-end view SHALL compose the board's own discovery stages, commitment g
 
 ### Requirement: Archive accepts discarded discovery work
 
-The only file-away action on an option in any discovery stage SHALL be **Discard** — never **Cancel**, **Archive** or **Delete**. Discarding SHALL ask for an optional reason, remove it from the live Discovery and End-to-end views, record it in the board's Archive as **Discarded** — never **Cancelled** or **Completed** — and allow it to be restored to its previous discovery cell. The Archive SHALL list discarded options beside filed and cancelled delivery work.
+The single-item file-away action on an option in any discovery stage SHALL be **Discard** — never **Cancel** or **Archive** — and its drawer and card menu SHALL offer no Delete. Discarding SHALL ask an optional reason, remove it from the live Discovery and End-to-end views, record it in the Archive as **Discarded** — never **Cancelled** or **Completed** — and allow restoration to its previous discovery cell. The Archive SHALL list discarded options beside filed and cancelled delivery work.
 
 #### Scenario: Abandoning an option
 
@@ -173,7 +173,7 @@ The only file-away action on an option in any discovery stage SHALL be **Discard
 #### Scenario: Completed is never invented for an option
 
 - **WHEN** an option is discarded from any discovery stage
-- **THEN** the Archive never labels it Completed or Cancelled
+- **THEN** it is never recorded as Completed
 
 ### Requirement: Discovery wears its own exploratory surface
 
@@ -456,3 +456,14 @@ the swap instant. The board data, URL contract and focus rules SHALL not change.
 
 - **WHEN** the system asks for reduced motion
 - **THEN** the view swap happens instantly without the slide
+
+### Requirement: Multi-selected discovery options can be deleted
+
+With several discovery options selected, the bulk bar SHALL offer **Delete** beside **Discard**,
+confirm as deleting options permanently, and remove the selected options without an Archive row.
+
+#### Scenario: Deleting selected options
+
+- **WHEN** a person selects two discovery options and chooses Delete in the bulk bar
+- **THEN** the confirmation asks to delete two options
+- **AND** confirming removes both options from the board and leaves nothing in the Archive

@@ -773,3 +773,56 @@ test('Timeline, Flow, Planning and Dashboard read delivery work only while Work 
   await expect(page.locator('main')).not.toContainText('Retire the legacy auth endpoint')
   await expect(page.locator('main')).not.toContainText('Cost attribution per tenant')
 })
+
+test('Discovery create buttons keep an open drawer and act on click only', async ({ page }) => {
+  await page.goto(ATLAS_DISCOVERY)
+  const panel = page.locator('[data-item-panel]')
+  const ideas = laneRegion(page, 'Ideas', 'Discovery')
+  const options = ideas.locator('[data-card-id]')
+  const toolbarOption = page.getByRole('button', { name: 'Option', exact: true })
+
+  // Make sure Ideas has an option to hold open while the create buttons are pressed.
+  if ((await options.count()) === 0) {
+    await toolbarOption.click()
+    await expect(panel).toBeVisible()
+    await panel.getByRole('button', { name: 'Close' }).click()
+    await expect(panel).toHaveCount(0)
+  }
+  const openExisting = async () => {
+    await options.first().click()
+    await expect(panel).toBeVisible()
+    return panel.getByLabel('Title')
+  }
+  const closePanel = async () => {
+    await panel.getByRole('button', { name: 'Close' }).click()
+    await expect(panel).toHaveCount(0)
+  }
+  const pressWithoutRelease = async (button: import('@playwright/test').Locator, title: import('@playwright/test').Locator) => {
+    await button.scrollIntoViewIfNeeded()
+    const box = (await button.boundingBox())!
+    const old = await title.inputValue()
+    const count = await options.count()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await expect(panel).toBeVisible()
+    await expect(title).toHaveValue(old)
+    await expect.poll(() => options.count()).toBe(count)
+    await page.mouse.up()
+  }
+
+  let before = await options.count()
+  let title = await openExisting()
+  await pressWithoutRelease(ideas.getByRole('button', { name: /^Add option to / }), title)
+  await expect(panel.getByLabel('Title')).toHaveValue('New option')
+  await expect(panel.getByLabel('Title')).toBeFocused()
+  await expect.poll(() => options.count()).toBe(before + 1)
+  await closePanel()
+
+  before = await options.count()
+  title = await openExisting()
+  await pressWithoutRelease(toolbarOption, title)
+  await expect(panel.getByLabel('Title')).toHaveValue('New option')
+  await expect(panel.getByLabel('Title')).toBeFocused()
+  await expect.poll(() => options.count()).toBe(before + 1)
+})
+

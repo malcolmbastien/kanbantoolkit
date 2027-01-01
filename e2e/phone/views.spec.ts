@@ -204,10 +204,13 @@ test('the scatter chart is legible', async ({ page }) => {
   expect(dot.target).toBeGreaterThanOrEqual(24)
   expect(dot.drawn).toBeLessThanOrEqual(8)
 
-  // The card list under the charts is a list too.
+  // The card list under the charts is a list too, on the Work in progress section.
+  await page.locator('[data-flow-section-tab="wip"]').click()
+  await expect(page.locator('[data-aging-wip]')).toBeVisible()
   const aging = page.locator('[data-flow-aging-row]')
   await expect(aging.first()).toBeAttached()
   expect(await page.locator('[data-flow-aging] table').count()).toBe(0)
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 })
 
 test('home', async ({ page }) => {

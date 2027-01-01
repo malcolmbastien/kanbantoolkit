@@ -13,10 +13,11 @@ import {
   planningBuckets,
   planningDelivered,
   planningDeliveryStats,
+  planningDeliveryTimes,
   planningInitiatives,
   planningRecords,
   planningThroughput,
-  PLANNING_PERIOD_MS,
+  planningWindowStart,
 } from './initiativePlanning'
 import type { Stage } from './types'
 
@@ -267,11 +268,17 @@ describe('the demo dataset', () => {
       const delivered = planningThroughput(records, buckets)
       expect(delivered.reduce((sum, n) => sum + n, 0), boardId).toBeGreaterThanOrEqual(6)
       expect(delivered.filter((n) => n > 0).length, boardId).toBeGreaterThanOrEqual(4)
-      expect(planningDelivered(records, now - 12 * PLANNING_PERIOD_MS).length, boardId).toBeGreaterThanOrEqual(6)
+      const since = planningWindowStart(12, now)
+      expect(planningDelivered(records, since).length, boardId).toBeGreaterThanOrEqual(6)
       expect(planningDeliveryStats(records).n, boardId).toBeGreaterThanOrEqual(6)
+      const sample = planningDeliveryTimes(records, since)
+      const open = records.filter((record) => !record.archived && record.stage !== 'done' && record.stage !== 'backlog')
       // Both forecast questions answer on a first visit rather than refusing a thin sample.
-      expect(forecastInitiativesWhen(2, delivered, now).ok, boardId).toBe(true)
-      expect(forecastInitiativeCapacity(delivered, now, now + 3 * PLANNING_PERIOD_MS, { planned: 2 }).ok, boardId).toBe(true)
+      expect(forecastInitiativesWhen(open.slice(0, 2), sample, now).ok, boardId).toBe(true)
+      expect(
+        forecastInitiativeCapacity(open.slice(0, 2), sample, now, now + 6 * 30 * 86_400_000, { planned: 1 }).ok,
+        boardId,
+      ).toBe(true)
     }
   })
 

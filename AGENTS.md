@@ -283,7 +283,8 @@ task-master list            # terminal 2
   adds no check marker or other element to the header strip, and the frame stays inside the card
   so a column edge cannot clip it. The tickable exit-criteria checklist stays below the footer with
   `px-1.5 pb-0.5 pt-0.5` padding and a `py-px` row. At Full a **Links (N)** section sits below the
-  exit-criteria checklist with the same `px-1.5` inset: **Depends on** (amber accent) then **Waiting on this** (waiting on this card, indigo accent), listing only open links;
+  exit-criteria checklist with the same `px-1.5` inset: **Depends on** (must finish first, amber
+  accent) then **Waiting on this** (waiting on this card, indigo accent), listing only open links;
   closed/satisfied links stay in the drawer and the section disappears when none are open. Each
   row is a button naming the linked item and its stage pill plus a rose **Blocked** badge and rose
   row edge when the linked item is marked blocked (reason in the title), with no away-arrow icon;
@@ -387,8 +388,10 @@ task-master list            # terminal 2
   crossing, and on Initiatives applies the reserved type while recording the old type. Every own
   delivery flow is an open target (Program: Initiatives only); `moveCard` refuses both directions
   across the boundary. Filing an option from any discovery stage records Discarded and keeps its
-  placement; the only file action for an option is **Discard** — never **Cancel**, **Archive** or
-  **Delete** — and it goes to the Archive recorded as Discarded with any optional reason; Archive
+  placement; a single option's file action is **Discard** — never **Cancel** or **Archive** — and it
+  goes to the Archive recorded as Discarded with any optional reason; the bulk bar's **Delete**
+  (and multi-select card menu) can still permanently delete selected options after confirmation;
+  Archive
   restores it to its previous cell (or the stage's first cell when removed) and auto-archive never
   files it. On a delivery board, filing unfinished work is **Cancel**: the action asks the same
   optional reason, records **Cancelled** in the item's history and the Archive, and restoring puts
@@ -499,7 +502,10 @@ task-master list            # terminal 2
   Without a reason there is no empty line; archived items draw neither callout nor warnings. The drawer header is two rows: the utility row holds the
   type chip when present beside watch, **Connections**, **More** and Close, and the title row holds
   the heading with **Mark blocked** beside it; the title is a wrapping, auto-growing field rather
-  than a clipped single line, and an untyped card never reserves a blank band for a type chip. A
+  than a clipped single line, and an untyped card never reserves a blank band for a type chip.
+  Title and description save live but offer explicit finish controls while focused: a **Done**
+  button beside the title (also Enter) and one at the right of the description toolbar (also
+  Ctrl/Cmd+Enter), which blur the field and let its one history entry settle. A
   card that lives on another board, or is opened away from any board, carries a full-width
   `data-panel-offboard` notice under the title on every tab: a bold line names its board, short
   detail copy (`data-panel-offboard-detail`) adapts to its context via `offBoardContext` — shown
@@ -659,7 +665,11 @@ task-master list            # terminal 2
   words. The **Card** and **Initiative** create actions lead with a prominent `14px` plus at a
   `2.5` stroke as the add cue; the words **Card** and **Initiative** name what is being added,
   with no separate subject glyph. Create and design actions share the same 24px height as Activity,
-  Connections and Filters. A program board keeps the team secondary-bar order — Detail and
+  Connections and Filters. Embedded **Add card**, **Add option** and **Add initiative** footers and
+  the secondary/Discovery create actions carry `data-board-add`; they keep an open side drawer and
+  act on click only, never on mouse down. Every new card, option or initiative opens in the drawer
+  with its Title field focused and placeholder selected; a replaced panel's return-focus cleanup
+  must not steal that focus. A program board keeps the team secondary-bar order — Detail and
   Connections first, then design actions at the right. A portfolio board omits **Connections**
   everywhere (bar, handheld actions and card drawer), draws no connections between initiatives,
   and omits the **Detail** dial and its compact button on every width — its objective inspector has
@@ -1124,6 +1134,23 @@ task-master list            # terminal 2
   “<text>”`, or without the text when no lane lists it any more) with the actor and time; no-op
   refusals write none. Copied flows, duplicated lanes and duplicated boards give their criteria
   fresh ids; templates carry none, and neither status, rollup, WIP nor warnings read them.
+- **Flow groups its readings into three URL-addressable sections and reports stage time.** A team
+  Flow has **Cycle time**, **Work in progress** and **Delivery & forecast** sections
+  (`metricsSection` in the store, `section=cycle|wip|delivery` in the URL with `cycle` the silent
+  default); the header readings, filters, Definitions and Export CSV stay above them. Each section
+  uses a responsive two-column grid on wide screens and one column on a phone. `stageTimeSummaries`
+  reads delivered cards' `flowStats` segments into Committed and In Progress (median, p85, p95, n;
+  legacy Not Started folds into Committed, a card that never entered a stage is not in that stage's
+  sample, discovery and pre-commit time are excluded, and time across cells of one stage stays in
+  it). `stageAging` ages open delivery cards from entering their current stage — same-stage moves
+  do not reset the clock — and flags a card with an open block; **Aging WIP by stage** draws those
+  cards against the same summaries' p50/p85 zones, opening a card drawer on click, and the
+  cycle-time scatter tooltip carries the card's stage split. **Cards in flight** is the compact
+  oldest-in-stage list using the same p85 values; all cards render in a measured five-row area with
+  its scrollbar shown by default, so the paired chart never resizes. **WIP and age** is always
+  weekly (never daily), with a summary (in flight, average age, 8d+), an
+  average-WIP line, four age bands and a folded weekly table. Program Flow stays the high-level
+  comparison and uses none of the detailed charts.
 - **Program Flow compares linked workflows at high level; a portfolio has none.** Flow is offered
   on team and program boards only (`boardViews`, the store's `setMetrics` and the palette all read
   the same rule; a portfolio link lands on its strategy map). A program's Flow is `ProgramFlowView`
@@ -1141,12 +1168,26 @@ task-master list            # terminal 2
   Commitment is the first delivery leaf entering Committed (creation if created committed) and
   discovery options or discovery moves never enter the sample; delivery is the last leaf reaching
   Done; delivery time is the difference; none of it is stored, and archiving is not the delivery
-  timestamp. Its grain is four-week periods (`planningWindow.ts`, 6/12/24 or
-  all capped at 26); windows and the initiative-category filter live in the URL. Forecasts are seeded
-  Monte Carlo over delivered-per-period counts (`initiativePlanning.ts`), refusing below 4
-  periods and 3 delivered initiatives; an open row's likely-finish reference is commitment plus
-  the window's p50/p85, never a stored date. An instance reads workspace-wide moves through
-  `GET /api/workspace/movements` without `boardId`; the board-scoped Flow route is unchanged.
+  timestamp. Its history window is calendar months (`planningWindow.ts`, 6/12/24 or all, URL
+  `months=…`) and charts bucket by calendar month; the initiative-category filter and the three
+  sections **Plan**, **Open initiatives** and **History** (`planningSection.ts`,
+  `section=plan|open|history` with `plan` silent) live in the URL. Forecasts are seeded lead-time
+  Monte Carlo (`initiativePlanning.ts`): each open initiative samples a remaining delivery time
+  from the window's delivered-initiative duration sample, conditioned on elapsed time since
+  commitment; independent trials take the latest finish for "when these are done" and count
+  finishes by a date; three delivered initiatives are the minimum sample and a card older than
+  every sample duration uses one p85 of extra tail. The Plan tab's inline **Forecast scope**
+  chooses a view-only subset of committed open initiatives and shows historical average open WIP
+  as capacity context. **Target timeline** groups committed open initiatives by target-end/else
+  due calendar month against forecast p85 finish months; `initiativeTargetRisk` classifies target
+  end vs delivery p50/p85 (On track, Tight, At risk, Past target, No target, Unassessed), and the
+  target risk / planning gaps panels sit beside it. Open initiatives is sortable and adds
+  **Initiative age by stage**, forecast p50/p85 and chance-by-target; History shows monthly
+  throughput (no capacity line), **Delivery time by month** (`planningDeliveryByMonth`), the
+  distribution and delivered list. Nothing from the scope or plan is persisted, and no manual
+  estimates, split rates or capacity inputs are added. An instance reads workspace-wide moves
+  through `GET /api/workspace/movements` without `boardId`; the board-scoped Flow route is
+  unchanged.
 - **Initiative health is one list for the drawer and the dashboard's Health column.** `initiativeHealth`
   carries both the findings about the work below (`blocked`, `waiting`, `overdue`,
   `dueBeforeTarget`, `cancelled`, `stale`, `unowned`, `lateStart`, `outlasted`, `uncommitted`) and
