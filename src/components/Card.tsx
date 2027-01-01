@@ -632,6 +632,9 @@ function DependencyCount({
 /** The ring a focused card wears — inside, so the board's geometry does not move. */
 const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500'
 
+/** The selection frame: one continuous outline inside the card, so its curved corners meet cleanly. */
+const SELECTED_FRAME = 'outline-[3px] outline-solid outline-offset-[-3px] outline-indigo-600'
+
 /**
  * A card that can be lifted. It leaves both pans to the browser — a swipe that starts on a card
  * scrolls the flow sideways or the board down, and only a hold lifts it (`useCardLift`) — and a
@@ -728,19 +731,21 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
       : multi
         ? 'z-10 outline-2 outline-solid outline-offset-[-2px] outline-indigo-600 shadow-md'
         : selected
-          ? 'z-10 border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]'
+          ? cn(
+              SELECTED_FRAME,
+              'z-10 border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]',
+            )
           : '',
   )
   const selectedFocus = Boolean(selected && !boundary && !multi)
+  // The frame is a single outline on the card; this overlay adds only the faint wash, so its
+  // curve cannot leave a seam against the border at the corners.
   const selectedWash = (radius: string) =>
     selectedFocus ? (
       <span
         data-card-selected-wash
         aria-hidden
-        className={cn(
-          'pointer-events-none absolute inset-0 z-30 bg-indigo-500/[0.06] shadow-[inset_0_0_0_2px_var(--color-indigo-600)]',
-          radius,
-        )}
+        className={cn('pointer-events-none absolute inset-0 z-30 bg-indigo-500/[0.06]', radius)}
       />
     ) : null
   // A blockage is the loudest fact a card can carry, so it is the one card with a rose edge all
@@ -1221,7 +1226,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
               blockedWashCls,
               initiativeCardHover,
               selectedFocus &&
-                'border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]',
+                cn(
+                  SELECTED_FRAME,
+                  'border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]',
+                ),
             )}
           >
             {summaryContent}
@@ -1684,7 +1692,10 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             blockedWashCls,
             initiativeCardHover,
             selectedFocus &&
-              'border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]',
+              cn(
+                SELECTED_FRAME,
+                'border-indigo-600 shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)] hover:border-indigo-600 hover:shadow-[0_12px_26px_-10px_rgba(79,70,229,0.5)]',
+              ),
           )}
         >
           {category && (

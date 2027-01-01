@@ -265,11 +265,16 @@ describe('card face — selection', () => {
   const draw = (patch: Partial<CardProps> = {}) =>
     renderToStaticMarkup(createElement(Card, props(patch)))
 
-  it('puts a surface wash and indigo frame on the selected card without adding a marker', () => {
+  it('puts a surface wash and one indigo frame on the selected card without adding a marker', () => {
     const selected = draw({ selected: true })
     expect(selected).toContain('data-card-selected-wash')
     expect(selected).toContain('border-indigo-600')
+    expect(selected).toContain('outline-[3px]')
+    expect(selected).toContain('outline-offset-[-3px]')
     expect(selected).not.toContain('data-card-selected-marker')
+    // The wash adds tint only; the continuous frame is the card's own outline, so corners cannot
+    // show a seam between two painted curves.
+    expect(selected.slice(selected.indexOf('data-card-selected-wash'))).not.toContain('shadow-[inset')
 
     const plain = draw()
     expect(plain).not.toContain('data-card-selected-marker')
@@ -808,6 +813,7 @@ describe('card face — initiative identity', () => {
     for (const detail of ['full', 'summary'] as const) {
       const selected = draw({ detail, selected: true })
       expect(selected, detail).toContain('data-card-selected-wash')
+      expect(selected, detail).toContain('outline-[3px]')
       expect(selected, detail).not.toContain('data-initiative-stack')
       expect(draw({ detail }), detail).toContain('data-initiative-stack')
     }

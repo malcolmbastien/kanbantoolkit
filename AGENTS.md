@@ -305,12 +305,12 @@ task-master list            # terminal 2
   (`border-t border-slate-100`, `px-1.5 py-0.5`) with due date, lane age and Done on the left, and
   the external link chip and `24px` assignee avatars at `gap-1` (4px, never overlapping) on the
   right; the footer is drawn when it holds people alone too, while a meta row holding only tags or
-  progress draws no empty band. A selected card wears a layered indigo overlay frame above its
+  progress draws no empty band. A selected card wears one continuous indigo outline above its
   header and footer with a faint indigo wash and a deeper shadow, with the 3px cap beneath taking
-  the frame's indigo so no type-colour sliver shows; there is no inner surface hairline, selection
-  adds no check marker or other element to the header strip, and the frame stays inside the card
-  so a column edge cannot clip it. A selected wide initiative hides its stack so no sheet hangs
-  below or tints its rounded corners. The tickable exit-criteria checklist stays below the footer with
+  the frame's indigo so no type-colour sliver shows; there is no inner surface hairline or corner
+  seam, selection adds no check marker or other element to the header strip, and the frame stays
+  inside the card so a column edge cannot clip it. A selected wide initiative hides its stack so
+  no sheet hangs below or tints its rounded corners. The tickable exit-criteria checklist stays below the footer with
   `px-1.5 pb-0.5 pt-0.5` padding and a `py-px` row. At Full a **Links (N)** section sits below the
   exit-criteria checklist with the same `px-1.5` inset: **Depends on** (must finish first, amber
   accent) then **Waiting on this** (waiting on this card, indigo accent), listing only open links;

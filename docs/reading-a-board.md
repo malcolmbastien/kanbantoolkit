@@ -114,12 +114,13 @@ initiative's category icon or, when bare, its indigo Target — in a tinted left
 its 4px cap (no words), while Mini is a colour tile for a card and a smaller stacked Target tile
 for an initiative; a blocked Compact row replaces that accent with the blocked mark so state
 takes priority over type. Every card face insets its header, priority marks,
-title and details 6px from its left and right edges. A selected card stands out with a layered
-indigo frame drawn above its header and footer inside its edge, a faint indigo wash and a deeper
-shadow; the 3px type cap beneath takes the frame's indigo so no type-colour sliver can show, and
-the frame stays inside the card so a column edge cannot cut it off. Selection adds no marker to the strip, keeping the card's own elements
-uncluttered. On a selected wide initiative the stack sheet is hidden so it never hangs below or
-tints the rounded corners of the frame.
+title and details 6px from its left and right edges. A selected card stands out with one
+continuous indigo outline drawn above its header and footer inside its edge, a faint indigo wash
+and a deeper shadow; the 3px type cap beneath takes the frame's indigo so no type-colour sliver can
+show, and the frame stays inside the card so a column edge cannot cut it off. The single outline
+keeps the rounded corners seamless. Selection adds no marker to the strip, keeping the card's own
+elements uncluttered. On a selected wide initiative the stack sheet is hidden so it never hangs
+below or tints the rounded corners of the frame.
 
 - **Full** is the card described on this page — every field, badge and control. Its title is set at
   the title step, the largest text on the face; Summary and Compact step it down to body scale.

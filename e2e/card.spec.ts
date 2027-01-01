@@ -496,21 +496,31 @@ test('the selected card wears a layered frame above its header without adding a 
   await expect(wash).toBeVisible()
   await expect(card).toHaveClass(/border-indigo-600/)
 
-  // The frame is an overlay above the header and footer, so those bands cannot cut it off.
-  const frame = await wash.evaluate((el) => {
+  // The frame is one continuous outline on the card above the header and footer, so its curved
+  // corners meet cleanly and no second painted curve can open a seam.
+  const frame = await card.evaluate((el) => {
     const style = getComputedStyle(el)
-    return { shadow: style.boxShadow, z: Number(style.zIndex) }
+    const washStyle = getComputedStyle(el.querySelector('[data-card-selected-wash]')!)
+    return {
+      outlineWidth: style.outlineWidth,
+      outlineStyle: style.outlineStyle,
+      outlineOffset: style.outlineOffset,
+      outlineColor: style.outlineColor,
+      washShadow: washStyle.boxShadow,
+      z: Number(washStyle.zIndex),
+    }
   })
-  expect(frame.shadow, 'the inset indigo frame has no inner surface hairline').toContain('0px 0px 0px 2px inset')
-  expect(frame.shadow, 'no inner surface band is drawn inside the frame').not.toContain('0px 0px 0px 3px inset')
+  expect(frame.outlineWidth).toBe('3px')
+  expect(frame.outlineStyle).toBe('solid')
+  expect(frame.outlineOffset).toBe('-3px')
+  expect(frame.washShadow, 'the wash adds no second inset frame').toBe('none')
   expect(await card.locator('[data-card-type-cap]').evaluate((el) => el.getBoundingClientRect().height)).toBe(3)
   expect(frame.z).toBeGreaterThanOrEqual(30)
   const rootShadow = await card.evaluate((el) => getComputedStyle(el).boxShadow)
   expect(rootShadow).toContain('rgba(79, 70, 229, 0.5)')
   // The cap under the frame takes the frame's indigo, so no type-colour sliver can show at edges.
   const capUnderFrame = await card.locator('[data-card-type-cap]').evaluate((el) => getComputedStyle(el).backgroundColor)
-  const frameColor = await card.evaluate((el) => getComputedStyle(el).borderColor)
-  expect(capUnderFrame).toBe(frameColor)
+  expect(capUnderFrame).toBe(frame.outlineColor)
 
   // Selection adds no element to the strip, so the type icon keeps its place.
   const leftAfter = (await typeIcon.boundingBox())!.x - (await strip.boundingBox())!.x
