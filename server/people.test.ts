@@ -106,7 +106,7 @@ describe('the migration from one role column to two axes', () => {
     // ...and a board's links, whose column now names workflows rather than boards.
     const withoutBoardLinks = (rows: Array<Record<string, unknown>>) =>
       rows.map(
-        ({ linked_board_ids: _legacy, linked_workflows: _workflows, board_category_id: _category, label_ids: _labels, ...rest }) => rest,
+        ({ linked_board_ids: _legacy, linked_workflows: _workflows, board_category_id: _category, label_ids: _labels, access_mode: _access, ...rest }) => rest,
       )
     // ...and each card's last-updated stamp, added by migration 69 and filled from its history.
     const withoutUpdateStamp = (rows: Array<Record<string, unknown>>) =>

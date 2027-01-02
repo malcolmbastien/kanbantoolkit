@@ -6,6 +6,7 @@
 
 import { WEBHOOK_EVENT_TYPES, type WebhookEventType } from '../../src/domain/webhooks'
 import { boundedLimit, no, ok, type Op, type OpCaller } from './shared'
+import { actorFromCaller, visibleItemIds } from '../board-access'
 
 /** Who is acting: resolved from a bearer token, never from a request body. */
 
@@ -103,7 +104,9 @@ export async function listActivity(caller: OpCaller, filters: ActivityFilters = 
     params,
   )
 
-  const page = rows.slice(0, limit)
+  const visible = await visibleItemIds(actorFromCaller(caller))
+  const filteredRows = rows.filter((row) => !row.item_id || visible.has(row.item_id))
+  const page = filteredRows.slice(0, limit)
   const last = page[page.length - 1]
   return ok({
     data: page.map((row) => {
@@ -118,7 +121,7 @@ export async function listActivity(caller: OpCaller, filters: ActivityFilters = 
         data: payload.data ?? {},
       }
     }),
-    nextCursor: rows.length > limit && last ? String(last.seq) : null,
+    nextCursor: filteredRows.length > limit && last ? String(last.seq) : null,
   })
 }
 

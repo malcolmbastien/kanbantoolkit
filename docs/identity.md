@@ -128,7 +128,6 @@ spent rate limit is `429` with `Retry-After`.
 
 ### What SCIM does not do
 
-- It cannot make an instance administrator, or change an instance role.
 - It cannot set a workspace role, directly or through a group.
 - It cannot read the board, or anything that is not provisioning.
 - It does not replace invitations: an instance with no directory still invites people by link.

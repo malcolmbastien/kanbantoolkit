@@ -18,6 +18,7 @@
 import { FLOW_DESCRIPTION_LIMIT, isFlowColor } from '../../src/domain/flows'
 import { isTypeIconKey } from '../../src/domain/typeIcons'
 import type { Board, BoardBand, BoardFlow, Lane, Placement } from '../../src/domain/types'
+import type { Workspace } from './types'
 import { commitGuarded, type Database } from '../db'
 import { laneExtras } from './write'
 import { readWorkspace } from './read'
@@ -276,6 +277,57 @@ export async function archivedDesignRefusal(
   return undefined
 }
 
+export interface DesignChanges {
+  added: Set<string>
+  removed: Set<string>
+  changed: Set<string>
+}
+
+/**
+ * What a design write would change, by board id. Used to judge board-level design permission: a
+ * person may write a design that leaves other boards exactly as they were, and may create a board
+ * only when their account role allows `board.create`.
+ */
+export function designBoardChanges(
+  before: Workspace,
+  design: { boards: Board[]; flows: BoardFlow[]; lanes: Lane[]; placements: Placement[] },
+): DesignChanges {
+  const liveCategories = new Set((before.boardCategories ?? []).map((category) => category.id))
+  liveCategories.add(GENERAL_CATEGORY_ID)
+  const liveLabels = new Set((before.boardLabels ?? []).map((label) => label.id))
+  const oldBoards = new Map(before.boards.map((board) => [board.id, board]))
+  const nextBoards = new Map(design.boards.map((board) => [board.id, board]))
+  const added = new Set<string>()
+  const removed = new Set<string>()
+  const changed = new Set<string>()
+  for (const id of new Set([...oldBoards.keys(), ...nextBoards.keys()])) {
+    const oldBoard = oldBoards.get(id)
+    const nextBoard = nextBoards.get(id)
+    if (!oldBoard) {
+      added.add(id)
+      continue
+    }
+    if (!nextBoard) {
+      removed.add(id)
+      continue
+    }
+    const sameBoard =
+      stable(canonicalLockedBoard(oldBoard, liveCategories, liveLabels)) ===
+      stable(canonicalLockedBoard(nextBoard, liveCategories, liveLabels))
+    const sameFlows =
+      stable(byId(before.flows.filter((flow) => flow.boardId === id).map(canonicalFlow))) ===
+      stable(byId(design.flows.filter((flow) => flow.boardId === id).map(canonicalFlow)))
+    const sameLanes =
+      stable(byId(before.lanes.filter((lane) => lane.boardId === id).map(canonicalLane))) ===
+      stable(byId(design.lanes.filter((lane) => lane.boardId === id).map(canonicalLane)))
+    const samePlacements =
+      stable(byId(before.placements.filter((placement) => placement.boardId === id).map(canonicalPlacement))) ===
+      stable(byId(design.placements.filter((placement) => placement.boardId === id).map(canonicalPlacement)))
+    if (!sameBoard || !sameFlows || !sameLanes || !samePlacements) changed.add(id)
+  }
+  return { added, removed, changed }
+}
+
 export interface DesignWrite {
   boards: Board[]
   flows: BoardFlow[]
@@ -302,9 +354,14 @@ export async function writeDesign(
 ): Promise<DesignWrite | undefined> {
   // Items are their own records; a placement for one the server has never seen is skipped rather
   // than refused, because it is arriving behind its card, not instead of it.
-  const [knownRows, categoryRows] = await Promise.all([
+  const [knownRows, categoryRows, accessRows, memberRows] = await Promise.all([
     db.all<{ id: string }>('SELECT id FROM items WHERE workspace_id = ?1', [workspaceId]),
     db.all<{ id: string }>('SELECT id FROM board_categories WHERE workspace_id = ?1', [workspaceId]),
+    db.all<{ id: string; access_mode: string | null }>('SELECT id, access_mode FROM boards WHERE workspace_id = ?1', [workspaceId]),
+    db.all<{ board_id: string; user_id: string; role: string; created_by: string | null; created_at: string }>(
+      'SELECT board_id, user_id, role, created_by, created_at FROM board_members WHERE workspace_id = ?1',
+      [workspaceId],
+    ),
   ])
   const known = new Set(knownRows.map((row) => row.id))
   const liveCategories = new Set(categoryRows.map((row) => row.id))
@@ -317,6 +374,8 @@ export async function writeDesign(
   const before = await db.all<{ id: string }>('SELECT id FROM boards WHERE workspace_id = ?1', [workspaceId])
   const kept = new Set(design.boards.map((board) => board.id))
   const removed = before.filter((board) => !kept.has(board.id))
+  const accessByBoard = new Map(accessRows.map((row) => [row.id, row.access_mode === 'private' ? 'private' : 'workspace']))
+  const membersByBoard = memberRows.filter((row) => kept.has(row.board_id))
 
   const claim = {
     sql: `INSERT INTO workspace_structure (workspace_id, rev) VALUES (?1, ?2)
@@ -328,6 +387,7 @@ export async function writeDesign(
     { sql: 'DELETE FROM placements WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM lanes WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM board_flows WHERE workspace_id = ?1', params: [workspaceId] },
+    { sql: 'DELETE FROM board_members WHERE workspace_id = ?1', params: [workspaceId] },
     // A board's own vocabularies — its categories and its tags — belong to it through a foreign
     // key, so replacing the board takes them with it and they are written back below.
     { sql: 'DELETE FROM boards WHERE workspace_id = ?1', params: [workspaceId] },
@@ -341,8 +401,8 @@ export async function writeDesign(
     statements.push({
       sql: `INSERT OR REPLACE INTO boards (id, workspace_id, name, band, description, archived, archived_at,
               linked_workflows, default_card_type_id, default_drop_lane_id, wip_enforcement,
-              board_category_id, label_ids, position)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)`,
+              board_category_id, label_ids, position, access_mode)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`,
       params: [
         board.id,
         workspaceId,
@@ -360,6 +420,7 @@ export async function writeDesign(
         board.boardCategoryId && liveCategories.has(board.boardCategoryId) ? board.boardCategoryId : GENERAL_CATEGORY_ID,
         board.labelIds?.length ? JSON.stringify([...new Set(board.labelIds)]) : null,
         index,
+        accessByBoard.get(board.id) ?? 'workspace',
       ],
     })
     for (const [position, category] of (board.initiativeCategories ?? []).entries()) {
@@ -386,6 +447,21 @@ export async function writeDesign(
         params: [workspaceId, board.id, tag.id, tag.name, tag.color, isTypeIconKey(tag.icon) ? tag.icon : null, position],
       })
     }
+  }
+
+  for (const member of membersByBoard) {
+    statements.push({
+      sql: `INSERT OR REPLACE INTO board_members (workspace_id, board_id, user_id, role, created_by, created_at)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
+      params: [
+        workspaceId,
+        member.board_id,
+        member.user_id,
+        member.role,
+        member.created_by ?? null,
+        member.created_at,
+      ],
+    })
   }
 
   // A flow goes in before the lanes that name it, and a lane goes in with no parent: a child may

@@ -6,13 +6,13 @@
 
 import { searchHits } from '../../src/domain/search'
 import { mentionedIds } from '../../src/domain/mentions'
-import { can } from '../../src/domain/roles'
-import { itemBelongsElsewhere, readItem, readNotesMatching, readUsers, readWorkspace } from '../workspace/read'
+import { itemBelongsElsewhere, readItem, readNotesMatching, readUsers } from '../workspace/read'
 import { appendHistory } from '../workspace/write'
 import { emitItemChange } from '../events'
 import { ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, itemOnArchivedBoard } from '../workspace/archived'
 import { auditWrite, boardActivityWrites, boundedLimit, compactItem, itemBoardIds, newId, no, ok, pageOf, type OpCaller } from './shared'
 import type { ItemLogEntry } from '../../src/domain/types'
+import { actorFromCaller, canItemActor, readCallerWorkspace } from '../board-access'
 
 /** Who is acting: resolved from a bearer token, never from a request body. */
 
@@ -21,7 +21,7 @@ export async function search(caller: OpCaller, q: string, limit?: unknown) {
   // Cards are read without their history; only the notes that could match are read, in SQL,
   // and attached to the card they belong to. Loading every note to search a word was the cost
   // this avoids (task 267).
-  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
+  const state = await readCallerWorkspace(caller, { history: false })
   const notes = await readNotesMatching(caller.db, caller.workspaceId, q.trim())
   const placements = new Map(state.placements.map((p) => [p.itemId, p]))
   const items = state.items.map((item) => {
@@ -51,11 +51,13 @@ export async function addNote(caller: OpCaller, itemId: string, body: NoteInput)
     if (await itemBelongsElsewhere(caller.db, itemId, caller.workspaceId)) return no(404, 'not_found', 'no such item')
     return no(404, 'not_found', 'no such item')
   }
+  const access = await canItemActor(actorFromCaller(caller), itemId, 'item.comment')
+  if (!access.visible) return no(404, 'not_found', 'no such item')
+  if (!access.allowed) {
+    return no(403, 'role_forbidden', `a ${caller.role} may not add a note`)
+  }
   if (await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
     return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId })
-  }
-  if (!can(caller.role, 'item.comment')) {
-    return no(403, 'role_forbidden', `a ${caller.role} may not add a note`)
   }
 
   // A mention is only looked for when the sentence carries one: a plain note does not need the

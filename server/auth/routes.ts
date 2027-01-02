@@ -157,26 +157,6 @@ async function setupOpen(db: Database, env: unknown): Promise<boolean> {
 }
 
 /** Whether this deployment has its workspace — a deleted one is re-opened by an administrator. */
-async function workspaceInstalled(db: Database): Promise<boolean> {
-  return Boolean(await db.get('SELECT 1 AS seen FROM workspaces WHERE id = ?1', [WORKSPACE_ID]))
-}
-
-/**
- * A deleted workspace comes back the way it began: an **instance administrator** arrives and the
- * installation's name is applied again (task 163).
- *
- * Only an administrator, and only when there is no workspace at all: a plain member cannot
- * resurrect a team they were not invited into, and nobody — administrator or not — can make a
- * second one. Called on both ways through the door, because a returning identity is the common one
- * and it used to be the path that skipped everything.
- */
-async function reopenWorkspaceIfNeeded(db: Database, env: unknown, userId: string): Promise<void> {
-  if (await workspaceInstalled(db)) return
-  const role = await db.get<{ role: string }>('SELECT role FROM instance_members WHERE user_id = ?1', [userId])
-  if (role?.role !== 'admin') return
-  await db.batch([...installWorkspaceStatements(env), seatOf(userId, 'admin')])
-}
-
 async function identify(
   db: Database,
   env: unknown,
@@ -197,10 +177,7 @@ async function identify(
   if (linked) {
     if (linked.status === 'inactive') throw new NotAdmitted()
     const user = await userById(db, linked.user_id)
-    if (user) {
-      await reopenWorkspaceIfNeeded(db, env, user.id)
-      return user
-    }
+    if (user) return user
   }
 
   const known = await db.get<{ id: string; status: string }>(
@@ -217,22 +194,10 @@ async function identify(
     params: [providerId, who.subject, userId, who.email],
   }
 
-  // Already on the roster: the door is open to them regardless of the posture. The role comes with
-  // it, because an instance administrator is the one who may re-open a workspace that was deleted
-  // (task 163) — a plain member cannot resurrect a team they were not invited into.
-  const door = known
-    ? await db.get<{ user_id: string; role: string }>(
-        'SELECT user_id, role FROM instance_members WHERE user_id = ?1',
-        [userId],
-      )
-    : undefined
-
-  if (door) {
-    // A workspace that was deleted comes back the way it began: an instance administrator arrives
-    // and the installation's name is applied again. A plain member cannot re-open a team they were
-    // not invited into, and nobody can make a second one (task 163).
+  // Already on the roster: the door is open to them regardless of the posture. An account is a person;
+  // the workspace membership below decides whether they enter this workspace.
+  if (known) {
     await db.run(identity.sql, identity.params)
-    await reopenWorkspaceIfNeeded(db, env, userId)
     const user = await userById(db, userId)
     if (!user) throw new AuthError('the account could not be read back', 500)
     return user
@@ -247,8 +212,8 @@ async function identify(
       ? offered
       : undefined
 
-  // The first person to arrive owns the instance — there has to be somebody who can administer it.
-  const first = ((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM instance_members'))?.n ?? 0) === 0
+  // The first person to arrive becomes the account Admin and installs the workspace.
+  const first = ((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM users'))?.n ?? 0) === 0
   if (!first && !invite) {
     // Two ways in: an invitation, or a domain the administrator listed. There is no open door —
     // an account is always required, and arriving with a provider does not create one.
@@ -256,9 +221,9 @@ async function identify(
     if (!admitsDomain(posture, who.email)) throw new NotAdmitted()
   }
 
-  // An admitted account is a member of the deployment. It never makes anybody an administrator:
-  // that is a decision somebody makes about a person, not a consequence of arriving.
-  const instanceRole = first ? 'admin' : 'member'
+  // The account role is one of three: Admin, Board Creator (stored as editor) or Board Reader
+  // (stored as viewer). The first arrival is Admin; an invitation names the role; an admitted
+  // domain account joins no workspace until invited, exactly as before.
   const workspaceRole = invite
     ? invite.role === 'admin'
       ? 'admin'
@@ -268,34 +233,17 @@ async function identify(
     : 'admin'
 
   // One guarded unit: no moment at which an account exists and nobody administers it, and no
-  // moment at which two first arrivals both become administrator. A new account's claim is its
-  // user insert; an existing account's claim is the membership insert. The first-admin transition
-  // is conditional on `instance_members` still being empty, so a concurrent winner makes the loser
-  // roll back whole and retry from the current state.
+  // moment at which two first arrivals both become Admin. The first-user transition is conditional
+  // on `users` still being empty, so a concurrent winner makes the loser retry from current state.
   const joinsTheWorkspace = first || Boolean(invite)
-  const claim: Statement = known
-    ? {
-        sql: `INSERT OR IGNORE INTO instance_members (user_id, role)
-              SELECT ?1, ?2
-              WHERE ?2 <> 'admin' OR NOT EXISTS (SELECT 1 FROM instance_members)`,
-        params: [userId, instanceRole],
-      }
-    : {
-        sql: `INSERT OR IGNORE INTO users (id, name, email)
-              SELECT ?1, ?2, ?3
-              ${first ? 'WHERE NOT EXISTS (SELECT 1 FROM instance_members)' : ''}`,
-        params: [userId, who.name, who.email],
-      }
+  const claim: Statement = {
+    sql: `INSERT OR IGNORE INTO users (id, name, email)
+          SELECT ?1, ?2, ?3
+          ${first ? 'WHERE NOT EXISTS (SELECT 1 FROM users)' : ''}`,
+    params: [userId, who.name, who.email],
+  }
   const statements: Statement[] = [
-    // The instance's one workspace, for its first person (task 163). Created here rather than
-    // assumed: a deployment whose workspace was deleted starts again the same way it began — and it
-    // is named by the *installation* (`WORKSPACE_NAME`), which is the only place a name can come
-    // from when nobody signs up for anything.
-    //
-    // A name somebody has already chosen is never overwritten: only the name the row was created
-    // with is replaced, which is what makes running this again harmless.
     ...(first ? installWorkspaceStatements(env) : []),
-    ...(known ? [] : [{ sql: 'INSERT INTO instance_members (user_id, role) VALUES (?1, ?2)', params: [userId, instanceRole] }]),
     ...(joinsTheWorkspace ? [seatOf(userId, workspaceRole, invite?.invited_by ?? null)] : []),
     ...(invite
       ? [
@@ -508,7 +456,7 @@ export function authRoutes(runtime: Runtime) {
   auth.get('/session', async (c) => {
     const db = runtime.database(c.env)
     if (!db) {
-      return c.json({ user: null, instanceRole: null, workspaces: [], dev: false, live: 'poll' })
+      return c.json({ user: null, workspaces: [], dev: false, live: 'poll' })
     }
 
     const token = getCookie(c, sessionCookie(c.env, c.req.raw).name)
@@ -516,7 +464,6 @@ export function authRoutes(runtime: Runtime) {
     if (!user) {
       return c.json({
         user: null,
-        instanceRole: null,
         workspaces: [],
         dev: devAuth(c.env),
         live: runtime.live ? 'socket' : 'poll',
@@ -529,12 +476,11 @@ export function authRoutes(runtime: Runtime) {
     //
     // No workspace is invented for an instance administrator when none exists: after a workspace is
     // deleted, the honest answer is that there is nothing to open.
-    const resolved = await resolveWorkspace(db, user.id, user.instanceRole === 'admin', undefined)
+    const resolved = await resolveWorkspace(db, user.id, undefined)
     const workspaces = resolved ? [{ id: resolved.id, role: resolved.role }] : []
 
     return c.json({
       user: { id: user.id, name: user.name, email: user.email, ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}) },
-      instanceRole: user.instanceRole,
       workspaces,
       dev: devAuth(c.env),
       // Which transport to open: the socket where the deployment has one, the poll where it does
@@ -595,7 +541,6 @@ export function authRoutes(runtime: Runtime) {
         params: [userId, name, email, passwordHash],
       },
       [
-        { sql: "INSERT INTO instance_members (user_id, role) VALUES (?1, 'admin')", params: [userId] },
         ...installWorkspaceStatements(c.env),
         seatOf(userId, 'admin'),
         { sql: 'INSERT INTO people (id, workspace_id, name, avatar_url) VALUES (?1, ?2, ?3, NULL)', params: [userId, WORKSPACE_ID, name] },

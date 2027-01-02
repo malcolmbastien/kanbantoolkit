@@ -346,6 +346,7 @@ describe('the workspace', () => {
     expect({ ...body, lanes: [...body.lanes].sort(byId) }).toEqual({
       ...workspace,
       items: withoutHistory,
+      boardRoles: Object.fromEntries(workspace.boards.map((board) => [board.id, 'admin'])),
       schema: 1,
       meUserId: 'u-ada',
       // The write that put this workspace here was an import, so its design is the first one: a
@@ -375,19 +376,17 @@ describe('the workspace', () => {
     const db = database()
     const request = instance(db)
     const { cookie } = await signedIn(db, 'u-stranger', false)
-    expect((await request('/api/workspace', { headers: { cookie } })).status).toBe(403)
+    expect((await request('/api/workspace', { headers: { cookie } })).status).toBe(404)
   })
 
-  it('lets an instance administrator read a workspace they are not on', async () => {
+  it('has no instance-admin bypass into a workspace without a membership', async () => {
     const db = database()
     const request = instance(db)
     await db.run("INSERT INTO users (id, name, email) VALUES ('u-admin', 'Ada', 'ada@example.com')")
-    await db.run("INSERT INTO instance_members (user_id, role) VALUES ('u-admin', 'admin')")
-    // Deliberately no workspace_members row: repairing a team you do not belong to is the point.
     const { cookie } = { cookie: `fl_session=${(await issueSession(db, 'u-admin')).token}` }
 
     const response = await request('/api/workspace', { headers: { cookie } })
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(404)
   })
 })
 
@@ -1587,28 +1586,26 @@ describe('what a role may do, at the door', () => {
     expect(body.items[0].title).toBe('A card')
   })
 
-  it('takes a viewer’s note when the log they send is only what they know', async () => {
+  it('refuses a Board Reader a note as well as any other write', async () => {
     const db = database()
     const request = instance(db)
     const admin = await caller(db, 'u-admin', 'admin')
     const viewer = await caller(db, 'u-view', 'viewer')
     await write(request, admin.cookie, 'A card', 0)
 
-    // The client no longer holds the server's history: it sends the entry it wrote, not a prefix.
     const note = { id: 'l-viewer-note', at: 1_700_000_000_002, kind: 'noted' as const, note: 'From the viewer', by: viewer.id }
     const comment = await request('/api/workspace/items/i-card', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', cookie: viewer.cookie },
       body: JSON.stringify({ baseRev: 1, item: card({ log: [note] }) }),
     })
-    expect(comment.status).toBe(200)
+    expect(comment.status).toBe(403)
 
     const page = (await (
       await request('/api/workspace/items/i-card/log', { headers: { cookie: admin.cookie } })
     ).json()) as { entries: Array<{ id: string; note?: string }>; total: number }
-    expect(page.entries.map((entry) => entry.id)).toEqual(['l-viewer-note'])
-    expect(page.entries[0].note).toBe('From the viewer')
-    expect(page.total).toBe(1)
+    expect(page.entries).toEqual([])
+    expect(page.total).toBe(0)
   })
 
   it('refuses a viewer a log entry that is not a note, or one that rewrites history', async () => {
@@ -1684,14 +1681,13 @@ describe('what a role may do, at the door', () => {
     expect((await request('/api/workspace', { headers: { cookie: member.cookie } })).status).toBe(404)
   })
 
-  it('lets an instance administrator write to a workspace they are not a member of', async () => {
+  it('refuses a write from an account with no workspace membership', async () => {
     const db = database()
     const request = instance(db)
     await db.run("INSERT INTO users (id, name, email) VALUES ('u-root', 'Root', 'root@example.com')")
-    await db.run("INSERT INTO instance_members (user_id, role) VALUES ('u-root', 'admin')")
     const session = await issueSession(db, 'u-root')
 
-    expect((await write(request, `fl_session=${session.token}`, 'Repaired', 0)).status).toBe(200)
+    expect((await write(request, `fl_session=${session.token}`, 'Repaired', 0)).status).toBe(404)
   })
 })
 
@@ -1765,7 +1761,7 @@ describe('writing the workspace vocabulary', () => {
     expect(body.objectives).toEqual(document.objectives)
     expect(body.keyResults).toEqual(document.keyResults)
     expect(body.boardTemplates).toEqual(document.boardTemplates)
-    // The auto-archive age is the product's constant, not a word a workspace writes.
+    // There is no auto-archive age: finished work is never filed automatically.
     expect(body).not.toHaveProperty('autoArchiveDays')
 
     // The design's revision is not touched by a vocabulary write: the two documents are separate.

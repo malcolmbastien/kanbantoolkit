@@ -208,15 +208,11 @@ describe('deleting the workspace', () => {
     expect(JSON.parse(trail!.data)).toEqual({ name: 'Team Atlas', by: 'Admin' })
   })
 
-  it('refuses when the workspace holds the deployment’s last administrator', async () => {
+  it('lets an account Admin delete the workspace even when they are its only Admin', async () => {
     const { db, signIn } = await world()
-    // Nobody outside: this account administers the deployment and belongs to the workspace, so
-    // deleting it would leave a deployment nobody can administer.
     const admin = await signIn('admin@example.com', 'admin')
 
-    const refused = await admin.call('/api/workspace', json('DELETE', { confirm: 'Team Atlas' }))
-    expect(refused.status).toBe(409)
-    expect(((await refused.json()) as { error: string }).error).toContain('last administrator')
-    expect(await db.get("SELECT 1 AS seen FROM users WHERE email = 'admin@example.com'")).toEqual({ seen: 1 })
+    expect((await admin.call('/api/workspace', json('DELETE', { confirm: 'Team Atlas' }))).status).toBe(204)
+    expect(await db.get("SELECT 1 AS seen FROM users WHERE email = 'admin@example.com'")).toBeUndefined()
   })
 })

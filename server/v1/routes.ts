@@ -118,17 +118,11 @@ export async function requireToken(
   const found = await callerForSecret(db, match[1])
   if (!found) return failure(c, 401, 'invalid_token', 'that credential is not valid: it was revoked, expired, or never existed')
 
-  const instance = await db.get<{ role: string }>('SELECT role FROM instance_members WHERE user_id = ?1', [found.user.id])
-  if (!instance) {
-    return failure(c, 401, 'invalid_token', 'that credential belongs to an account that is no longer a member of this instance')
-  }
-
   if (c.req.method !== 'GET' && (await schemaVersion(db)) < REQUIRED_SCHEMA) {
     return failure(c, 503, 'not_configured', 'this instance has not finished migrating')
   }
 
-  const instanceRole = instance.role === 'admin' ? 'admin' : 'member'
-  const resolved = await resolveWorkspace(db, found.user.id, instanceRole === 'admin', undefined)
+  const resolved = await resolveWorkspace(db, found.user.id, undefined)
   if (!resolved) return failure(c, 404, 'no_workspace', 'this account is not in a workspace on this instance')
 
   return {
@@ -693,6 +687,7 @@ export function v1Routes(runtime: Runtime) {
           db: caller.db,
           workspaceId: caller.workspaceId,
           role: caller.role,
+          userId: caller.user.id,
           scopes: caller.scopes,
           body,
         })

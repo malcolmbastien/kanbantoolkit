@@ -35,7 +35,6 @@ export type Scope =
   | 'objectives:write'
   | 'people:read'
   | 'workspace:admin'
-  | 'instance:admin'
 
 export interface ScopeInfo {
   /** What the scope reaches, in the matrix's words. */
@@ -60,9 +59,6 @@ export interface ScopeInfo {
  * alternative, a `board:design` scope beside `board:settings`, would be four checkboxes for one
  * intent and a consent screen nobody reads.
  *
- * `instance:admin` reaches no workspace action at all: it is the instance's own administration
- * (people, invitations, the audit trail), which the matrix does not describe because it is not
- * something a workspace role grants.
  */
 export const SCOPES: Record<Scope, ScopeInfo> = {
   'boards:read': {
@@ -71,7 +67,7 @@ export const SCOPES: Record<Scope, ScopeInfo> = {
     does: 'see the boards and search them',
   },
   'boards:write': {
-    actions: ['board.create', 'board.design', 'board.settings', 'board.delete', 'template.manage'],
+    actions: ['board.create', 'board.design', 'board.settings', 'board.delete', 'board.access', 'template.manage'],
     label: 'change boards',
     does: 'create boards, and change their design, settings and templates where your role allows',
   },
@@ -110,13 +106,8 @@ export const SCOPES: Record<Scope, ScopeInfo> = {
       'workspace.restore',
       'workspace.delete',
     ],
-    label: 'administer the workspace',
+    label: 'administer the account',
     does: 'change the workspace, its people, its data and its end',
-  },
-  'instance:admin': {
-    actions: [],
-    label: 'administer this instance',
-    does: 'manage the accounts, invitations and access rules of this instance',
   },
 }
 
@@ -130,7 +121,6 @@ export const SCOPE_ORDER: readonly Scope[] = [
   'items:write',
   'objectives:write',
   'workspace:admin',
-  'instance:admin',
 ]
 
 export function isScope(value: unknown): value is Scope {
@@ -164,14 +154,8 @@ function reaches(scope: Scope, action: Action, seen = new Set<Scope>()): boolean
   return (info.includes ?? []).some((included) => reaches(included, action, seen))
 }
 
-/**
- * A scope a person could act through, at all.
- *
- * `instance:admin` is the one decided by the other axis: it is not a workspace authority, so the
- * workspace role has nothing to say about it and the instance role decides.
- */
-export function scopeFor(role: Role, instanceRole: 'admin' | 'member', scope: Scope): boolean {
-  if (scope === 'instance:admin') return instanceRole === 'admin'
+/** A scope a person could act through, at all. There is one authority axis: the account role. */
+export function scopeFor(role: Role, scope: Scope): boolean {
   return SCOPES[scope].actions.some((action) => can(role, action))
 }
 
@@ -181,12 +165,8 @@ export function scopeFor(role: Role, instanceRole: 'admin' | 'member', scope: Sc
  * Empty means yes. The answer names the scopes rather than a boolean so a screen can say which
  * checkbox to untick, and the caller can refuse before the row exists.
  */
-export function refusedScopes(
-  scopes: readonly Scope[],
-  role: Role,
-  instanceRole: 'admin' | 'member',
-): Scope[] {
-  return scopes.filter((scope) => !scopeFor(role, instanceRole, scope))
+export function refusedScopes(scopes: readonly Scope[], role: Role): Scope[] {
+  return scopes.filter((scope) => !scopeFor(role, scope))
 }
 
 /**
@@ -203,6 +183,6 @@ export function describeScopes(scopes: readonly Scope[]): string {
 }
 
 /** The scopes a role could mint, for a screen that offers the ones worth offering. */
-export function rolesScopes(role: Role, instanceRole: 'admin' | 'member'): Scope[] {
-  return SCOPE_ORDER.filter((scope) => scopeFor(role, instanceRole, scope))
+export function rolesScopes(role: Role): Scope[] {
+  return SCOPE_ORDER.filter((scope) => scopeFor(role, scope))
 }

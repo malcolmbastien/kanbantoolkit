@@ -474,6 +474,7 @@ export function ItemPanel({ itemId }: Props) {
   // field that is closed and a sentence saying why.
   const may = useMay()
   const canWrite = may('item.write') && !boardArchived
+  const canComment = may('item.comment') && !boardArchived
   // The Archive reads filed work. Nothing there is edited: filed-away fields are closed until it
   // is restored, and its warnings are not raised for work that has left play.
   const archived = Boolean(item?.archived)
@@ -2314,8 +2315,7 @@ export function ItemPanel({ itemId }: Props) {
 
       {!canWrite && !archived && !boardArchived && (
         <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-2 text-meta text-slate-700">
-          You are a <span className="font-semibold">Viewer</span> here, so this card is read-only. You can still
-          comment in the <span className="font-semibold">Comments</span> tab.
+          You have read-only access to this board, so this card cannot be edited.
         </div>
       )}
 
@@ -3674,10 +3674,10 @@ export function ItemPanel({ itemId }: Props) {
       </fieldset>
 
       {/* ---- The composer: one line, and what it will do -------------------------
-          The composer lives where the conversation is, in Comments. It is outside the fieldset on
-          purpose: `item.comment` is a Viewer's, so the one control a read-only role keeps is the
-          one it may actually use. An archived card takes no new notes. */}
-      {tab === 'comments' && !archived && !boardArchived && !offOwnBoard && !readOnlyEndToEnd && (
+          The composer lives where the conversation is, in Comments. It is outside the fieldset so
+          a User may comment while other fields are unavailable; Readers have no comment permission,
+          so the composer is not offered to them. An archived card takes no new notes. */}
+      {tab === 'comments' && canComment && !archived && !offOwnBoard && !readOnlyEndToEnd && (
       <div className="shrink-0 border-t border-slate-200 bg-surface px-4 py-2 short:sticky short:bottom-0 short:z-10">
         <div className="relative flex items-center gap-2">
           {picker && (

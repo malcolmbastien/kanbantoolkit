@@ -17,7 +17,7 @@
  */
 
 import { Hono } from 'hono'
-import { requireInstanceAdmin, requireUser, resolveWorkspace } from './access'
+import { requireAccountAdmin, requireUser, resolveWorkspace } from './access'
 import { randomToken, sha256 } from './auth/oauth'
 import { statement } from './audit'
 import { commitGuarded } from './db'
@@ -97,22 +97,10 @@ function readMint(body: TokenInput | null): { ok: true; name: string; scopes: Sc
   return { ok: true, name, scopes: scopes as Scope[], days }
 }
 
-/**
- * What this person may actually hold, from both axes.
- *
- * `undefined` means they are in no workspace at all — an instance administrator between workspaces.
- * The workspace scopes are then unreachable, and `instance:admin` still answers from the other axis.
- */
-async function authorityOf(
-  db: Database,
-  userId: string,
-): Promise<{ role: Role; instanceRole: 'admin' | 'member' } | undefined> {
-  const member = await db.get<{ role: string }>('SELECT role FROM instance_members WHERE user_id = ?1', [userId])
-  if (!member) return undefined
-  const instanceRole = member.role === 'admin' ? 'admin' : 'member'
-  const workspace = await resolveWorkspace(db, userId, instanceRole === 'admin', undefined)
-  // No membership and not an administrator: no workspace scope is theirs to hold.
-  return workspace ? { role: workspace.role, instanceRole } : undefined
+/** What this account may actually hold: its account role decides every scope. */
+async function authorityOf(db: Database, userId: string): Promise<{ role: Role } | undefined> {
+  const workspace = await resolveWorkspace(db, userId, undefined)
+  return workspace ? { role: workspace.role } : undefined
 }
 
 /** The scopes a person cannot hold, or an empty list. A refusal names them so a screen can point. */
@@ -120,10 +108,10 @@ async function refusedFor(
   db: Database,
   userId: string,
   scopes: readonly Scope[],
-): Promise<{ role: Role; instanceRole: 'admin' | 'member'; refused: Scope[] }> {
+): Promise<{ role: Role; refused: Scope[] }> {
   const authority = await authorityOf(db, userId)
-  if (!authority) return { role: 'viewer', instanceRole: 'member', refused: [...scopes] }
-  return { ...authority, refused: refusedScopes(scopes, authority.role, authority.instanceRole) }
+  if (!authority) return { role: 'viewer', refused: [...scopes] }
+  return { ...authority, refused: refusedScopes(scopes, authority.role) }
 }
 
 function refusal(c: Parameters<typeof requireUser>[0], role: Role, refused: Scope[]): Response {
@@ -441,7 +429,7 @@ export function tokenAdminRoutes(runtime: Runtime) {
     db.get<{ id: string; name: string }>('SELECT id, name FROM users WHERE id = ?1', [id])
 
   routes.get('/users/:id/tokens', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
     const id = c.req.param('id')
     if (!(await person(caller.db, id))) return c.json({ error: 'no such person' }, 404)
@@ -449,7 +437,7 @@ export function tokenAdminRoutes(runtime: Runtime) {
   })
 
   routes.post('/users/:id/tokens', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
     const id = c.req.param('id')
     if (!(await person(caller.db, id))) return c.json({ error: 'no such person' }, 404)
@@ -486,7 +474,7 @@ export function tokenAdminRoutes(runtime: Runtime) {
   })
 
   routes.delete('/users/:id/tokens/:tokenId', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
     const id = c.req.param('id')
     if (!(await person(caller.db, id))) return c.json({ error: 'no such person' }, 404)

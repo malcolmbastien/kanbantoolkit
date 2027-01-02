@@ -21,6 +21,8 @@ import type { Database } from '../db'
 import { blobKey, type BlobStore } from '../blobs/store'
 import { logError, logWarn } from '../log'
 import type { Statement } from '../db'
+import { effectiveRole, workspaceAdminIds } from '../grants'
+import { WORKSPACE_ID } from '../auth/session'
 
 /** What this workspace is called — the name a person types to end it. */
 export async function workspaceNameOf(db: Database, workspaceId: string): Promise<string> {
@@ -60,41 +62,21 @@ export function accountRemovalStatements(where: string, params: unknown[]): Stat
   ]
 }
 
-/** Whether this person is the deployment's last active administrator. */
-export async function isLastDeploymentAdministrator(db: Database, userId: string): Promise<boolean> {
-  const target = await db.get<{ role: string; status: string }>(
-    `SELECT m.role, u.status FROM instance_members m JOIN users u ON u.id = m.user_id WHERE m.user_id = ?1`,
-    [userId],
-  )
-  if (target?.role !== 'admin' || target.status !== 'active') return false
-  const admins = await db.get<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM instance_members m JOIN users u ON u.id = m.user_id
-      WHERE m.role = 'admin' AND u.status = 'active'`,
-  )
-  return (admins?.n ?? 0) <= 1
+/** Whether removing this person would leave the workspace with no active Admin. */
+export async function isLastWorkspaceAdministrator(db: Database, userId: string): Promise<boolean> {
+  const target = await db.get<{ status: string }>('SELECT status FROM users WHERE id = ?1', [userId])
+  if (target?.status !== 'active') return false
+  const grant = await effectiveRole(db, userId, WORKSPACE_ID)
+  if (grant?.role !== 'admin') return false
+  return (await workspaceAdminIds(db, WORKSPACE_ID)).size <= 1
 }
 
 /**
- * The one refusal: deleting a workspace that holds the deployment's last administrator would leave
- * nobody able to administer it. The same spirit as the last-administrator rule everywhere else.
+ * Deleting the workspace also deletes the accounts that belong to it, so the last Admin guard
+ * belongs to the member-removal path rather than to the account-level deletion. Kept as a seam for
+ * the route while there is no instance-role axis to protect.
  */
-export async function lastAdministratorRefusal(db: Database, workspaceId: string): Promise<string | undefined> {
-  const inside = await db.get<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM workspace_members w
-       JOIN instance_members m ON m.user_id = w.user_id AND m.role = 'admin'
-       JOIN users u ON u.id = w.user_id AND u.status = 'active'
-      WHERE w.workspace_id = ?1`,
-    [workspaceId],
-  )
-  if (!inside?.n) return undefined
-
-  const all = await db.get<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM instance_members m JOIN users u ON u.id = m.user_id
-      WHERE m.role = 'admin' AND u.status = 'active'`,
-  )
-  if ((all?.n ?? 0) <= inside.n) {
-    return 'this workspace’s people include the last administrator of the deployment. Appoint another one first.'
-  }
+export async function lastAdministratorRefusal(_db: Database, _workspaceId: string): Promise<string | undefined> {
   return undefined
 }
 /**
@@ -160,6 +142,7 @@ export async function deleteWorkspace(db: Database, workspaceId: string, audit: 
     { sql: 'DELETE FROM workspace_structure WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM board_activity WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM placements WHERE workspace_id = ?1', params: [workspaceId] },
+    { sql: 'DELETE FROM board_members WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM edges WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM links WHERE workspace_id = ?1', params: [workspaceId] },
     { sql: 'DELETE FROM key_results WHERE workspace_id = ?1', params: [workspaceId] },

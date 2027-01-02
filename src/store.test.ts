@@ -3937,7 +3937,7 @@ describe('store actions', () => {
     // A viewing role, a filed-away item and somebody else's lease each refuse untouched.
     try {
       useAuth.setState({
-        user: { id: 'u-viewer', name: 'Viewer', email: 'v@example.com', role: 'viewer', instanceRole: 'member' },
+        user: { id: 'u-viewer', name: 'Viewer', email: 'v@example.com', role: 'viewer' },
       } as never)
       expect(s().setSchedule([{ id: 'st-email', patch: { dueDate: '2026-12-01' } }])).toBe(false)
       expect(datesOf('st-email').due).toBe(beforeEmail.due)
@@ -5181,7 +5181,7 @@ describe('a change on its way to the server', () => {
   const signedIn = () =>
     useAuth.setState({
       providers: [],
-      user: { id: 'u-ada', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' },
+      user: { id: 'u-ada', name: 'Ada', email: 'ada@example.com', role: 'admin' },
       dev: false,
       loaded: true,
     })
@@ -5281,7 +5281,7 @@ describe('a change that cannot be sent yet', () => {
   const signedIn = () =>
     useAuth.setState({
       providers: [],
-      user: { id: 'u-ada', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' },
+      user: { id: 'u-ada', name: 'Ada', email: 'ada@example.com', role: 'admin' },
       dev: false,
       loaded: true,
     })
@@ -5383,7 +5383,7 @@ describe('a change made elsewhere', () => {
   })
 
   const signedIn = () => {
-    const user = { id: 'u-ada', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' }
+    const user = { id: 'u-ada', name: 'Ada', email: 'ada@example.com', role: 'admin' }
     useAuth.setState({ providers: [], user, dev: false, loaded: true })
     return user
   }

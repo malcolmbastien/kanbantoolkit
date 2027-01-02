@@ -1,26 +1,32 @@
 /**
  * Who may do what.
  *
- * The matrix lives here and nowhere else. The server asks this function, and the interface asks it
- * to hide or disable a control — but hiding a button is a courtesy, and this is the decision. A
- * second copy of the rules in a component would drift from this one within a release.
+ * Two layers, one decision each:
  *
- * Roles are a closed set of three and actions are a closed union: adding an action means deciding
- * it for every role, because the matrix is typed as a complete record rather than a list of grants.
- * A missing key would otherwise read as "nobody may", which is the safe answer but a silent one.
+ * - **Account role** — workspace-wide baseline: `admin`, `editor` (shown as **Board Creator**), or
+ *   `viewer` (shown as **Board Reader**). It says whether somebody administers the account and
+ *   whether they may create boards, and sets the default board role on a workspace-visible board.
+ * - **Board role** — configured per board: `reader`, `user`, `manager` or `admin`. Absence (or an
+ *   explicit `none` override) means no access. Account admins are implicitly board administrators.
  *
- * The matrix is `docs/admin.md` section 3.2. Two rows in it were product decisions and are recorded
- * beside the matrix rather than left to be rediscovered.
+ * The server asks these functions on every request, and the interface asks them to hide or disable
+ * controls — hiding a button is never the permission check.
  */
 
-/** The three roles, as the wire spells them. Display names are in `ROLES`. */
+/** The account-wide roles, as the wire spells them. Labels live in `ROLES`. */
 export type Role = 'viewer' | 'editor' | 'admin'
+export type AccountRole = Role
+
+/** A person's role on one board. No row (or `none`) means No Access. */
+export type BoardRole = 'reader' | 'user' | 'manager' | 'admin'
+export type BoardRoleGrant = BoardRole | 'none'
+export type BoardAccessMode = 'workspace' | 'private'
 
 /**
  * Every distinct thing a person may do.
  *
- * Deliberately coarser than the controls: `item.write` covers a title, a tag and a parent, because
- * they are one act — changing what a card says — and finer actions would be a matrix nobody reads.
+ * Account actions are workspace-wide; board actions are judged against the board role for the
+ * board being read or changed.
  */
 export type Action =
   | 'board.read'
@@ -29,6 +35,7 @@ export type Action =
   | 'board.design'
   | 'board.settings'
   | 'board.delete'
+  | 'board.access'
   | 'item.read'
   | 'item.write'
   | 'item.move'
@@ -43,11 +50,8 @@ export type Action =
   | 'workspace.share'
   | 'workspace.import'
   | 'workspace.restore'
-  // Ending this workspace, and only this one. A workspace is the tenant (task 126): its
-  // administrator may close it, and nothing a member does reaches another workspace.
   | 'workspace.delete'
 
-/** Every action, for iteration in tests and for completeness checks. */
 export const ACTIONS: readonly Action[] = [
   'board.read',
   'board.search',
@@ -55,6 +59,7 @@ export const ACTIONS: readonly Action[] = [
   'board.design',
   'board.settings',
   'board.delete',
+  'board.access',
   'item.read',
   'item.write',
   'item.move',
@@ -72,34 +77,31 @@ export const ACTIONS: readonly Action[] = [
   'workspace.delete',
 ]
 
+/** The actions judged against the board role rather than only the account role. */
+export const BOARD_ACTIONS: ReadonlySet<Action> = new Set<Action>([
+  'board.read',
+  'board.search',
+  'board.design',
+  'board.settings',
+  'board.delete',
+  'board.access',
+  'item.read',
+  'item.write',
+  'item.move',
+  'item.comment',
+  'item.attribute',
+  'item.delete',
+])
+
+export const isBoardAction = (action: Action): boolean => BOARD_ACTIONS.has(action)
+
 /**
- * The matrix: one complete record per role, so a new action cannot arrive without a decision.
- *
- * Three rows are worth the argument they cost:
- *
- * - **Board design is Administrator's.** Splitting, renaming and removing lanes can throw away a
- *   column's shape, and everyone watching the board sees it at once. An editor changes the work; an
- *   administrator changes the board the work is read on.
- * - **Attribution is Editor's.** Pointing an initiative at the objective it serves is planning work,
- *   not configuration. Creating or deleting the objective itself is `objective.write`, and that is
- *   the administrator's: a goal is a commitment the organisation makes.
- * - **Moving is its own action.** Dragging a card is arrangement; `item.write` is content. They are
- *   separate in the model (a `Placement` is a record of its own) and they are separate here.
+ * Account actions, by role. Board actions are handled by `canBoard` below; `can` composes them
+ * through the account role's default board role for callers that only have a workspace role.
  */
-const MATRIX: Record<Role, Record<Action, boolean>> = {
+const ACCOUNT_MATRIX: Record<AccountRole, Partial<Record<Action, boolean>>> = {
   viewer: {
-    'board.read': true,
-    'board.search': true,
     'board.create': false,
-    'board.design': false,
-    'board.settings': false,
-    'board.delete': false,
-    'item.read': true,
-    'item.write': false,
-    'item.move': false,
-    'item.comment': true,
-    'item.attribute': false,
-    'item.delete': false,
     'objective.write': false,
     'people.read': true,
     'template.manage': false,
@@ -111,18 +113,7 @@ const MATRIX: Record<Role, Record<Action, boolean>> = {
     'workspace.delete': false,
   },
   editor: {
-    'board.read': true,
-    'board.search': true,
     'board.create': true,
-    'board.design': false,
-    'board.settings': false,
-    'board.delete': false,
-    'item.read': true,
-    'item.write': true,
-    'item.move': true,
-    'item.comment': true,
-    'item.attribute': true,
-    'item.delete': false,
     'objective.write': false,
     'people.read': true,
     'template.manage': false,
@@ -134,18 +125,7 @@ const MATRIX: Record<Role, Record<Action, boolean>> = {
     'workspace.delete': false,
   },
   admin: {
-    'board.read': true,
-    'board.search': true,
     'board.create': true,
-    'board.design': true,
-    'board.settings': true,
-    'board.delete': true,
-    'item.read': true,
-    'item.write': true,
-    'item.move': true,
-    'item.comment': true,
-    'item.attribute': true,
-    'item.delete': true,
     'objective.write': true,
     'people.read': true,
     'template.manage': true,
@@ -158,33 +138,140 @@ const MATRIX: Record<Role, Record<Action, boolean>> = {
   },
 }
 
-/** What the interface calls each role, and what an invitation says about it. */
-export const ROLES: ReadonlyArray<{ id: Role; label: string; description: string }> = [
-  {
-    id: 'viewer',
-    label: 'Viewer',
-    description: 'Can read the boards, comment, and search — everything except changing the work.',
+type BoardAction = Extract<
+  Action,
+  'board.read' | 'board.search' | 'board.design' | 'board.settings' | 'board.delete' | 'board.access' | 'item.read' | 'item.write' | 'item.move' | 'item.comment' | 'item.attribute' | 'item.delete'
+>
+
+const BOARD_MATRIX: Record<BoardRole, Record<BoardAction, boolean>> = {
+  reader: {
+    'board.read': true,
+    'board.search': true,
+    'board.design': false,
+    'board.settings': false,
+    'board.delete': false,
+    'board.access': false,
+    'item.read': true,
+    'item.write': false,
+    'item.move': false,
+    'item.comment': false,
+    'item.attribute': false,
+    'item.delete': false,
   },
-  {
-    id: 'editor',
-    label: 'Editor',
-    description: 'Can change the work: cards, initiatives, parents, tags and what they serve.',
+  user: {
+    'board.read': true,
+    'board.search': true,
+    'board.design': false,
+    'board.settings': false,
+    'board.delete': false,
+    'board.access': false,
+    'item.read': true,
+    'item.write': true,
+    'item.move': true,
+    'item.comment': true,
+    'item.attribute': true,
+    'item.delete': false,
   },
-  {
-    id: 'admin',
-    label: 'Administrator',
-    description: 'Can change the board itself, and who may come into this workspace.',
+  manager: {
+    'board.read': true,
+    'board.search': true,
+    'board.design': true,
+    'board.settings': true,
+    'board.delete': false,
+    'board.access': false,
+    'item.read': true,
+    'item.write': true,
+    'item.move': true,
+    'item.comment': true,
+    'item.attribute': true,
+    'item.delete': false,
   },
-]
+  admin: {
+    'board.read': true,
+    'board.search': true,
+    'board.design': true,
+    'board.settings': true,
+    'board.delete': true,
+    'board.access': true,
+    'item.read': true,
+    'item.write': true,
+    'item.move': true,
+    'item.comment': true,
+    'item.attribute': true,
+    'item.delete': true,
+  },
+}
+
+/** The board role an account role receives by default on a workspace-visible board. */
+export function defaultBoardRole(role: AccountRole): BoardRole {
+  if (role === 'admin') return 'admin'
+  if (role === 'editor') return 'user'
+  return 'reader'
+}
 
 /**
- * The one decision.
+ * The board role a person actually has on a board, or `undefined` for No Access.
  *
- * An unrecognised role answers false rather than throwing: the caller is usually a middleware
- * reading a database row, and a refusal it can turn into a 403 is worth more than an exception it
- * has to catch.
+ * A Board Reader account can never rise above Reader; a Board Creator may hold any board role.
+ * Account admins are board admins everywhere, so a private board can always be recovered.
+ */
+export function boardRoleFor(
+  accountRole: AccountRole,
+  mode: BoardAccessMode,
+  override?: BoardRoleGrant,
+): BoardRole | undefined {
+  if (accountRole === 'admin') return 'admin'
+  if (mode === 'private') {
+    if (!override || override === 'none') return undefined
+    if (accountRole === 'viewer') return override === 'reader' ? 'reader' : undefined
+    return override
+  }
+  if (override === 'none') return undefined
+  const role = override ?? defaultBoardRole(accountRole)
+  return accountRole === 'viewer' ? 'reader' : role
+}
+
+/** Whether one board role may do a board action. */
+export function canBoard(role: string, action: Action): boolean {
+  const row = BOARD_MATRIX[role as BoardRole] as Record<string, boolean> | undefined
+  if (!row || !isBoardAction(action)) return false
+  return Boolean(row[action])
+}
+
+export { ROLES, BOARD_ROLES } from './roleCatalog'
+
+/**
+ * The one decision for a workspace role with no board context: account actions use the account
+ * matrix, board actions use that role's default board role. Board-scoped code asks
+ * `canOnBoard`/`canBoard` with the role resolved for the board instead.
  */
 export function can(role: string, action: Action): boolean {
-  const row = MATRIX[role as Role]
-  return Boolean(row?.[action])
+  if (!role || !isAccountRole(role)) return false
+  if (!isBoardAction(action)) {
+    const row = ACCOUNT_MATRIX[role as AccountRole]
+    return Boolean(row?.[action])
+  }
+  const boardRole = defaultBoardRole(role as AccountRole)
+  if (!boardRole) return false
+  return canBoard(boardRole, action)
+}
+
+/** Whether an account role and a resolved board role may do an action on that board. */
+export function canOnBoard(accountRole: AccountRole, boardRole: BoardRole | undefined, action: Action): boolean {
+  if (!isAccountRole(accountRole)) return false
+  if (!isBoardAction(action)) return can(accountRole, action)
+  if (!boardRole) return false
+  return canBoard(boardRole, action)
+}
+
+export function isAccountRole(value: unknown): value is AccountRole {
+  return value === 'viewer' || value === 'editor' || value === 'admin'
+}
+
+export function isBoardRole(value: unknown): value is BoardRole {
+  return value === 'reader' || value === 'user' || value === 'manager' || value === 'admin'
+}
+
+export function isBoardRoleGrant(value: unknown): value is BoardRoleGrant {
+  return value === 'none' || isBoardRole(value)
 }

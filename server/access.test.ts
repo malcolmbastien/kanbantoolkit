@@ -55,9 +55,9 @@ describe('resolveWorkspace', () => {
     })
   })
 
-  it('lets an instance administrator repair a workspace they are not on, if it exists', async () => {
+  it('has no instance-admin bypass: a person not in the workspace is refused', async () => {
     const db = await world()
-    expect(await resolveWorkspace(db, 'u-admin', true, 'w-b')).toEqual({ id: 'w-b', role: 'admin', source: 'instance' })
+    expect(await resolveWorkspace(db, 'u-admin', true, 'w-b')).toBeUndefined()
     expect(await resolveWorkspace(db, 'u-admin', true, 'missing')).toBeUndefined()
   })
 

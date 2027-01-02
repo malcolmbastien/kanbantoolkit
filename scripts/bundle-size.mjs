@@ -48,10 +48,11 @@ const DIST = 'dist'
  * it to 247.2 KB, so the ceiling is 248 KB. The built-in manual's event trigger and book button in
  * the eager top bars and account menu add only the opener and icon (~0.6 KB); its content, pages
  * and screenshots stay in the lazy manual chunk, taking the entry to 248.6 KB, so the ceiling is
- * 249 KB. A raise belongs in this comment with the reason, so the budget is a decision rather than
- * drift.
+ * 249 KB. The account/board permission model (eager role checks and per-board role state) and the
+ * took the entry to 250.3 KB, so the ceiling is 251 KB. A raise belongs in this comment with the
+ * reason, so the budget is a decision rather than drift.
  */
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 249)
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 251)
 
 const manifestFile = join(DIST, '.vite/manifest.json')
 if (!existsSync(manifestFile)) {

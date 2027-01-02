@@ -73,7 +73,7 @@ describe('the audit screen', () => {
     }
 
     const actions = body.events.map((event) => event.action)
-    expect(body.scope).toBe('instance')
+    expect(body.scope).toBe('account')
     expect(actions).toContain('signin')
     expect(actions).toContain('invite.create')
     expect(actions).toContain('workspace.role')
@@ -85,16 +85,16 @@ describe('the audit screen', () => {
     expect(role?.targetName).toBe('Grace')
   })
 
-  it('gives a workspace administrator only what their workspace did', async () => {
+  it('gives every account Admin the same trail', async () => {
     const { request, graceCookie } = await world()
     const body = (await (await request('/api/admin/audit', { headers: { cookie: graceCookie } })).json()) as {
       events: Array<{ action: string }>
       scope: string
     }
 
-    expect(body.scope).toBe('workspace')
-    expect(body.events.every((event) => event.action.startsWith('workspace.'))).toBe(true)
+    expect(body.scope).toBe('account')
     expect(body.events.map((event) => event.action)).toContain('workspace.role')
+    expect(body.events.map((event) => event.action)).toContain('signin')
   })
 
   it('narrows by action and by date, and pages', async () => {
@@ -142,10 +142,9 @@ describe('the audit screen', () => {
     const narrowed = await (await request('/api/admin/audit.csv?action=workspace.', { headers: { cookie: adaCookie } })).text()
     expect(narrowed).not.toContain(',signin,')
 
-    // A workspace administrator's file is the events about this workspace and nothing else.
     const scoped = await (await request('/api/admin/audit.csv', { headers: { cookie: graceCookie } })).text()
     expect(scoped).toContain(',workspace.role,')
-    expect(scoped).not.toContain(',signin,')
+    expect(scoped).toContain(',signin,')
   })
 
   it('reads one event with its data, and refuses one out of scope', async () => {
@@ -154,8 +153,7 @@ describe('the audit screen', () => {
 
     const one = await request(`/api/admin/audit/${signin!.id}`, { headers: { cookie: adaCookie } })
     expect(((await one.json()) as { action: string }).action).toBe('signin')
-    // A workspace administrator cannot read an instance-level event by guessing its id.
-    expect((await request(`/api/admin/audit/${signin!.id}`, { headers: { cookie: graceCookie } })).status).toBe(404)
+    expect((await request(`/api/admin/audit/${signin!.id}`, { headers: { cookie: graceCookie } })).status).toBe(200)
   })
 
   it('is a door an editor cannot open', async () => {
@@ -207,7 +205,7 @@ describe('the health screen', () => {
 
     expect(body.schema).toBe(body.expected)
     expect(body.database).toBe('ok')
-    expect(body.counts).toMatchObject({ accounts: 2, admins: 1, members: 2 })
+    expect(body.counts).toMatchObject({ accounts: 2, members: 2 })
     // The operational readings are present even when nothing has run or been delivered yet.
     expect(Array.isArray(body.operations.jobs)).toBe(true)
     expect(body.operations.webhooks).toEqual({ pending: 0, failed: 0 })

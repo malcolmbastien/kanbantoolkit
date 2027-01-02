@@ -512,7 +512,7 @@ export function ProfileDialog({ onClose, onSaved }: { onClose(): void; onSaved()
           {account ? (
             <>
               <div data-developer-tokens>
-                <TokenPanel role={account.role} instanceRole={account.instanceRole} />
+                <TokenPanel role={account.role} />
               </div>
               <ConnectAgent />
             </>

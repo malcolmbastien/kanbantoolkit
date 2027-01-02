@@ -18,7 +18,7 @@
  */
 
 import { Hono } from 'hono'
-import { requireInstanceAdmin } from './access'
+import { requireAccountAdmin } from './access'
 import { statement } from './audit'
 import { WORKSPACE_ID } from './auth/session'
 import type { Role } from '../src/domain/roles'
@@ -48,8 +48,7 @@ export function groupsRoutes(runtime: Runtime) {
   const routes = new Hono<{ Bindings: object }>()
 
   /** The role the caller may hand out here: nobody grants more than they hold. */
-  async function grantable(db: Database, callerId: string, instanceRole: string, workspaceId: string): Promise<Role> {
-    if (instanceRole === 'admin') return 'admin'
+  async function grantable(db: Database, callerId: string, workspaceId: string): Promise<Role> {
     return (await effectiveRole(db, callerId, workspaceId))?.role ?? 'viewer'
   }
 
@@ -65,7 +64,7 @@ export function groupsRoutes(runtime: Runtime) {
    * second request per row.
    */
   routes.get('/', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const groups = await caller.db.all<GroupRow>('SELECT id, name, description, active, created_at FROM groups ORDER BY name')
@@ -95,7 +94,7 @@ export function groupsRoutes(runtime: Runtime) {
   })
 
   routes.post('/', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const body = (await c.req.json().catch(() => null)) as { name?: unknown; description?: unknown } | null
@@ -120,7 +119,7 @@ export function groupsRoutes(runtime: Runtime) {
 
   /** The name, the words, and whether it is on — one route, because they are one thing. */
   routes.patch('/:id', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const group = await groupOf(caller.db, c.req.param('id'))
@@ -184,7 +183,7 @@ export function groupsRoutes(runtime: Runtime) {
 
   /** Gone, not hidden: an inactive group is the reversible answer to a role that is not wanted now. */
   routes.delete('/:id', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const group = await groupOf(caller.db, c.req.param('id'))
@@ -220,7 +219,7 @@ export function groupsRoutes(runtime: Runtime) {
   })
 
   routes.post('/:id/members', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const group = await groupOf(caller.db, c.req.param('id'))
@@ -251,7 +250,7 @@ export function groupsRoutes(runtime: Runtime) {
   })
 
   routes.delete('/:id/members/:userId', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const group = await groupOf(caller.db, c.req.param('id'))
@@ -294,7 +293,7 @@ export function groupsRoutes(runtime: Runtime) {
    * role cannot exceed what the assigner holds, and it cannot be the last administrator either.
    */
   routes.put('/:id/role', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const group = await groupOf(caller.db, c.req.param('id'))
@@ -305,7 +304,7 @@ export function groupsRoutes(runtime: Runtime) {
     const role = body?.role === null ? null : ROLES.includes(body?.role as Role) ? (body?.role as Role) : undefined
     if (role === undefined) return c.json({ error: 'role must be viewer, editor, admin or null' }, 400)
 
-    if (role && RANK[role] > RANK[await grantable(caller.db, caller.user.id, caller.instanceRole, workspaceId)]) {
+    if (role && RANK[role] > RANK[await grantable(caller.db, caller.user.id, workspaceId)]) {
       return c.json({ error: `you cannot grant a role you do not hold here` }, 403)
     }
 

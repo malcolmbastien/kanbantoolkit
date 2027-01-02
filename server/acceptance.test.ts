@@ -85,10 +85,12 @@ async function world() {
     const cookie = cookieOf(response)
     const person = (await db.get<{ id: string }>('SELECT id FROM users WHERE email = ?1', [email]))!
     if (role === 'instance') {
-      // Administers the instance and belongs to no workspace: the actor for the last-administrator
-      // rules, which need somebody outside the count they are checking.
-      await db.run("UPDATE instance_members SET role = 'admin' WHERE user_id = ?1", [person.id])
-      await db.run('DELETE FROM workspace_members WHERE user_id = ?1', [person.id])
+      // An account Admin: seat them in the workspace as Admin.
+      await db.run(
+        `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('workspace', ?1, 'admin')
+         ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = 'admin'`,
+        [person.id],
+      )
     } else {
       await db.run(
       `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('workspace', ?1, ?2)
@@ -255,12 +257,10 @@ describe('the safe guards', () => {
 
   it('refuses all four on the last administrator, and allows all four with a second', async () => {
     const { signIn } = await world()
-    // The actor administers the instance and belongs to no workspace; the person acted on is the
-    // workspace's only administrator, which is the count that matters here.
     const owner = await signIn('owner@example.com', 'instance')
-    const only = await signIn('only@example.com', 'admin')
 
-    for (const attempt of four(only.id)) {
+    // The only Admin cannot demote, deactivate, delete or remove themselves.
+    for (const attempt of four(owner.id)) {
       const answer = await owner.call(attempt.path, attempt.init)
       expect(answer.status, attempt.what).toBe(409)
     }
@@ -330,25 +330,19 @@ describe('a Viewer may comment, and only comment', () => {
   // `world` is the fixture's name; the helper above reads better as a sentence.
   const createWorld = world
 
-  it('accepts a note, and moves the revision like any other change', async () => {
+  it('refuses a Reader a note, and changes nothing', async () => {
     const { db, person } = await viewer()
 
     const answer = await person.call('/api/workspace/items/i-1', patch(card({}, [note(person.id)])))
-    expect(answer.status).toBe(200)
-    expect(((await answer.json()) as { item: { rev: number } }).item.rev).toBe(2)
+    expect(answer.status).toBe(403)
 
-    // The card's own words are untouched; the note is in its history.
-    expect(await db.get('SELECT title, rev FROM items WHERE id = ?1', ['i-1'])).toEqual({ title: 'A card', rev: 2 })
-    expect(await db.get('SELECT kind, note, by_user FROM item_log WHERE item_id = ?1', ['i-1'])).toEqual({
-      kind: 'noted',
-      note: 'Looks right to me',
-      by_user: person.id,
-    })
+    expect(await db.get('SELECT title, rev FROM items WHERE id = ?1', ['i-1'])).toEqual({ title: 'A card', rev: 1 })
+    expect(await db.get('SELECT * FROM item_log WHERE item_id = ?1', ['i-1'])).toBeUndefined()
   })
 
-  it('accepts a note with no author named, because a note need not claim one', async () => {
+  it('refuses a note with no author named too, because a Reader may not comment', async () => {
     const { person } = await viewer()
-    expect((await person.call('/api/workspace/items/i-1', patch(card({}, [note()])))).status).toBe(200)
+    expect((await person.call('/api/workspace/items/i-1', patch(card({}, [note()])))).status).toBe(403)
   })
 
   it('refuses a note carrying a change to the card', async () => {
@@ -362,27 +356,23 @@ describe('a Viewer may comment, and only comment', () => {
     expect(await db.get('SELECT * FROM item_log WHERE item_id = ?1', ['i-1'])).toBeUndefined()
   })
 
-  it('refuses a log that rewrites an entry, or that claims another author', async () => {
+  it('never writes a note from a Reader, rewritten or forged', async () => {
     const { db, person } = await viewer()
     const first = note(person.id, 'First')
-    const accepted = await person.call('/api/workspace/items/i-1', patch(card({}, [first])))
-    expect(accepted.status).toBe(200)
+    expect((await person.call('/api/workspace/items/i-1', patch(card({}, [first])))).status).toBe(403)
 
-    // History is a prefix: the note that landed stays as it landed.
     const rewritten = await person.call(
       '/api/workspace/items/i-1',
-      { method: 'PATCH', body: JSON.stringify({ baseRev: 2, item: card({ rev: 2 }, [{ ...first, note: 'Edited' }, note(person.id)]) }) },
+      { method: 'PATCH', body: JSON.stringify({ baseRev: 1, item: card({}, [{ ...first, note: 'Edited' }, note(person.id)]) }) },
     )
     expect(rewritten.status).toBe(403)
 
-    // And nothing may be signed by somebody else.
     const forged = await person.call(
       '/api/workspace/items/i-1',
-      { method: 'PATCH', body: JSON.stringify({ baseRev: 2, item: card({ rev: 2 }, [first, note('u-someone-else')]) }) },
+      { method: 'PATCH', body: JSON.stringify({ baseRev: 1, item: card({}, [first, note('u-someone-else')]) }) },
     )
     expect(forged.status).toBe(403)
-
-    expect(await db.get('SELECT note FROM item_log WHERE item_id = ?1', ['i-1'])).toEqual({ note: 'First' })
+    expect(await db.get('SELECT * FROM item_log WHERE item_id = ?1', ['i-1'])).toBeUndefined()
   })
 
   it('refuses a creation outright: making a card is `item.write`', async () => {

@@ -169,9 +169,7 @@ describe('the token', () => {
     const { id } = (await created.json()) as { id: string }
 
     const seat = await db.get<{ role: string }>('SELECT role FROM workspace_members WHERE user_id = ?1', [id])
-    const instance = await db.get<{ role: string }>('SELECT role FROM instance_members WHERE user_id = ?1', [id])
-    expect(seat).toEqual({ role: 'admin' }) // of the workspace, because the token said so
-    expect(instance).toEqual({ role: 'member' }) // never of the deployment
+    expect(seat).toEqual({ role: 'admin' }) // of the account, because the token said so
   })
 })
 

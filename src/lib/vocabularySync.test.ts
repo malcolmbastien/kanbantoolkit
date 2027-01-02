@@ -37,7 +37,7 @@ const realFetch = globalThis.fetch
 const signedIn = () =>
   useAuth.setState({
     providers: [],
-    user: { id: 'u_ada', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' },
+    user: { id: 'u_ada', name: 'Ada', email: 'ada@example.com', role: 'admin' },
     dev: false,
     loaded: true,
   })

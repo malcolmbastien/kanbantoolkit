@@ -23,6 +23,8 @@ import type { Mail } from './mail'
 import { mailToken } from './mail-token'
 import { inboxRowsOf, type InboxLookup } from './watch'
 import { readWorkspace } from './workspace/read'
+import { effectiveRole } from './grants'
+import { boardRolesFor, scopeWorkspace } from './board-access'
 import type { Workspace } from './workspace/types'
 import type { Board, Lane, Placement, User } from '../src/domain/types'
 import { inboxSentence } from '../src/domain/inbox'
@@ -353,8 +355,8 @@ export async function sendDigests(db: Database, options: DigestOptions = {}): Pr
   for (const workspace of workspaces) {
     const workspaceId = text(workspace.id)
     const workspaceName = text(workspace.name) || 'Kanban Toolkit'
-    const state = await readWorkspace(db, workspaceId, { history: false })
-    if (state.items.length === 0) continue
+    const fullState = await readWorkspace(db, workspaceId, { history: false })
+    if (fullState.items.length === 0) continue
 
     const recipients = await db.all<Row>(
       `SELECT u.id AS id, u.name AS name, u.email AS email, u.timezone AS timezone,
@@ -406,7 +408,15 @@ export async function sendDigests(db: Database, options: DigestOptions = {}): Pr
         'SELECT item_id, since_seq FROM item_watch WHERE workspace_id = ?1 AND user_id = ?2',
         [workspaceId, recipient.id],
       )
-      const watchSince = new Map(watches.map((watch) => [text(watch.item_id), number(watch.since_seq)]))
+      const role = (await effectiveRole(db, recipient.id, workspaceId))?.role ?? 'viewer'
+      const roles = await boardRolesFor(db, workspaceId, recipient.id, role)
+      const state = scopeWorkspace(fullState, roles)
+      const visibleItemIds = new Set(state.items.map((item) => item.id))
+      const watchSince = new Map(
+        watches
+          .filter((watch) => visibleItemIds.has(text(watch.item_id)))
+          .map((watch) => [text(watch.item_id), number(watch.since_seq)]),
+      )
       const watchedIds = [...watchSince.keys()]
 
       const digest = await buildDigest({

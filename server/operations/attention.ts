@@ -6,8 +6,8 @@
 
 import { ATTENTION_TILES, boardAttention, orderRows, type AttentionCounts, type AttentionRow } from '../../src/domain/attention'
 import type { Graph } from '../../src/domain/derive'
-import { readWorkspace } from '../workspace/read'
 import { boundedLimit, compactItem, decodeCursor, encodeCursor, no, ok, type OpCaller } from './shared'
+import { readCallerWorkspace } from '../board-access'
 
 export interface AttentionFilters {
   /** One board, or every board on the instance. */
@@ -34,7 +34,7 @@ const emptyCounts = (): AttentionCounts => ({
 
 export async function listAttention(caller: OpCaller, filters: AttentionFilters = {}) {
   // Signals are derived from state and structure; a card's prose and history do not feed them.
-  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
+  const state = await readCallerWorkspace(caller, { history: false })
   const now = Date.now()
 
   let boardId: string | undefined

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
-import { ROLES } from '@/domain/roles'
+import { ROLES } from '@/domain/roleCatalog'
 import { TokenPanel } from './TokenPanel'
 import { PersonAvatar } from './PersonAvatar'
 import { RoleSelect } from './RoleSelect'
@@ -30,7 +30,6 @@ interface Person {
   status: string
   lastSeenAt?: string
   joinedAt: string
-  instanceRole: string
   /** The direct row — what the drawer's select edits. */
   role: string
   /** What the server actually grants: the highest of the direct role and any active group's. */
@@ -55,12 +54,16 @@ const BUTTON = 'rounded-md border border-slate-200 px-2 py-1 text-meta font-medi
 const when = (value: string | undefined) =>
   value ? new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never'
 
+const accountRoleLabel = (role: string | undefined) =>
+  ROLES.find((entry) => entry.id === role)?.label ?? role ?? ''
+
 /** The role a person holds here, and whether a group gave it: the table's cell and the list's fact. */
 function roleOf(entry: Person) {
-  if (!entry.effectiveRole || entry.effectiveRole === entry.role) return entry.role
+  const direct = accountRoleLabel(entry.role)
+  if (!entry.effectiveRole || entry.effectiveRole === entry.role) return direct
   return (
-    <span title={`Given ${entry.roleGroup ? `by the group “${entry.roleGroup}”` : 'another way'}; their own role here is ${entry.role}`}>
-      {entry.effectiveRole}
+    <span title={`Given ${entry.roleGroup ? `by the group “${entry.roleGroup}”` : 'another way'}; their own role here is ${direct}`}>
+      {accountRoleLabel(entry.effectiveRole)}
       <span className="ml-1 text-micro text-indigo-700">via group</span>
     </span>
   )
@@ -109,7 +112,7 @@ export function PeoplePanel() {
       try {
         const response = await fetch(`/api/admin/users?${params}`, { headers: { accept: 'application/json' } })
         if (response.status === 401 || response.status === 403) {
-          setError('Only an instance administrator can see the people here.')
+          setError('Only an account administrator can see the people here.')
           return
         }
         if (!response.ok) {
@@ -500,32 +503,6 @@ export function PeoplePanel() {
               <div className="flex justify-between"><dt className="text-slate-500">Status</dt><dd className="text-slate-800">{person.status}</dd></div>
               <div className="flex justify-between"><dt className="text-slate-500">Last active</dt><dd className="text-slate-800">{when(person.lastSeenAt)}</dd></div>
               <div className="flex justify-between"><dt className="text-slate-500">Joined</dt><dd className="text-slate-800">{when(person.joinedAt)}</dd></div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-500">Deployment</dt>
-                <dd>
-                  {/* The operator's role (task 126, revised): the people, the invitations, the
-                      groups. Never the workspace's account — that is its own panel. */}
-                  <select
-                    value={person.instanceRole}
-                    disabled={busy === 'instance'}
-                    onChange={(event) =>
-                      void call(
-                        'instance',
-                        `/api/admin/users/${person.id}/instance`,
-                        json('PATCH', { role: event.target.value }),
-                        event.target.value === 'admin'
-                          ? 'Now administers the deployment.'
-                          : 'No longer administers the deployment.',
-                      ).then(refresh)
-                    }
-                    aria-label="Deployment role"
-                    className={cn(FIELD, 'py-0.5 text-micro')}
-                  >
-                    <option value="member">Member</option>
-                    <option value="admin">Administrator</option>
-                  </select>
-                </dd>
-              </div>
             </dl>
 
             <div className="grid grid-cols-2 gap-2">
@@ -574,7 +551,7 @@ export function PeoplePanel() {
               <p className="-mt-1 text-micro text-slate-600">
                 Here they are a <strong>{person.effectiveRole}</strong>
                 {person.roleGroup ? ` because of the group “${person.roleGroup}”` : ' through another grant'} — their own role is{' '}
-                {person.role}. Change the group, not the person, to take it away.
+                {accountRoleLabel(person.role)}. Change the group, not the person, to take it away.
               </p>
             )}
             {lastAdmin && <p className="text-meta text-slate-500">This is the last administrator; make somebody else one first.</p>}
@@ -611,11 +588,7 @@ export function PeoplePanel() {
             {/* The credentials this person's scripts hold. An administrator sees them in order to
                 revoke one (R5), and mints one here when a daemon has nobody to sit at a browser
                 (R9). The value is never available — there is nothing to reveal. */}
-            <TokenPanel
-              userId={person.id}
-              role={person.effectiveRole ?? person.role}
-              instanceRole={person.instanceRole}
-            />
+            <TokenPanel userId={person.id} role={person.effectiveRole ?? person.role} />
 
             {detail?.invite && (
               <div>

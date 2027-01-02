@@ -6,18 +6,18 @@
 
 import { cardsFlows } from '../../src/domain/flows'
 import { isInitiativeItem } from '../../src/domain/board'
-import { readWorkspace } from '../workspace/read'
 import { writeWorkspace } from '../workspace/write'
 import { parseWorkspace } from '../workspace/validate'
 import { WORKSPACE_SCHEMA } from '../workspace/schema'
 import { statement } from '../audit'
 import { no, ok, tree, type OpCaller } from './shared'
 import type { Workspace } from '../workspace/types'
+import { readCallerWorkspace } from '../board-access'
 
 /** Who is acting: resolved from a bearer token, never from a request body. */
 
 export async function workspaceSummary(caller: OpCaller) {
-  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
+  const state = await readCallerWorkspace(caller, { history: false })
   const placements = new Map(state.placements.map((p) => [p.itemId, p]))
   const inLane = (laneId: string) => state.items.filter((item) => placements.get(item.id)?.laneId === laneId && !item.archived).length
   return ok({
@@ -63,13 +63,13 @@ export async function workspaceSummary(caller: OpCaller) {
 }
 
 export async function exportFile(caller: OpCaller) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   return ok({ schema: WORKSPACE_SCHEMA, ...state })
 }
 
 export async function importFile(caller: OpCaller, body: unknown) {
   // The only question is whether the workspace is empty; history is not part of it.
-  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
+  const state = await readCallerWorkspace(caller, { history: false })
   if (state.boards.length) {
     return no(409, 'not_empty', 'this workspace already has boards; import is for a fresh instance', { boards: state.boards.length })
   }

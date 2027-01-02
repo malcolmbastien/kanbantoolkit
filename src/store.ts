@@ -32,7 +32,7 @@ import {
   scheduleValidationError,
   type SchedulePatch,
 } from '@/domain/timelineSchedule'
-import { can } from '@/domain/roles'
+import { can, isBoardRole, type BoardRole } from '@/domain/roles'
 import { hasActiveFilters, NO_FILTERS, sameSavedView, type CardFilters, type FilterDisplay, type SavedFilter, type ViewSnapshot, viewConfigOf } from '@/domain/filters'
 import { isBoardDensity, isCardGrouping, isCardSort, type BoardDensity, type CardGrouping, type CardSort } from '@/domain/boardView'
 import { createSeed } from '@/domain/seed'
@@ -260,6 +260,8 @@ export type ItemPanelTab = 'overview' | 'comments' | 'hierarchy' | 'history'
 
 export interface ViewState {
   boardId: string
+  /** The caller's effective board role per visible board, as the server answered. Never persisted. */
+  boardRoles: Record<string, BoardRole>
   selectedItemId: string | null
   /**
    * The board the open drawer's controls act on, when a card was opened from a linked band on
@@ -741,6 +743,7 @@ export interface Actions {
   setMyWork: (v: boolean) => void
   /** Whose work My work shows (undefined until the person picks themselves). */
   setUser: (id: string | undefined) => void
+  setBoardRoles: (roles: Record<string, BoardRole>) => void
   resetDemo: () => void
   /**
    * Replace the workspace with an imported one; validated at the picker, trusted, migrated and
@@ -2067,6 +2070,7 @@ export const useStore = create<Store>()(
       setMyWork: (v) => set({ showMyWork: v }),
       /** Whose work the My work view shows — no default: the person picks themselves. */
       setUser: (id: string | undefined) => set({ meUserId: id }),
+      setBoardRoles: (roles) => set({ boardRoles: roles }),
       // The nav is tabs, not toggles: a tab selects its view and never switches off, and the
       // Board tab is the board itself — every view flag clears, the workspace with it.
       setBoard: () => set({ showDashboard: false, showTimeline: false, showArchive: false, showBoards: false, showToday: false, showFiles: false, showAdmin: false, showMetrics: false, showPlanning: false, showWorkMap: false, showDiscovery: false, showEndToEnd: false, showSearch: false }),
@@ -2673,7 +2677,13 @@ export const useStore = create<Store>()(
           showAdmin: s.showAdmin,
           showMyWork: s.showMyWork,
         }
-        set({ ...view, ...data, boardId } as Partial<Store>)
+        const incomingRoles: Record<string, BoardRole> = {}
+        if (state.boardRoles && typeof state.boardRoles === 'object' && !Array.isArray(state.boardRoles)) {
+          for (const [id, role] of Object.entries(state.boardRoles as Record<string, unknown>)) {
+            if (isBoardRole(role)) incomingRoles[id] = role
+          }
+        }
+        set({ ...view, ...data, boardId, boardRoles: incomingRoles } as Partial<Store>)
       },
 
       /**
@@ -2915,10 +2925,12 @@ export const useStore = create<Store>()(
             ? defaultColumns(boardId, initRoot.id, initFlow.id, uid)
             : []
         const discovery = resolvedBand === 'portfolio' ? undefined : createDiscoveryFlow(boardId, uid)
+        const creatorRole = useAuth.getState().user?.role
         set({
           boards: [...get().boards, board],
           flows: [...get().flows, ...cardsFlowsForBoard, initFlow, ...(discovery ? [discovery.flow] : [])],
           lanes: [...get().lanes, ...cardsRoots, ...(initRoot ? [initRoot] : []), ...cards, ...initiatives, ...(discovery ? discovery.lanes : [])],
+          ...(creatorRole === 'editor' ? { boardRoles: { ...get().boardRoles, [boardId]: 'admin' as BoardRole } } : {}),
           ...(open ? { boardId, editMode: canDesignBoard(board) } : {}),
         })
         return boardId
@@ -3070,10 +3082,12 @@ export const useStore = create<Store>()(
         const board = state.boards.find((b) => b.id === boardId)
         if (!board) return
         const copy = copyBoardDesign(board, state.lanes, state.flows, uid, name)
+        const creatorRole = useAuth.getState().user?.role
         set({
           boards: [...state.boards, copy.board],
           flows: [...state.flows, ...copy.flows],
           lanes: [...state.lanes, ...copy.lanes],
+          ...(creatorRole === 'editor' ? { boardRoles: { ...state.boardRoles, [copy.board.id]: 'admin' as BoardRole } } : {}),
         })
       },
 
@@ -3166,6 +3180,7 @@ export const useStore = create<Store>()(
           if (parent && child && parent !== child) edges.push({ id: uid(), kind: 'decomposition', from: parent, to: child })
         }
 
+        const creatorRole = useAuth.getState().user?.role
         set({
           boards: [...state.boards, board],
           flows: [...state.flows, { id: cardsFlowId, boardId, kind: 'cards', name: 'Cards', order: 0 }, { id: initFlowId, boardId, kind: 'initiatives', name: 'Initiatives', order: 0 }, discovery.flow],
@@ -3173,6 +3188,7 @@ export const useStore = create<Store>()(
           items: [...state.items, ...items],
           placements: [...state.placements, ...placements],
           edges: [...state.edges, ...edges],
+          ...(creatorRole === 'editor' ? { boardRoles: { ...state.boardRoles, [boardId]: 'admin' as BoardRole } } : {}),
         })
         // Every imported card is a card made on this board. The source's own history stays on the
         // card; the board stream says one sentence per card, as it would for any other creation.

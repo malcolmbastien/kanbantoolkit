@@ -13,7 +13,7 @@ import { placementsInOrder } from '../../src/domain/lanes'
 import { kindOf } from '../../src/domain/flows'
 import { safeExternalUrl } from '../../src/domain/externalLink'
 import { isIsoDay, targetWindowReversed } from '../../src/domain/dates'
-import { itemFromRow, readItem, readWorkspace } from '../workspace/read'
+import { itemFromRow, readItem } from '../workspace/read'
 import { appliedItemOf, writeItemAndPlacements } from '../workspace/write'
 import { requestFingerprint } from '../fingerprint'
 import { emitItemChange, emitObjectiveMapping } from '../events'
@@ -21,6 +21,7 @@ import { parseItem } from '../workspace/validate'
 import { auditWrite, boardActivityWrites, boundedLimit, compactItem, decodeCursor, editedEntry, heldFromAgent, itemBoardIds, newId, no, ok, pageOf, type Op, type OpCaller } from './shared'
 import type { Item, ItemLogEntry, Placement } from '../../src/domain/types'
 import { ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, anyItemOnArchivedBoard, boardIsArchived, itemOnArchivedBoard } from '../workspace/archived'
+import { actorFromCaller, canBoardActor, canItemActor, readCallerWorkspace, accessibleBoardIds } from '../board-access'
 
 /** Who is acting: resolved from a bearer token, never from a request body. */
 
@@ -68,6 +69,11 @@ export async function listItems(caller: OpCaller, filters: ItemFilters): Promise
   if (filters.assignee !== undefined && filters.assignee !== 'me' && !filters.assignee.trim()) {
     return no(422, 'invalid', '`assignee` must be a person id, or `me`', { field: 'assignee' })
   }
+  const actor = actorFromCaller(caller)
+  const boardIds = await accessibleBoardIds(actor)
+  if (filters.boardId && !boardIds.includes(filters.boardId)) {
+    return no(404, 'not_found', 'no such board')
+  }
   const params: unknown[] = [caller.workspaceId]
   const ctes: string[] = []
   // A lane's subtree: "in Done" means the column, not one cell of a split. The recursive walk
@@ -99,6 +105,21 @@ export async function listItems(caller: OpCaller, filters: ItemFilters): Promise
   }
 
   const where: string[] = ['i.workspace_id = ?1']
+  const boardMarks = boardIds.map((id) => {
+    params.push(id)
+    return `?${params.length}`
+  })
+  if (boardMarks.length === 0) {
+    where.push('1 = 0')
+  } else {
+    where.push(`(
+      NOT EXISTS (SELECT 1 FROM placements anyp WHERE anyp.workspace_id = i.workspace_id AND anyp.item_id = i.id)
+      OR EXISTS (
+        SELECT 1 FROM placements vp WHERE vp.workspace_id = i.workspace_id AND vp.item_id = i.id
+           AND vp.board_id IN (${boardMarks.join(', ')})
+      )
+    )`)
+  }
   if (!filters.includeArchived) where.push('(i.archived IS NULL OR i.archived = 0)')
   if (filters.boardId) {
     params.push(filters.boardId)
@@ -164,7 +185,14 @@ export async function listItems(caller: OpCaller, filters: ItemFilters): Promise
   params.push(limit + 1)
 
   // The placement a listing names is the last one read, which is the one `readWorkspace` handed the
-  // in-memory version (`ORDER BY id` and a map that overwrote). `MAX(p2.id)` is that rule in SQL.
+  // in-memory version (`ORDER BY id` and a map that overwrote). `MAX(p2.id)` is that rule in SQL,
+  // restricted to placements on boards this caller may see.
+  const limitMark = `?${params.length}`
+  const placementParams = [...params]
+  const placementMarks = boardIds.map((id) => {
+    placementParams.push(id)
+    return `?${placementParams.length}`
+  })
   const cte = ctes.length ? `WITH RECURSIVE ${ctes.join(', ')} ` : ''
   const rows = await caller.db.all<Record<string, unknown> & { id: string }>(
     `${cte}SELECT i.*,
@@ -178,11 +206,12 @@ export async function listItems(caller: OpCaller, filters: ItemFilters): Promise
          -- scoped by the workspace_id the item row carries and this subquery repeats
          SELECT MAX(p2.id) FROM placements p2
           WHERE p2.item_id = i.id AND p2.workspace_id = i.workspace_id
+            ${placementMarks.length ? `AND p2.board_id IN (${placementMarks.join(', ')})` : 'AND 1 = 0'}
        )
       WHERE ${where.join(' AND ')}
       ORDER BY i.id
-      LIMIT ?${params.length}`,
-    params,
+      LIMIT ${limitMark}`,
+    placementParams,
   )
 
   const answered = rows.map((row) => {
@@ -202,7 +231,7 @@ export async function listItems(caller: OpCaller, filters: ItemFilters): Promise
 }
 
 export async function getItem(caller: OpCaller, itemId: string) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   const item = state.items.find((i) => i.id === itemId)
   if (!item) return no(404, 'not_found', 'no such item')
   return ok({
@@ -267,9 +296,12 @@ export async function createItem(caller: OpCaller, body: NewItemInput, key?: str
   }
 
   // Creating a card needs the board, its lanes and the vocabulary — never another card's history.
-  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
+  const state = await readCallerWorkspace(caller, { history: false })
   const board = state.boards.find((b) => b.id === String(body.boardId ?? ''))
   if (!board) return no(422, 'invalid', '`boardId` must be a board on this instance', { field: 'boardId' })
+  if (!(await canBoardActor(actorFromCaller(caller), board.id, 'item.write'))) {
+    return no(403, 'role_forbidden', 'you cannot edit cards on this board')
+  }
   if (board.archived) return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { boardId: board.id })
 
   const id = typeof body.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(body.id) ? body.id : newId()
@@ -463,6 +495,9 @@ export async function updateItem(caller: OpCaller, itemId: string, body: ItemPat
 
   const current = await readItem(caller.db, itemId, caller.workspaceId)
   if (!current) return no(404, 'not_found', 'no such item')
+  const updateAccess = await canItemActor(actorFromCaller(caller), itemId, 'item.write')
+  if (!updateAccess.visible) return no(404, 'not_found', 'no such item')
+  if (!updateAccess.allowed) return no(403, 'role_forbidden', 'you cannot edit cards on this board')
   if (await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
     return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId })
   }
@@ -477,7 +512,7 @@ export async function updateItem(caller: OpCaller, itemId: string, body: ItemPat
     return no(409, 'stale', 'this item has moved past the revision the change was based on', { item: compactItem(current) })
   }
 
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   const changes: string[] = []
   const next: Item = { ...current }
   const now = Date.now()
@@ -694,9 +729,12 @@ export interface DependencyInput {
 }
 
 export async function linkItems(caller: OpCaller, itemId: string, body: DependencyInput) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   const dependent = state.items.find((item) => item.id === itemId)
   if (!dependent) return no(404, 'not_found', 'no such item')
+  if (!(await canItemActor(actorFromCaller(caller), itemId, 'item.write')).allowed) {
+    return no(403, 'role_forbidden', 'you cannot edit cards on this board')
+  }
   const dependsOn = typeof body.dependsOn === 'string' ? body.dependsOn : ''
   const dependency = state.items.find((item) => item.id === dependsOn)
   if (!dependency) return no(422, 'invalid', '`dependsOn` must be an item on this instance', { field: 'dependsOn' })
@@ -771,9 +809,12 @@ export async function linkItems(caller: OpCaller, itemId: string, body: Dependen
 }
 
 export async function unlinkItems(caller: OpCaller, itemId: string, dependsOn: string) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   const dependent = state.items.find((item) => item.id === itemId)
   if (!dependent) return no(404, 'not_found', 'no such item')
+  if (!(await canItemActor(actorFromCaller(caller), itemId, 'item.write')).allowed) {
+    return no(403, 'role_forbidden', 'you cannot edit cards on this board')
+  }
   if (await anyItemOnArchivedBoard(caller.db, caller.workspaceId, [itemId, dependsOn])) {
     return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId, dependsOn })
   }
@@ -829,10 +870,13 @@ export interface PromoteInputBody {
 
 export async function promoteItem(caller: OpCaller, boardId: string, itemId: string, body: PromoteInputBody = {}, key?: string) {
   const fingerprint = key ? await requestFingerprint('item.promote', { boardId, itemId, body }) : undefined
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   const current = state.items.find((item) => item.id === itemId)
   if (!current) return no(404, 'not_found', 'no such item')
   if (!state.boards.some((board) => board.id === boardId)) return no(404, 'not_found', 'no such board')
+  if (!(await canBoardActor(actorFromCaller(caller), boardId, 'item.write'))) {
+    return no(403, 'role_forbidden', 'you cannot edit cards on this board')
+  }
   if (await boardIsArchived(caller.db, caller.workspaceId, boardId) || await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
     return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { boardId, itemId })
   }
@@ -926,10 +970,13 @@ export interface MoveInputBody {
 export async function moveItem(caller: OpCaller, boardId: string, itemId: string, body: MoveInputBody) {
   if (typeof body.laneId !== 'string') return no(422, 'invalid', '`laneId` is required', { field: 'laneId' })
 
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   const item = state.items.find((i) => i.id === itemId)
   if (!item) return no(404, 'not_found', 'no such item')
   if (!state.boards.some((b) => b.id === boardId)) return no(404, 'not_found', 'no such board')
+  if (!(await canBoardActor(actorFromCaller(caller), boardId, 'item.move'))) {
+    return no(403, 'role_forbidden', 'you cannot move cards on this board')
+  }
   if (await boardIsArchived(caller.db, caller.workspaceId, boardId) || await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
     return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { boardId, itemId })
   }
@@ -1010,10 +1057,13 @@ export interface CommitInputBody {
 
 export async function commitItem(caller: OpCaller, boardId: string, itemId: string, body: CommitInputBody, key?: string) {
   const fingerprint = key ? await requestFingerprint('item.commit', { boardId, itemId, body }) : undefined
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   const current = state.items.find((item) => item.id === itemId)
   if (!current) return no(404, 'not_found', 'no such item')
   if (!state.boards.some((board) => board.id === boardId)) return no(404, 'not_found', 'no such board')
+  if (!(await canBoardActor(actorFromCaller(caller), boardId, 'item.write'))) {
+    return no(403, 'role_forbidden', 'you cannot edit cards on this board')
+  }
   if (await boardIsArchived(caller.db, caller.workspaceId, boardId) || await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
     return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { boardId, itemId })
   }
@@ -1127,6 +1177,9 @@ export async function commitItem(caller: OpCaller, boardId: string, itemId: stri
 export async function setParentItem(caller: OpCaller, itemId: string, parentId: string | null, baseRev?: unknown) {
   const current = await readItem(caller.db, itemId, caller.workspaceId)
   if (!current) return no(404, 'not_found', 'no such item')
+  const parentAccess = await canItemActor(actorFromCaller(caller), itemId, 'item.write')
+  if (!parentAccess.visible) return no(404, 'not_found', 'no such item')
+  if (!parentAccess.allowed) return no(403, 'role_forbidden', 'you cannot edit cards on this board')
   if (await anyItemOnArchivedBoard(caller.db, caller.workspaceId, parentId ? [itemId, parentId] : [itemId])) {
     return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId, parentId })
   }
@@ -1139,7 +1192,7 @@ export async function setParentItem(caller: OpCaller, itemId: string, parentId: 
     return no(409, 'stale', 'this item has moved past the revision the change was based on', { item: compactItem(current) })
   }
 
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   if (inDiscovery(itemId, state)) {
     return no(422, 'parent_invalid', 'a discovery option has no parent until it is committed', { field: 'parentId' })
   }
@@ -1188,11 +1241,14 @@ export async function mapInitiative(
   /** The app's tab, when a session is making the change; any other tab's lease refuses it. */
   tab?: string,
 ) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   const objective = state.objectives.find((entry) => entry.id === objectiveId)
   if (!objective) return no(404, 'not_found', 'no such objective')
   const item = state.items.find((entry) => entry.id === itemId)
   if (!item) return no(404, 'not_found', 'no such item')
+  if (!(await canItemActor(actorFromCaller(caller), itemId, 'item.attribute')).allowed) {
+    return no(403, 'role_forbidden', 'you cannot change that card on this board')
+  }
   if (await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
     return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId })
   }

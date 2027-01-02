@@ -32,6 +32,7 @@ const TABLES = [
   'board_flows',
   'board_initiative_categories',
   'board_tags',
+  'board_members',
   'board_categories',
   'board_labels',
   'boards',
@@ -65,6 +66,7 @@ type Row = Record<string, unknown>
 const SCOPED = new Set([
   'workspace_structure',
   'board_activity',
+  'board_members',
   'people',
   'issue_types',
   'boards',

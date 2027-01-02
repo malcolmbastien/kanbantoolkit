@@ -1,10 +1,36 @@
 # Kanban Toolkit — admin, identity, and roles
 
+## Current permission model
+
+The application uses two permission layers and has no separate instance-role axis.
+
+- **Account role**: **Admin**, **Board Creator** or **Board Reader**. Admin runs the account, its
+  people, settings and every board. Board Creator may create boards and becomes that board's
+  Administrator; on workspace-visible boards they are a User by default. Board Reader is strictly
+  read-only — they may view boards granted to them and follow subscriptions and mentions, but cannot
+  create, edit, move, comment, upload files or change board design or settings.
+- **Board role**: **No Access**, **Reader**, **User**, **Manager** or **Administrator**, set per board
+  in **Board settings → Access** by an account Admin or that board's Administrator. Reader views
+  only; User creates, edits, moves and comments on cards; Manager also changes layout, flows, WIP
+  limits and board settings; Administrator also manages board users, access and the board itself.
+  Account Admins are implicitly board Administrators.
+- **Board visibility**: a board is **workspace-visible** (each account role gets its default board
+  role, with optional overrides) or **private** (only explicit board members and account Admins can
+  see it). Private boards are filtered out of workspace payloads, search, activity, changes,
+  attachments, API/MCP answers, inbox and digests.
+- **Categories and labels** remain organisational metadata and grant no access.
+- The schema stores account roles as `viewer` (Board Reader), `editor` (Board Creator) and `admin`
+  (Admin) in `workspace_members`, with board visibility in `boards.access_mode` and per-board roles
+  in `board_members`.
+
+The material below records the earlier Windshift-based design study; where it differs from this
+section, the current permission model above and the OpenSpec capability specs are authoritative.
+
+---
+
 > Design, not code.
 
-**Status:** design only. Task 117 shipped sign-in. Task 118 has not moved the workspace to the
-server, so nothing here can be enforced yet — but the **role model** has to be decided before the
-first server-side write is stored.
+**Status:** historical design study. The current permission model is summarised at the top of this document and enforced in `src/domain/roles.ts`, `server/access.ts` and `server/board-access.ts`.
 
 **Licence note.** Windshift is AGPL-3.0. This document copies *behaviour and data shape*, not code.
 Nothing from its repository should be lifted into Kanban Toolkit; the AGPL would reach the whole app.

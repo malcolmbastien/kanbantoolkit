@@ -12,7 +12,7 @@
  */
 
 import { Hono } from 'hono'
-import { requireInstanceAdmin } from './access'
+import { requireAccountAdmin } from './access'
 import { record } from './audit'
 import { schemaVersion } from './migrate'
 import { REQUIRED_SCHEMA } from './workspace/schema'
@@ -45,8 +45,8 @@ function knownBackupFailure(error: unknown): string | undefined {
 export function backupRoutes(runtime: Runtime) {
   const routes = new Hono<{ Bindings: object }>()
 
-  const callerOf = async (c: Parameters<typeof requireInstanceAdmin>[0]) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+  const callerOf = async (c: Parameters<typeof requireAccountAdmin>[0]) => {
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
     if ((await schemaVersion(caller.db)) < REQUIRED_SCHEMA) {
       return c.json({ error: 'this instance has not finished migrating' }, 503)

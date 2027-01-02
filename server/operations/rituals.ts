@@ -7,8 +7,8 @@
  */
 
 import { okrSummaryReading, queueBottlenecksReading, wipStandupReading } from '../../src/domain/rituals'
-import { readWorkspace } from '../workspace/read'
 import { no, ok, type OpCaller } from './shared'
+import { readCallerWorkspace } from '../board-access'
 
 export interface RitualOptions {
   boardId?: string
@@ -16,7 +16,7 @@ export interface RitualOptions {
 }
 
 export async function wipStandup(caller: OpCaller, options: RitualOptions = {}) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   if (options.boardId && !state.boards.some((board) => board.id === options.boardId)) {
     return no(404, 'not_found', 'no such board')
   }
@@ -24,7 +24,7 @@ export async function wipStandup(caller: OpCaller, options: RitualOptions = {}) 
 }
 
 export async function queueBottlenecks(caller: OpCaller, options: RitualOptions = {}) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   if (options.boardId && !state.boards.some((board) => board.id === options.boardId)) {
     return no(404, 'not_found', 'no such board')
   }
@@ -38,7 +38,7 @@ export async function queueBottlenecks(caller: OpCaller, options: RitualOptions 
 }
 
 export async function okrSummary(caller: OpCaller, options: RitualOptions = {}) {
-  const state = await readWorkspace(caller.db, caller.workspaceId)
+  const state = await readCallerWorkspace(caller)
   if (options.periodId && !state.periods.some((period) => period.id === options.periodId)) {
     return no(404, 'not_found', 'no such period')
   }

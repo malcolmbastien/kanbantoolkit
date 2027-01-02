@@ -106,7 +106,7 @@ export function BoardView({
   const board = boards.find((b) => b.id === boardId)
   const boardDensity = useStore((s) => s.boardDensity)
   const density = boardDensityFor(boardDensity, boardId)
-  // A Viewer reads a board and comments on it, and is offered nothing that writes to it. The
+  // A Reader reads a board and is offered nothing that writes to it. The
   // server refuses the writes either way; offering the control would be the lie.
   const may = useMay()
   const mayWrite = may('item.write')
@@ -205,9 +205,9 @@ export function BoardView({
       {signedIn && !mayWrite && (
         <span
           className="rounded-md bg-slate-100 px-1.5 py-px font-semibold text-slate-600 ring-1 ring-slate-300"
-          title="Your role is Viewer: you can read this board and comment"
+          title="Your board role is Reader: you can read this board only"
         >
-          read-only · viewer
+          read-only · reader
         </span>
       )}
     </>

@@ -10,9 +10,10 @@
  */
 
 import { Hono } from 'hono'
-import { requireInstanceAdmin, requireWorkspace } from './access'
+import { requireAccountAdmin, requireWorkspace } from './access'
 import { verifyAudit } from './audit'
 import { schemaVersion } from './migrate'
+import { workspaceAdminIds } from './grants'
 import { REQUIRED_SCHEMA } from './workspace/schema'
 import type { Runtime } from './runtime'
 
@@ -36,11 +37,11 @@ const SELECT = `SELECT e.id, e.at, e.action, e.actor_id, a.name AS actor_name, e
                 LEFT JOIN users u ON u.id = e.target_id AND e.target_type = 'user'`
 
 /** The filters the trail and its export share, so a file holds what the screen would have shown. */
-function filters(c: Parameters<typeof requireWorkspace>[0], instanceAdmin: boolean) {
+function filters(c: Parameters<typeof requireWorkspace>[0], accountAdmin: boolean) {
   const params: unknown[] = []
   const where: string[] = []
 
-  if (!instanceAdmin) {
+  if (!accountAdmin) {
     where.push("e.action LIKE 'workspace.%'")
   }
   for (const [key, column] of [
@@ -94,9 +95,9 @@ export function auditRoutes(runtime: Runtime) {
     const caller = await requireWorkspace(c, runtime, 'workspace.members')
     if (caller instanceof Response) return caller
 
-    const instanceAdmin = caller.instanceRole === 'admin'
+    const accountAdmin = caller.workspaceRole === 'admin'
     const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50), 1), 200)
-    const { clause, params } = filters(c, instanceAdmin)
+    const { clause, params } = filters(c, accountAdmin)
 
     const rows = await caller.db.all<EventRow>(
       `${SELECT} ${clause} ORDER BY e.at DESC, e.id DESC LIMIT ?${params.length + 1}`,
@@ -118,7 +119,7 @@ export function auditRoutes(runtime: Runtime) {
       })),
       // The raw action, for the detail, and the address hash — never an address.
       cursor: rows.length > limit && last ? `${last.at}|${last.id}` : null,
-      scope: instanceAdmin ? 'instance' : 'workspace',
+      scope: accountAdmin ? 'account' : 'workspace',
     })
   })
 
@@ -132,8 +133,8 @@ export function auditRoutes(runtime: Runtime) {
     const caller = await requireWorkspace(c, runtime, 'workspace.members')
     if (caller instanceof Response) return caller
 
-    const instanceAdmin = caller.instanceRole === 'admin'
-    const { clause, params } = filters(c, instanceAdmin)
+    const accountAdmin = caller.workspaceRole === 'admin'
+    const { clause, params } = filters(c, accountAdmin)
     const rows = await caller.db.all<EventRow>(
       `${SELECT} ${clause} ORDER BY e.at DESC, e.id DESC LIMIT 50000`,
       params,
@@ -169,7 +170,7 @@ export function auditRoutes(runtime: Runtime) {
    * operator can keep outside the server. A workspace administrator's view is the scoped trail.
    */
   routes.get('/audit/verify', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
     const result = await verifyAudit(caller.db)
     return c.json(result, result.ok ? 200 : 409)
@@ -181,7 +182,7 @@ export function auditRoutes(runtime: Runtime) {
    * different hash, or disappears without a checkpoint, proves the database was rewritten.
    */
   routes.get('/audit/export.ndjson', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
     const rows = await caller.db.all<{
       id: number
@@ -243,7 +244,7 @@ export function auditRoutes(runtime: Runtime) {
 
     const row = await caller.db.get<EventRow>(`${SELECT} WHERE e.id = ?1`, [Number(c.req.param('id')) || 0])
     if (!row) return c.json({ error: 'no such event' }, 404)
-    if (caller.instanceRole !== 'admin' && !row.action.startsWith('workspace.')) {
+    if (caller.workspaceRole !== 'admin' && !row.action.startsWith('workspace.')) {
       return c.json({ error: 'no such event' }, 404)
     }
 
@@ -262,17 +263,17 @@ export function auditRoutes(runtime: Runtime) {
 
   /** How the instance is: the schema, the directory's counts, and whether the database answers. */
   routes.get('/health', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const version = await schemaVersion(caller.db)
-    const counts = await caller.db.get<{ accounts: number; inactive: number; admins: number; members: number }>(
+    const counts = await caller.db.get<{ accounts: number; inactive: number; members: number }>(
       `SELECT
          (SELECT COUNT(*) FROM users) AS accounts,
          (SELECT COUNT(*) FROM users WHERE status = 'inactive') AS inactive,
-         (SELECT COUNT(*) FROM instance_members WHERE role = 'admin') AS admins,
          (SELECT COUNT(*) FROM workspace_members) AS members`,
     )
+    const admins = (await workspaceAdminIds(caller.db, caller.workspaceId)).size
     const errors = await caller.db.get<{ total: number; newest: string | null }>(
       'SELECT COUNT(*) AS total, MAX(at) AS newest FROM errors',
     )
@@ -305,7 +306,7 @@ export function auditRoutes(runtime: Runtime) {
       counts: {
         accounts: counts?.accounts ?? 0,
         inactive: counts?.inactive ?? 0,
-        admins: counts?.admins ?? 0,
+        admins,
         members: counts?.members ?? 0,
       },
       errors: { total: errors?.total ?? 0, newest: errors?.newest ?? undefined },
@@ -338,7 +339,7 @@ export function auditRoutes(runtime: Runtime) {
 
   /** The inbox task 107 promised: what failed, where, and in which build. */
   routes.get('/errors', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50), 1), 200)
@@ -356,7 +357,7 @@ export function auditRoutes(runtime: Runtime) {
   })
 
   routes.get('/errors/:id', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const row = await caller.db.get<{

@@ -114,7 +114,6 @@ export function meRoutes(runtime: Runtime) {
       avatarUrl: row?.avatar_url ?? undefined,
       timezone: row?.timezone ?? undefined,
       language: row?.language ?? undefined,
-      instanceRole: caller.user.instanceRole,
       // Delivery is a capability of this deployment, not a preference: without a relay the profile
       // says so in one line rather than offering a switch that cannot do anything.
       mailAvailable: Boolean(runtime.mail),
@@ -197,12 +196,7 @@ export function meRoutes(runtime: Runtime) {
     // does not have to repair them and an unchanged profile does not rewrite them.
     const personName = typeof updates.name === 'string' ? updates.name : caller.user.name
     const personAvatar = updates.avatar_url === undefined ? caller.user.avatarUrl ?? null : updates.avatar_url
-    const workspace = await resolveWorkspace(
-      caller.db,
-      caller.user.id,
-      caller.instanceRole === 'admin',
-      undefined,
-    )
+    const workspace = await resolveWorkspace(caller.db, caller.user.id, undefined)
     const rosterStatement = workspace
       ? {
           sql: `INSERT INTO people (id, workspace_id, name, avatar_url) VALUES (?1, ?2, ?3, ?4)

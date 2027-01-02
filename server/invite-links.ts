@@ -90,7 +90,6 @@ export function inviteLinkRoutes(runtime: Runtime) {
       // other changes no row and is answered 410 with nothing spent.
       const accepted: Statement[] = [
         { sql: 'INSERT INTO users (id, name, email, password_hash) VALUES (?1, ?2, ?3, ?4)', params: [userId, name, invite.email, passwordHash] },
-        { sql: "INSERT INTO instance_members (user_id, role) VALUES (?1, 'member')", params: [userId] },
         {
           sql: 'INSERT INTO workspace_members (workspace_id, user_id, role, invited_by) VALUES (?1, ?2, ?3, ?4)',
           params: [WORKSPACE_ID, userId, invite.role, invite.invited_by],
@@ -141,10 +140,6 @@ export function inviteLinkRoutes(runtime: Runtime) {
       caller.db,
       { sql: 'UPDATE invites SET accepted_at = ?1 WHERE id = ?2 AND accepted_at IS NULL', params: [now, invite.id] },
       [
-        {
-          sql: "INSERT INTO instance_members (user_id, role) VALUES (?1, 'member') ON CONFLICT (user_id) DO NOTHING",
-          params: [caller.user.id],
-        },
         {
           sql: `INSERT INTO workspace_members (workspace_id, user_id, role, invited_by) VALUES (?1, ?2, ?3, ?4)
                 ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = excluded.role`,

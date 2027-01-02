@@ -132,6 +132,6 @@ export async function approveDevice(code: string, scopes?: Scope[]): Promise<{ o
 }
 
 /** The scopes a mint form may offer: what this person could actually hold, at mint time. */
-export function scopeChoices(role: string | undefined, instanceRole: string | undefined): Scope[] {
-  return rolesScopes((role ?? 'viewer') as Role, instanceRole === 'admin' ? 'admin' : 'member')
+export function scopeChoices(role: string | undefined): Scope[] {
+  return rolesScopes((role ?? 'viewer') as Role)
 }

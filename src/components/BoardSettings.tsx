@@ -6,6 +6,8 @@ import { initiativesCarryingCategory, itemsCarryingTag } from '@/domain/board'
 import { nextUnusedColor } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
+import { useMay } from '@/lib/permissions'
+import { BoardAccessPanel } from './BoardAccessPanel'
 import { useDialogFocus } from '@/lib/useDialogFocus'
 import { cardsFlows, flowLabel } from '@/domain/flows'
 import { boardCsv, csvFilename } from '@/domain/csv'
@@ -14,7 +16,7 @@ import { VocabularySaveError } from './VocabularySaveError'
 import { VocabularyAppearancePicker } from './AppearancePicker'
 import { VocabularyMark } from './TypeIcon'
 
-type SettingsTab = 'general' | 'cards' | 'initiatives' | 'tags' | 'boards' | 'export'
+type SettingsTab = 'general' | 'cards' | 'initiatives' | 'tags' | 'access' | 'boards' | 'export'
 
 /**
  * Board settings, in the order a person reads it: **General** holds who the board is — its title
@@ -65,6 +67,7 @@ export function BoardSettings() {
   const addLinkedWorkflow = useStore((s) => s.addLinkedWorkflow)
   const removeLinkedWorkflow = useStore((s) => s.removeLinkedWorkflow)
   const close = useStore((s) => s.toggleBoardSettings)
+  const may = useMay()
   const dialogRef = useRef<HTMLDivElement>(null)
   // A dialog over the board: the caret is in it, Tab stays in it, Escape puts the caret back on
   // the control that opened it.
@@ -127,7 +130,7 @@ export function BoardSettings() {
     return () => window.removeEventListener('keydown', onKey)
   }, [close])
 
-  if (!board || board.archived) return null
+  if (!board || board.archived || !may('board.settings')) return null
 
   const tags = board.tags ?? []
   const linked = board.linkedWorkflows ?? []
@@ -239,6 +242,7 @@ export function BoardSettings() {
     )
   }
   if (isProgram) tabs.push({ id: 'boards', label: 'Boards' })
+  if (may('board.access')) tabs.push({ id: 'access', label: 'Access' })
   if (!isAggregatingBoard) tabs.push({ id: 'export', label: 'Export' })
   const activeTab = tabs.some((entry) => entry.id === tab) ? tab : 'general'
 
@@ -918,6 +922,18 @@ export function BoardSettings() {
                 <Target size={12} /> Team initiatives or cards workflows, or another coordination board’s
                 initiatives workflow, at any depth. A board cannot sit under its own descendant.
               </p>
+            </div>
+          )}
+
+          {may('board.access') && (
+            <div
+              role="tabpanel"
+              id="board-settings-panel-access"
+              aria-labelledby="board-settings-tab-access"
+              hidden={activeTab !== 'access'}
+              className="space-y-5"
+            >
+              <BoardAccessPanel boardId={board.id} />
             </div>
           )}
 

@@ -708,11 +708,11 @@ export const MANUAL_PAGES: ManualPage[] = [
     group: 'working',
     title: 'Board settings',
     summary: 'One stable-size tabbed dialog for a board’s identity, vocabulary and exports.',
-    keywords: 'board settings general cards initiatives tags boards export wip enforcement default type',
+    keywords: 'board settings general cards initiatives tags boards access export wip enforcement default type private board users',
     blocks: [
       {
         type: 'paragraph',
-        text: 'Board settings opens from the Board menu in the secondary bar. Its window keeps the same size across tabs, scrolling inside each tab, so switching never moves the dialog. Team and Program boards show General, Cards, Initiatives and Tags; a Team board adds Export, a Program board adds Boards, and a Portfolio board shows General only.',
+        text: 'Board settings opens from the Board menu in the secondary bar. Its window keeps the same size across tabs, scrolling inside each tab, so switching never moves the dialog. Team and Program boards show General, Cards, Initiatives and Tags; a Team board adds Export, a Program board adds Boards, an account Admin or board Administrator also sees Access, and a Portfolio board shows General only.',
       },
       {
         type: 'bullets',
@@ -722,6 +722,7 @@ export const MANUAL_PAGES: ManualPage[] = [
           'Initiatives manages this board’s initiative categories, their colour and icon.',
           'Tags manages the board’s tag vocabulary. Deleting a tag warns that it is removed from every card wearing it.',
           'Boards on a Program board links the workflows this board reads. Export on a Team board writes its cards as CSV.',
+          'Access (board Administrators and account Admins) chooses workspace-visible or private visibility and each person’s board role: No Access, Reader, User, Manager or Administrator.',
         ],
       },
       {
@@ -760,12 +761,12 @@ export const MANUAL_PAGES: ManualPage[] = [
     blocks: [
       {
         type: 'paragraph',
-        text: 'A self-hosted instance can offer a password, a magic link or an operator-configured OIDC identity provider. When you are signed in, the account menu holds Profile, My work, Admin (for instance admins), Help & support and Sign out. The static demo needs no account.',
+        text: 'A self-hosted instance can offer a password, a magic link or an operator-configured OIDC identity provider. When you are signed in, the account menu holds Profile, My work, Admin (for account Admins), Help & support and Sign out. The static demo needs no account.',
       },
       {
         type: 'bullets',
         items: [
-          'Roles decide what you can change. Viewers read and comment; members edit work; board and workspace admins manage designs, settings and people.',
+          'Account roles are Admin, Board Creator and Board Reader. Board roles are No Access, Reader, User, Manager and Administrator. Readers are strictly read-only, including no comments; Managers change layout and WIP limits; Administrators also manage board users and settings.',
           'When somebody has a card open, others see that holder and cannot edit the fields that person is editing. The card stays readable and movable.',
           'Invitations are managed in Workspace settings. An invitation link opens the account menu to finish joining.',
           'On a live instance, changes appear in other open tabs and windows without a reload; the static demo keeps the workspace in this browser.',

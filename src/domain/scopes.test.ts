@@ -33,7 +33,7 @@ describe('the scope vocabulary', () => {
   it('keeps the administrator-only board acts out of a scope an editor could reach', () => {
     // This is the decision the task asked for before any route: `boards:write` is one intent for a
     // client, and the role is what keeps an editor's token to creation.
-    expect(scopeFor('editor', 'member', 'boards:write')).toBe(true)
+    expect(scopeFor('editor', 'boards:write')).toBe(true)
     expect(SCOPES['boards:write'].actions).toContain('board.design')
     // …so the token names design, and an editor's role refuses it at use. Both halves are needed.
     expect(can('editor', 'board.design')).toBe(false)
@@ -41,32 +41,24 @@ describe('the scope vocabulary', () => {
   })
 
   it('refuses a Viewer the writing scopes, at mint time', () => {
-    expect(refusedScopes(['items:write'], 'viewer', 'member')).toEqual(['items:write'])
-    expect(refusedScopes(['boards:write'], 'viewer', 'member')).toEqual(['boards:write'])
-    expect(refusedScopes(['objectives:write'], 'viewer', 'member')).toEqual(['objectives:write'])
+    expect(refusedScopes(['items:write'], 'viewer')).toEqual(['items:write'])
+    expect(refusedScopes(['boards:write'], 'viewer')).toEqual(['boards:write'])
+    expect(refusedScopes(['objectives:write'], 'viewer')).toEqual(['objectives:write'])
     // Commenting is its own scope precisely because a Viewer has it and nothing else in the
     // writing group: `items:write` must not become mintable because one of its actions is a note.
-    expect(refusedScopes(['items:comment'], 'viewer', 'member')).toEqual([])
-    expect(refusedScopes(['boards:read', 'items:read', 'items:comment'], 'viewer', 'member')).toEqual([])
+    expect(refusedScopes(['items:comment'], 'viewer')).toEqual(['items:comment'])
+    expect(refusedScopes(['boards:read', 'items:read'], 'viewer')).toEqual([])
   })
 
   it('lets an Editor reach the work and not the board, as the matrix does', () => {
-    expect(refusedScopes(['items:write', 'boards:write'], 'editor', 'member')).toEqual([])
+    expect(refusedScopes(['items:write', 'boards:write'], 'editor')).toEqual([])
     // A scope is reachable if *any* of its actions is, and the role decides which of them land.
-    expect(scopeFor('editor', 'member', 'boards:write')).toBe(true)
+    expect(scopeFor('editor', 'boards:write')).toBe(true)
     expect(can('editor', 'board.create')).toBe(true)
     expect(can('editor', 'board.settings')).toBe(false)
     // The workspace's own administration is not an editor's at all.
-    expect(refusedScopes(['workspace:admin'], 'editor', 'member')).toEqual(['workspace:admin'])
-    expect(refusedScopes(['workspace:admin'], 'admin', 'member')).toEqual([])
-  })
-
-  it('answers instance administration from the other axis', () => {
-    // A workspace administrator who does not run the instance may not mint an instance token.
-    expect(refusedScopes(['instance:admin'], 'admin', 'member')).toEqual(['instance:admin'])
-    expect(refusedScopes(['instance:admin'], 'admin', 'admin')).toEqual([])
-    // …and an instance administrator is still bound by the workspace role for workspace scopes.
-    expect(refusedScopes(['items:write'], 'viewer', 'admin')).toEqual(['items:write'])
+    expect(refusedScopes(['workspace:admin'], 'editor')).toEqual(['workspace:admin'])
+    expect(refusedScopes(['workspace:admin'], 'admin')).toEqual([])
   })
 
   it('covers only what it names, plus what a scope includes', () => {
@@ -89,8 +81,8 @@ describe('the scope vocabulary', () => {
   })
 
   it('offers a screen only the scopes that screen could grant', () => {
-    expect(rolesScopes('viewer', 'member')).toEqual(['boards:read', 'items:read', 'people:read', 'items:comment'])
-    expect(rolesScopes('admin', 'admin')).toEqual(SCOPE_ORDER)
+    expect(rolesScopes('viewer')).toEqual(['boards:read', 'items:read', 'people:read'])
+    expect(rolesScopes('admin')).toEqual(SCOPE_ORDER)
     // Nothing outside the closed set, whatever a client sends.
     expect(isScope('boards:read')).toBe(true)
     expect(isScope('boards:*')).toBe(false)

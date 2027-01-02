@@ -2,19 +2,17 @@
  * The instance's own administration: who may come in, and who may do what.
  *
  * There is no open door: every person needs an account, arriving by invitation or from a domain the
- * administrator lists. Every route here is behind `requireInstanceAdmin`, which reads the role on the
+ * administrator lists. Every route here is behind `requireAccountAdmin`, which reads the role on the
  * request rather than trusting anything the client holds — and every change writes an audit event,
  * because a door opened is a fact somebody should be able to find later.
  */
 
 import { Hono } from 'hono'
-import { requireInstanceAdmin } from './access'
+import { requireAccountAdmin } from './access'
 import { commitGuarded, failedAssertion, type Statement } from './db'
 import {
   canRemoveAdminOnUser,
-  canRemoveInstanceAdmin,
   canRemoveWorkspaceAdmin,
-  instanceAdminMissing,
   workspaceAdminMissing,
 } from './roster-sql'
 import { statement } from './audit'
@@ -35,13 +33,13 @@ export function adminRoutes(runtime: Runtime) {
   const routes = new Hono<{ Bindings: object }>()
 
   routes.get('/settings', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
     return c.json(await settings(caller.db))
   })
 
   routes.patch('/settings', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const body = (await c.req.json().catch(() => null)) as { access?: unknown; allowedDomains?: unknown } | null
@@ -83,34 +81,25 @@ export function adminRoutes(runtime: Runtime) {
    * these rules is that the count is the count *now*.
    */
   async function personOf(db: Database, id: string) {
-    const row = await db.get<{ id: string; status: string; instance: string | null }>(
-      `SELECT u.id, u.status, i.role AS instance
-       FROM users u
-       LEFT JOIN instance_members i ON i.user_id = u.id
-       WHERE u.id = ?1`,
+    const row = await db.get<{ id: string; status: string }>(
+      'SELECT u.id, u.status FROM users u WHERE u.id = ?1',
       [id],
     )
     if (!row) return undefined
-    // The standing that matters is the effective one: a person made an administrator by a group is
-    // an administrator, and the last-administrator rule has to see them.
+    // The standing that matters is the effective one: a person made Admin by a group is Admin, and
+    // the last-administrator rule has to see them.
     const grant = await effectiveRole(db, id, WORKSPACE_ID)
     return { ...row, workspace: grant?.role ?? null }
   }
 
-  async function activeAdmins(db: Database): Promise<{ instance: number; workspace: number }> {
-    const row = await db.get<{ instance: number }>(
-      `SELECT COUNT(*) AS instance FROM instance_members m JOIN users u ON u.id = m.user_id
-        WHERE m.role = 'admin' AND u.status = 'active'`,
-    )
-    // A workspace administrator is anybody who *is* one: directly, or through an active group
-    // (task 146). A count that ignored groups would let the last one be removed by a side door.
-    return { instance: row?.instance ?? 0, workspace: (await workspaceAdminIds(db, WORKSPACE_ID)).size }
+  async function activeAdmins(db: Database): Promise<{ workspace: number }> {
+    return { workspace: (await workspaceAdminIds(db, WORKSPACE_ID)).size }
   }
 
   /** The one judgement, with the roster read for it. Answers a response when it refuses. */
   async function refuse(
-    c: Parameters<typeof requireInstanceAdmin>[0],
-    caller: { db: Database; user: { id: string; role: string }; instanceRole: string },
+    c: Parameters<typeof requireAccountAdmin>[0],
+    caller: { db: Database; user: { id: string; role: string }; workspaceRole: string },
     targetId: string,
     operation: RosterOperation,
   ): Promise<Response | undefined> {
@@ -122,16 +111,13 @@ export function adminRoutes(runtime: Runtime) {
       actor: {
         id: caller.user.id,
         active: true,
-        instanceAdmin: caller.instanceRole === 'admin',
-        workspaceAdmin: caller.user.role === 'admin',
+        workspaceAdmin: caller.workspaceRole === 'admin',
       },
       target: {
         id: target.id,
         active: target.status === 'active',
-        instanceAdmin: target.instance === 'admin',
         workspaceAdmin: target.workspace === 'admin',
       },
-      instanceAdmins: counts.instance,
       workspaceAdmins: counts.workspace,
     }
 
@@ -146,7 +132,7 @@ export function adminRoutes(runtime: Runtime) {
    * session working would be a door that looks shut and is not.
    */
   routes.post('/users/:id/deactivate', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const id = c.req.param('id')
@@ -178,7 +164,7 @@ export function adminRoutes(runtime: Runtime) {
   /** Open it again. Nothing is restored but the door: the account, its identities and its history
    *  were never removed, so a new sign-in finds the same person. */
   routes.post('/users/:id/activate', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const id = c.req.param('id')
@@ -209,13 +195,13 @@ export function adminRoutes(runtime: Runtime) {
     scope: (invite as Invite & { scope?: string }).scope ?? 'instance',
   })
 
-  const link = (c: Parameters<typeof requireInstanceAdmin>[0], token: string) =>
+  const link = (c: Parameters<typeof requireAccountAdmin>[0], token: string) =>
     // The app lives at /app; the root is the project's site, and an invitation that landed there
     // would be a link nobody could accept.
     `${publicUrl(c.env, c.req.raw)}/app?invite=${encodeURIComponent(token)}`
 
   routes.get('/invites', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     // The inviter's name and, once it is spent, the name of the account it became: the record of who
@@ -246,7 +232,7 @@ export function adminRoutes(runtime: Runtime) {
    * is not asked: an invitation is a door for an address, not a note about a person.
    */
   routes.post('/invites', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const body = (await c.req.json().catch(() => null)) as {
@@ -290,7 +276,7 @@ export function adminRoutes(runtime: Runtime) {
 
   /** A new token, and the old link stops matching anything. */
   routes.post('/invites/:id/resend', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const id = c.req.param('id')
@@ -306,7 +292,7 @@ export function adminRoutes(runtime: Runtime) {
   })
 
   routes.delete('/invites/:id', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const id = c.req.param('id')
@@ -327,7 +313,7 @@ export function adminRoutes(runtime: Runtime) {
    * being acceptable at about the third team.
    */
   routes.get('/users', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const search = (c.req.query('q') ?? '').trim().toLowerCase().slice(0, 100)
@@ -377,13 +363,11 @@ export function adminRoutes(runtime: Runtime) {
       status: string
       last_seen_at: string | null
       created_at: string
-      instance_role: string | null
       workspace_role: string | null
     }>(
       `SELECT u.id, u.name, u.email, u.avatar_url, u.status, u.last_seen_at, u.created_at,
-              i.role AS instance_role, w.role AS workspace_role
+              w.role AS workspace_role
        FROM users u
-       LEFT JOIN instance_members i ON i.user_id = u.id
        LEFT JOIN workspace_members w ON w.user_id = u.id AND w.workspace_id = ?1
        ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
        ORDER BY ${sort === 'active' ? "coalesce(u.last_seen_at, '') DESC, u.id" : 'u.name, u.id'}
@@ -435,9 +419,8 @@ export function adminRoutes(runtime: Runtime) {
           status: row.status,
           lastSeenAt: row.last_seen_at ?? undefined,
           joinedAt: row.created_at,
-          instanceRole: row.instance_role ?? 'member',
           role: row.workspace_role ?? 'viewer',
-          effectiveRole: best?.role ?? 'viewer',
+          effectiveRole: best?.role ?? row.workspace_role ?? 'viewer',
           roleSource: best?.source ?? 'direct',
           roleGroup: best?.groupName,
         }
@@ -451,7 +434,7 @@ export function adminRoutes(runtime: Runtime) {
    * doing, and the last few things that happened to them.
    */
   routes.get('/users/:id', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const id = c.req.param('id')
@@ -490,7 +473,6 @@ export function adminRoutes(runtime: Runtime) {
         status: target.status,
         lastSeenAt: user?.last_seen_at ?? undefined,
         joinedAt: user?.created_at ?? '',
-        instanceRole: target.instance ?? 'member',
         role: target.workspace ?? 'viewer',
       },
       sessions: { live: sessions?.live ?? 0, lastSeenAt: sessions?.seen ?? undefined },
@@ -501,7 +483,7 @@ export function adminRoutes(runtime: Runtime) {
 
   /** Edit what an administrator may edit. The address is recorded by name, never by value. */
   routes.patch('/users/:id', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const id = c.req.param('id')
@@ -557,7 +539,7 @@ export function adminRoutes(runtime: Runtime) {
 
   /** Sign somebody out everywhere. Their next request is refused; nothing else changes. */
   routes.post('/users/:id/sessions/revoke', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const id = c.req.param('id')
@@ -585,7 +567,7 @@ export function adminRoutes(runtime: Runtime) {
    * from what remains.
    */
   routes.post('/users/:id/erase', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const id = c.req.param('id')
@@ -623,68 +605,9 @@ export function adminRoutes(runtime: Runtime) {
     return c.body(null, 204)
   })
 
-  /**
-   * Who administers the **deployment**: the people screen, the invitations, the groups.
-   *
-   * Not the account and not the workspace — that is the workspace's own administrator and its own
-   * panel (task 126). This is the operator's role, and the last one cannot be unappointed: a
-   * deployment nobody administers is one nobody can repair.
-   */
-  routes.patch('/users/:id/instance', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
-    if (caller instanceof Response) return caller
-
-    const body = (await c.req.json().catch(() => null)) as { role?: unknown } | null
-    const role = body?.role
-    if (role !== 'admin' && role !== 'member') return c.json({ error: 'role must be admin or member' }, 400)
-
-    const id = c.req.param('id')
-    const target = await caller.db.get<{ id: string; status: string }>('SELECT id, status FROM users WHERE id = ?1', [id])
-    if (!target) return c.json({ error: 'no such person' }, 404)
-
-    if (role === 'member') {
-      const current = await caller.db.get<{ role: string }>('SELECT role FROM instance_members WHERE user_id = ?1', [id])
-      const admins = await caller.db.get<{ n: number }>(
-        `SELECT COUNT(*) AS n FROM instance_members m JOIN users u ON u.id = m.user_id
-          WHERE m.role = 'admin' AND u.status = 'active'`,
-      )
-      if (current?.role === 'admin' && target.status === 'active' && (admins?.n ?? 0) <= 1) {
-        return c.json({ error: 'this is the last administrator of the deployment. Appoint another one first.' }, 409)
-      }
-    }
-
-    const applied = await commitGuarded(
-      caller.db,
-      {
-        sql: `UPDATE users SET updated_at = updated_at
-               WHERE id = ?1 AND (?2 = 'admin' OR ${canRemoveInstanceAdmin('users.id')})`,
-        params: [id, role],
-      },
-      [
-        {
-          sql: `INSERT INTO instance_members (user_id, role) VALUES (?1, ?2)
-                ON CONFLICT (user_id) DO UPDATE SET role = excluded.role`,
-          params: [id, role],
-        },
-        statement({
-          actorId: caller.user.id,
-          action: 'user.instance',
-          targetType: 'user',
-          targetId: id,
-          data: { instanceRole: role },
-        }),
-      ],
-    )
-    if (!applied) {
-      return c.json({ error: 'this is the last administrator of the deployment. Appoint another one first.' }, 409)
-    }
-
-    return c.json({ id, role })
-  })
-
   /** Change what somebody may do here. The last workspace administrator cannot be demoted. */
   routes.patch('/users/:id/role', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const id = c.req.param('id')
@@ -733,7 +656,7 @@ export function adminRoutes(runtime: Runtime) {
    * half had happened.
    */
   routes.post('/users/bulk', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const body = (await c.req.json().catch(() => null)) as {
@@ -806,12 +729,7 @@ export function adminRoutes(runtime: Runtime) {
 
     const removesAdmins = operation === 'deactivate' || (operation === 'role' && role !== 'admin')
     if (removesAdmins) {
-      statements.push(
-        failedAssertion(
-          `${instanceAdminMissing()} OR ${workspaceAdminMissing('?1')}`,
-          [WORKSPACE_ID],
-        ),
-      )
+      statements.push(failedAssertion(workspaceAdminMissing('?1'), [WORKSPACE_ID]))
     }
     const applied = await commitGuarded(
       caller.db,
@@ -829,7 +747,7 @@ export function adminRoutes(runtime: Runtime) {
    * no hash. Quoted per RFC 4180, because a name with a comma in it is a name, not a broken file.
    */
   routes.get('/users.csv', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const search = (c.req.query('q') ?? '').trim().toLowerCase().slice(0, 100)
@@ -888,7 +806,7 @@ export function adminRoutes(runtime: Runtime) {
    * the person who did the work.
    */
   routes.delete('/users/:id', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const id = c.req.param('id')

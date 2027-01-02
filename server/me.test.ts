@@ -104,9 +104,8 @@ describe('a profile the person owns', () => {
 
     await patch({ name: 'Ada', email: 'someone@else.com', instanceRole: 'admin', role: 'admin', status: 'inactive' })
 
-    const body = (await (await read()).json()) as { email: string; instanceRole: string }
+    const body = (await (await read()).json()) as { email: string }
     expect(body.email).toBe('ada@example.com')
-    expect(body.instanceRole).toBe('admin') // unchanged: it was already the first person
     const row = await db.get("SELECT email, status FROM users WHERE email = 'ada@example.com'")
     expect(row).toEqual({ email: 'ada@example.com', status: 'active' })
   })

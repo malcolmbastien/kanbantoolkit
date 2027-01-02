@@ -19,10 +19,8 @@ export interface AuthUser {
   email: string
   /** The person's picture, when they have one. */
   avatarUrl?: string
-  /** What they may do in this workspace: viewer | editor | admin. */
+  /** The account role: Board Reader (viewer), Board Creator (editor) or Admin. */
   role: string
-  /** Whether they may sign in here at all: admin | member. */
-  instanceRole: string
 }
 
 export interface AuthState {
@@ -102,7 +100,6 @@ export async function loadAuth(): Promise<AuthState> {
 
   const session = await read<{
     user: { id: string; name: string; email: string; avatarUrl?: string } | null
-    instanceRole: string | null
     workspaces: Array<{ id: string; role: string }>
     live?: string
   }>('/api/auth/session')
@@ -117,8 +114,7 @@ export async function loadAuth(): Promise<AuthState> {
     user: session?.user
       ? {
           ...session.user,
-          instanceRole: session.instanceRole ?? 'member',
-          // The role in the workspace this instance has. Data for the interface; the server decides.
+          // The account role in this instance's workspace. Data for the interface; the server decides.
           role: session.workspaces[0]?.role ?? 'viewer',
         }
       : null,

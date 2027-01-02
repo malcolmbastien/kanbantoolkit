@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Copy, Plus, X } from 'lucide-react'
-import { ROLES } from '@/domain/roles'
+import { ROLES } from '@/domain/roleCatalog'
 import { useStore } from '@/store'
 import { cn } from '@/lib/utils'
 import { useDialogFocus } from '@/lib/useDialogFocus'
@@ -81,7 +81,7 @@ export function InvitationsPanel() {
     try {
       const response = await fetch('/api/admin/invites', { headers: { accept: 'application/json' } })
       if (response.status === 401 || response.status === 403) {
-        setError('Only an instance administrator can see the invitations.')
+        setError('Only an account Admin can see the invitations.')
         return
       }
       if (!response.ok) {
@@ -236,7 +236,7 @@ export function InvitationsPanel() {
               meta={
                 <>
                   <span>{invite.state === 'valid' ? 'pending' : invite.state === 'used' ? 'accepted' : invite.state}</span>
-                  <span>{invite.role}</span>
+                  <span>{ROLES.find((entry) => entry.id === invite.role)?.label ?? invite.role}</span>
                   <span>{invite.state === 'valid' ? left(invite.expiresAt) : `Expires ${day(invite.expiresAt)}`}</span>
                   {invite.name && <span>{invite.name}</span>}
                   <span>
@@ -280,7 +280,7 @@ export function InvitationsPanel() {
                   {invite.name && <span className="block truncate text-micro text-slate-500">{invite.name}</span>}
                   {invite.email}
                 </td>
-                <td className="py-1.5 text-meta text-slate-700">{invite.role}</td>
+                <td className="py-1.5 text-meta text-slate-700">{ROLES.find((entry) => entry.id === invite.role)?.label ?? invite.role}</td>
                 <td className="py-1.5 text-meta text-slate-700">
                   {invite.state === 'valid' ? 'pending' : invite.state === 'used' ? 'accepted' : invite.state}
                 </td>

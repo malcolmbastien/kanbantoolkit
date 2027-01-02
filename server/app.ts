@@ -33,6 +33,7 @@ import { meRoutes } from './me'
 import { workspaceMembersRoutes } from './workspace-members'
 import { authRoutes } from './auth/routes'
 import { workspaceRoutes } from './workspace/routes'
+import { boardAccessRoutes } from './board-access-routes'
 import { publicBase, salt, securityContact, securityPolicyUrl } from './config'
 import { LIVE_PATH } from './live'
 import type { Runtime } from './runtime'
@@ -276,6 +277,7 @@ export function createApp(runtime: Runtime, extras: AppExtras = {}) {
   app.route('/api/admin', tokenAdminRoutes(runtime))
   app.route('/api/admin/workspace', workspaceMembersRoutes(runtime))
   app.route('/api/workspace', workspaceRoutes(runtime))
+  app.route('/api/workspace', boardAccessRoutes(runtime))
   app.route('/api/workspace', watchRoutes(runtime))
   app.route('/api/workspace', attachmentRoutes(runtime))
   app.route('/api/mail', mailRoutes(runtime))

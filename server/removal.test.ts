@@ -165,14 +165,20 @@ describe('removing', () => {
     expect(await db.get('SELECT name FROM users WHERE id = ?1', [first.id])).toBeUndefined()
   })
 
-  it('refuses the deployment’s last administrator', async () => {
+  it('lets an Admin leave when another Admin remains', async () => {
     const { db, signIn, join } = await world()
     const admin = await signIn('admin@example.com')
     const second = await signIn('second@example.com')
     await join(second.id, 'admin')
 
-    // The first account administers the deployment and so does nobody else yet; removing them would
-    // leave it without one.
+    expect((await admin.call(`/api/admin/workspace/members/${admin.id}`, { method: 'DELETE' })).status).toBe(204)
+    expect(await db.get('SELECT 1 AS seen FROM users WHERE id = ?1', [admin.id])).toBeUndefined()
+    expect(await db.get('SELECT 1 AS seen FROM users WHERE id = ?1', [second.id])).toEqual({ seen: 1 })
+  })
+
+  it('refuses removing the last Admin', async () => {
+    const { db, signIn } = await world()
+    const admin = await signIn('admin@example.com')
     const refused = await admin.call(`/api/admin/workspace/members/${admin.id}`, { method: 'DELETE' })
     expect(refused.status).toBe(409)
     expect(await db.get('SELECT 1 AS seen FROM users WHERE id = ?1', [admin.id])).toEqual({ seen: 1 })

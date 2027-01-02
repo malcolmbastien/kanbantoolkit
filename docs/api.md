@@ -54,7 +54,7 @@ widen it.
 
 `board.design`, `board.settings` and `board.delete` are administrator acts in the matrix, so an
 editor's `boards:write` token creates boards and cannot redesign one. Minting refuses a scope the
-person could not exercise *at all* (`422`, naming it) — a Viewer cannot hold `items:write` — so
+person could not exercise *at all* (`422`, naming it) — a Board Reader cannot hold `items:write` — so
 `items:comment` is a scope of its own.
 
 | Route | Authority | What it does |
@@ -124,7 +124,7 @@ holder) carries it beside the sentence.
 | `GET /api/auth/providers` | the doors this deployment actually has, and whether the development switch is on |
 | `GET /api/auth/start?provider=<id>&return=<path>` | begins the flow: a state cookie, PKCE, and a redirect to the provider |
 | `GET /api/auth/callback` | where the provider returns; exchanges the code, verifies the address, issues the session |
-| `GET /api/auth/session` | who is signed in: `{ user, instanceRole, workspaces, dev, live }` |
+| `GET /api/auth/session` | who is signed in: `{ user, workspaces, dev, live }` |
 | `POST /api/auth/signout` | ends this session (`204`) |
 | `POST /api/auth/dev` | `{"email": "…"}` — the development identity, only when `AUTH_DEV=1` |
 
@@ -195,8 +195,8 @@ types, `template.manage` for templates, and `objective.write` for periods, objec
 results. A list the caller may not change is refused by name rather than dropped. The built-in
 labels (`None`, `Initiative`) are the app's and are refused when the document forgets them.
 
-How long finished work stays on a board is **not** in this document: it is the product's constant
-(`AUTO_ARCHIVE_DAYS`, seven days), not a word the workspace chooses.
+How long finished work stays on a board is **not** in this document: finished work is never filed
+automatically, and a person files it from the board or the Archive when they choose.
 
 `savedFilters` (saved views), the per-board reading choices and `collapsedLanes` are **not** in the
 document. They are one device's view and stay in that browser.
@@ -229,7 +229,7 @@ Historical authorship survives only through the administrator's whole-workspace 
 `log` is append-only. The client may send the entries it knows rather than the whole history, and the
 server inserts only ids it does not already hold. An entry the server has is never rewritten, and a
 new entry must be an event this edit can perform — a `moved` entry belongs to a move, not to this
-route. A Viewer may append only notes, and a `moved` entry is a change to the work rather than a
+route. A Board Creator or board User may append notes, and a `moved` entry is a change to the work rather than a
 comment.
 
 ### Reading history
@@ -338,7 +338,7 @@ the route is absent) and the client polls.
 
 ## Administering the deployment
 
-`/api/admin/*` is for instance administrators, `/api/admin/workspace/*` for workspace administrators.
+`/api/admin/*` is for account Admins. Account roles are Admin, Board Creator and Board Reader; board access is set per board through `/api/workspace/boards/:boardId/access`.
 
 | Route | What it does |
 | --- | --- |

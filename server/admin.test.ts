@@ -85,30 +85,25 @@ describe('concurrent administrator transitions', () => {
     expect(answers.map((answer) => answer.status).sort()).toEqual([204, 409])
     expect(
       await db.get(
-        "SELECT COUNT(*) AS n FROM instance_members m JOIN users u ON u.id = m.user_id WHERE m.role = 'admin' AND u.status = 'active'",
-      ),
-    ).toEqual({ n: 1 })
-    expect(
-      await db.get(
         "SELECT COUNT(*) AS n FROM workspace_members w JOIN users u ON u.id = w.user_id WHERE w.workspace_id = 'workspace' AND w.role = 'admin' AND u.status = 'active'",
       ),
     ).toEqual({ n: 1 })
   })
 
-  it('keeps one instance administrator when two admins demote each other', async () => {
+  it('keeps one account Admin when two admins demote each other', async () => {
     const { db, request, adminCookie, otherCookie, ada, grace } = await twoAdmins()
     const demote = (target: string, cookie: string) =>
-      request(`/api/admin/users/${target}/instance`, {
+      request(`/api/admin/users/${target}/role`, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json', cookie },
-        body: JSON.stringify({ role: 'member' }),
+        body: JSON.stringify({ role: 'editor' }),
       })
 
     const answers = await Promise.all([demote(grace, adminCookie), demote(ada, otherCookie)])
     expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
     expect(
       await db.get(
-        "SELECT COUNT(*) AS n FROM instance_members m JOIN users u ON u.id = m.user_id WHERE m.role = 'admin' AND u.status = 'active'",
+        "SELECT COUNT(*) AS n FROM workspace_members w JOIN users u ON u.id = w.user_id WHERE w.workspace_id = 'workspace' AND w.role = 'admin' AND u.status = 'active'",
       ),
     ).toEqual({ n: 1 })
   })
@@ -123,7 +118,7 @@ describe('concurrent administrator transitions', () => {
     expect(answer.status).toBe(409)
     expect(
       await db.get(
-        "SELECT COUNT(*) AS n FROM instance_members m JOIN users u ON u.id = m.user_id WHERE m.role = 'admin' AND u.status = 'active'",
+        "SELECT COUNT(*) AS n FROM workspace_members w JOIN users u ON u.id = w.user_id WHERE w.workspace_id = 'workspace' AND w.role = 'admin' AND u.status = 'active'",
       ),
     ).toEqual({ n: 2 })
     expect(

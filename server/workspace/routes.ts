@@ -10,7 +10,8 @@ import { Hono, type Context } from 'hono'
 import type { Runtime } from '../runtime'
 import { mapInitiative, type OpCaller } from '../operations'
 import type { Database } from '../db'
-import { refusalFor, requireWorkspace } from '../access'
+import { refusalFor, requireWorkspace, type WorkspaceCaller } from '../access'
+import { covers } from '../../src/domain/scopes'
 import type { Item, ItemLogEntry } from '../../src/domain/types'
 import { canSetParent } from '../../src/domain/board'
 import { inDiscovery } from '../../src/domain/derive'
@@ -25,8 +26,10 @@ import { attributeOrdinaryWrite } from './provenance'
 import { appliedItemOf, appendHistory, writeItemAndPlacements, writeWorkspace } from './write'
 import { statement } from '../audit'
 import { deleteWorkspace, ensurePersonRow, lastAdministratorRefusal, workspaceNameOf } from './account'
-import { archivedDesignRefusal, findBandChange, readBoardBands, readDesign, readStructureRev, writeDesign } from './structure'
+import { archivedDesignRefusal, designBoardChanges, findBandChange, readBoardBands, readDesign, readStructureRev, writeDesign } from './structure'
 import { readItemLog, readMovements, readNotes } from './history'
+import { actorFromCaller, boardRolesFor, canBoardActor, canItemActor, readCallerWorkspace, visibleItemIds } from '../board-access'
+import { can } from '../../src/domain/roles'
 import { boardBelongsElsewhere, boardExists, readBoardActivity, writeBoardActivityDetailed } from './activity'
 import { writeVocabularyDocument } from './vocabulary'
 import { ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, boardIsArchived, itemOnArchivedBoard } from './archived'
@@ -48,6 +51,21 @@ async function tokenVia(db: Database, tokenId: string | undefined): Promise<stri
 export function workspaceRoutes(runtime: Runtime) {
   const routes = new Hono<{ Bindings: object }>()
 
+  const itemAccess = async (
+    allowed: WorkspaceCaller,
+    itemId: string,
+    action: 'item.read' | 'item.write' | 'item.attribute' | 'item.move',
+  ) => canItemActor(actorFromCaller(allowed), itemId, action)
+
+  const boardRefusal = async (
+    allowed: WorkspaceCaller,
+    boardId: string,
+    action: 'board.read' | 'board.design' | 'board.delete' | 'board.settings',
+  ) => {
+    if (await canBoardActor(actorFromCaller(allowed), boardId, action)) return undefined
+    return action === 'board.read' ? { status: 404 as const, error: 'no such board' } : { status: 403 as const, error: 'you may not perform that action on this board' }
+  }
+
   routes.get('/', async (c) => {
     const allowed = await requireWorkspace(c, runtime, 'board.read')
     if (allowed instanceof Response) return allowed
@@ -61,7 +79,7 @@ export function workspaceRoutes(runtime: Runtime) {
 
     // The document carries cards, not what happened to them: the drawer and the flow view ask for
     // history where they read it, so opening a board does not cost every move ever recorded.
-    const workspace = await readWorkspace(allowed.db, allowed.workspaceId, { history: false })
+    const workspace = await readCallerWorkspace(allowed, { history: false })
     // Whose workspace this is, answered by the session rather than by a pointer the browser keeps;
     // and which shape it is, so a client that cannot read it can say so instead of half-rendering.
     // The design's revision travels with it: the next write has to say which design it began from.
@@ -167,7 +185,9 @@ export function workspaceRoutes(runtime: Runtime) {
    * as they are refused the Edit button.
    */
   routes.put('/structure', async (c) => {
-    const allowed = await requireWorkspace(c, runtime, 'board.design')
+    // `board.create` is the account-level write gate; per-board design/delete rights are checked
+    // below against each changed board's role.
+    const allowed = await requireWorkspace(c, runtime, 'board.create')
     if (allowed instanceof Response) return allowed
 
     const body = (await c.req.json().catch(() => null)) as { rev?: unknown; design?: unknown } | null
@@ -184,10 +204,30 @@ export function workspaceRoutes(runtime: Runtime) {
       return c.json({ error: 'this board has been designed since you read it', rev: current }, 409)
     }
 
+    const actor = actorFromCaller(allowed)
+    const before = await readWorkspace(allowed.db, allowed.workspaceId, { history: false })
+    const roles = await boardRolesFor(allowed.db, allowed.workspaceId, allowed.user.id, allowed.workspaceRole)
+    // A private board this caller cannot see is not part of their design document. Preserve it whole
+    // rather than treating its absence as a deletion: the caller is editing the boards they can see.
+    const hidden = new Set(before.boards.filter((board) => !roles.has(board.id)).map((board) => board.id))
+    const incomingIds = new Set(design.boards.map((board) => board.id))
+    const preserve = [...hidden].filter((id) => !incomingIds.has(id))
+    const designToWrite = preserve.length
+      ? {
+          boards: [...design.boards, ...before.boards.filter((board) => preserve.includes(board.id))],
+          flows: [...design.flows, ...before.flows.filter((flow) => preserve.includes(flow.boardId))],
+          lanes: [...design.lanes, ...before.lanes.filter((lane) => preserve.includes(lane.boardId))],
+          placements: [
+            ...design.placements,
+            ...before.placements.filter((placement) => preserve.includes(placement.boardId)),
+          ],
+        }
+      : design
+
     // The band is chosen when a board is made and is not a design change. A write that tries to
     // move an existing board between types is refused whole, before anything is written, with a
     // stable code so the client can say what happened rather than retry the same design.
-    const bandChange = findBandChange(design.boards, await readBoardBands(allowed.db, allowed.workspaceId))
+    const bandChange = findBandChange(designToWrite.boards, await readBoardBands(allowed.db, allowed.workspaceId))
     if (bandChange) {
       return c.json(
         {
@@ -199,7 +239,7 @@ export function workspaceRoutes(runtime: Runtime) {
       )
     }
 
-    const archivedChange = await archivedDesignRefusal(allowed.db, allowed.workspaceId, design)
+    const archivedChange = await archivedDesignRefusal(allowed.db, allowed.workspaceId, designToWrite)
     if (archivedChange) {
       return c.json(
         { error: archivedChange.message, code: archivedChange.code, boardId: archivedChange.boardId },
@@ -207,10 +247,36 @@ export function workspaceRoutes(runtime: Runtime) {
       )
     }
 
-    const written = await writeDesign(allowed.db, allowed.workspaceId, design, current)
+    const changes = designBoardChanges(before, designToWrite)
+    if (changes.added.size > 0 && !can(allowed.workspaceRole, 'board.create')) {
+      return c.json({ error: `a ${allowed.workspaceRole} may not create boards` }, 403)
+    }
+    for (const boardId of changes.removed) {
+      if (!(await canBoardActor(actor, boardId, 'board.delete'))) {
+        return c.json({ error: 'a board manager may not delete a board', boardId }, 403)
+      }
+    }
+    for (const boardId of changes.changed) {
+      if (!(await canBoardActor(actor, boardId, 'board.design'))) {
+        return c.json({ error: 'this role may not design that board', boardId }, 403)
+      }
+    }
+
+    const written = await writeDesign(allowed.db, allowed.workspaceId, designToWrite, current)
     if (!written) {
       return c.json({ error: 'this board has been designed since you read it', rev: await readStructureRev(allowed.db, allowed.workspaceId) }, 409)
     }
+    // A Board Creator owns the boards they make: the new board gets them as its board Administrator.
+    if (allowed.workspaceRole !== 'admin') {
+      for (const boardId of changes.added) {
+        await allowed.db.run(
+          `INSERT OR REPLACE INTO board_members (workspace_id, board_id, user_id, role, created_by)
+           VALUES (?1, ?2, ?3, 'admin', ?3)`,
+          [allowed.workspaceId, boardId, allowed.user.id],
+        )
+      }
+    }
+    const refreshedRoles = await boardRolesFor(allowed.db, allowed.workspaceId, allowed.user.id, allowed.workspaceRole)
     return c.json({
       rev: current + 1,
       boards: written.boards.length,
@@ -219,6 +285,7 @@ export function workspaceRoutes(runtime: Runtime) {
       // Placements whose card the server has not met yet: they arrive behind their item, and the
       // client sends the design again once its queue has drained.
       skipped: written.skipped,
+      boardRoles: Object.fromEntries(refreshedRoles),
     })
   })
 
@@ -249,6 +316,8 @@ export function workspaceRoutes(runtime: Runtime) {
       db: allowed.db,
       workspaceId: allowed.workspaceId,
       role: allowed.workspaceRole,
+      userId: allowed.user.id,
+      scopes: allowed.scopes,
       body,
     })
     if (!result.ok) {
@@ -275,6 +344,9 @@ export function workspaceRoutes(runtime: Runtime) {
     // somebody else's, and taking a pen on it would be a write into a workspace this request is
     // not about.
     if (await itemBelongsElsewhere(allowed.db, id, allowed.workspaceId)) return c.json({ error: 'no such item' }, 404)
+    const access = await itemAccess(allowed, id, 'item.write')
+    if (!access.visible) return c.json({ error: 'no such item' }, 404)
+    if (!access.allowed) return c.json({ error: 'you cannot edit cards on this board' }, 403)
     const sessionId = tabOf(c)
     const lock = await acquire(allowed.db, id, { userId: allowed.user.id, sessionId, name: allowed.user.name })
     if (lock.sessionId !== sessionId) return c.json({ error: 'someone else holds this card', holder: lock }, 423)
@@ -292,6 +364,9 @@ export function workspaceRoutes(runtime: Runtime) {
 
     const id = c.req.param('id')
     if (await itemBelongsElsewhere(allowed.db, id, allowed.workspaceId)) return c.json({ error: 'no such item' }, 404)
+    const access = await itemAccess(allowed, id, 'item.write')
+    if (!access.visible) return c.json({ error: 'no such item' }, 404)
+    if (!access.allowed) return c.json({ error: 'you cannot edit cards on this board' }, 403)
     const lock = await renew(allowed.db, id, tabOf(c))
     if (lock) return c.json({ lock })
 
@@ -321,6 +396,8 @@ export function workspaceRoutes(runtime: Runtime) {
   routes.get('/items/:id/log', async (c) => {
     const allowed = await requireWorkspace(c, runtime, 'board.read')
     if (allowed instanceof Response) return allowed
+    const access = await itemAccess(allowed, c.req.param('id'), 'item.read')
+    if (!access.visible) return c.json({ error: 'no such item' }, 404)
 
     const page = await readItemLog(allowed.db, c.req.param('id'), allowed.workspaceId, {
       cursor: c.req.query('cursor'),
@@ -341,6 +418,8 @@ export function workspaceRoutes(runtime: Runtime) {
     if (allowed instanceof Response) return allowed
     const boardId = c.req.param('id')
     if (!(await boardExists(allowed.db, boardId, allowed.workspaceId))) return c.json({ error: 'no such board' }, 404)
+    const refused = await boardRefusal(allowed, boardId, 'board.read')
+    if (refused) return c.json({ error: refused.error }, refused.status)
     return c.json(
       await readBoardActivity(allowed.db, boardId, allowed.workspaceId, {
         cursor: c.req.query('cursor'),
@@ -363,10 +442,18 @@ export function workspaceRoutes(runtime: Runtime) {
       : undefined
     if (typeof kind !== 'string') return c.json({ error: 'an activity event is required' }, 400)
     const action = kind === 'board.updated' ? 'board.design' : kind === 'card.deleted' ? 'item.delete' : 'item.write'
-    const allowed = await requireWorkspace(c, runtime, action)
+    const allowed = await requireWorkspace(c, runtime, 'board.read')
     if (allowed instanceof Response) return allowed
     const boardId = c.req.param('id')
     if (!(await boardExists(allowed.db, boardId, allowed.workspaceId))) return c.json({ error: 'no such board' }, 404)
+    if (allowed.scopes && !covers(allowed.scopes, action)) {
+      return c.json({ error: `this credential may not ${action}` }, 403)
+    }
+    const actor = actorFromCaller(allowed)
+    if (!(await canBoardActor(actor, boardId, 'board.read'))) return c.json({ error: 'no such board' }, 404)
+    if (!(await canBoardActor(actor, boardId, action))) {
+      return c.json({ error: 'you may not perform that action on this board' }, 403)
+    }
     if (await boardIsArchived(allowed.db, allowed.workspaceId, boardId)) {
       return c.json({ error: ARCHIVED_BOARD_MESSAGE, code: ARCHIVED_BOARD_CODE }, 409)
     }
@@ -398,6 +485,9 @@ export function workspaceRoutes(runtime: Runtime) {
     if (!before) {
       return c.json({ error: 'no such item' }, 404)
     }
+    const access = await itemAccess(allowed, id, 'item.write')
+    if (!access.visible) return c.json({ error: 'no such item' }, 404)
+    if (!access.allowed) return c.json({ error: 'you cannot move cards on this board' }, 403)
     if (await itemOnArchivedBoard(allowed.db, allowed.workspaceId, id)) {
       return c.json({ error: ARCHIVED_BOARD_MESSAGE, code: ARCHIVED_BOARD_CODE }, 409)
     }
@@ -456,12 +546,21 @@ export function workspaceRoutes(runtime: Runtime) {
         [boardId, allowed.workspaceId],
       )
       if (!board) return c.json({ error: 'no such board' }, 404)
+      const refused = await boardRefusal(allowed, boardId, 'board.read')
+      if (refused) return c.json({ error: refused.error }, refused.status)
     }
 
     const answer = await readMovements(allowed.db, boardId, allowed.workspaceId, {
       since: c.req.query('since'),
       limit: c.req.query('limit'),
     })
+    if (boardId === undefined) {
+      const actor = actorFromCaller(allowed)
+      const visibleItems = await visibleItemIds(actor)
+      const moves = answer.moves.filter((entry) => visibleItems.has(entry.itemId))
+      const blocked = answer.blocked.filter((entry) => visibleItems.has(entry.itemId))
+      return c.json({ ...answer, moves, blocked })
+    }
     return c.json(answer)
   })
 
@@ -475,13 +574,19 @@ export function workspaceRoutes(runtime: Runtime) {
     const allowed = await requireWorkspace(c, runtime, 'board.read')
     if (allowed instanceof Response) return allowed
 
+    const boardId = c.req.query('boardId')
+    if (boardId) {
+      const refused = await boardRefusal(allowed, boardId, 'board.read')
+      if (refused) return c.json({ error: refused.error }, refused.status)
+    }
     const notes = await readNotes(allowed.db, allowed.workspaceId, {
       q: c.req.query('q'),
       mentionOf: c.req.query('mention') === 'me' ? allowed.user.id : undefined,
-      boardId: c.req.query('boardId'),
+      boardId,
       limit: c.req.query('limit'),
     })
-    return c.json({ notes })
+    const visible = await visibleItemIds(actorFromCaller(allowed))
+    return c.json({ notes: notes.filter((note) => visible.has(note.itemId)) })
   })
 
   /**
@@ -501,9 +606,11 @@ export function workspaceRoutes(runtime: Runtime) {
     const asked = Number(c.req.query('since') ?? '0')
     const since = Number.isInteger(asked) && asked > 0 ? asked : 0
 
+    const actor = actorFromCaller(allowed)
+    const visible = await visibleItemIds(actor)
     // The leases ride the same poll as the changes: one request, one cursor, one picture of what is
-    // going on in this workspace.
-    const locks = await heldLocks(allowed.db)
+    // going on in this workspace. A lease on a hidden board is not part of that picture.
+    const locks = (await heldLocks(allowed.db)).filter((lock) => visible.has(lock.itemId))
 
     // A cursor older than what survives retention is answered explicitly: the client must reload
     // the workspace, because the changes between its cursor and the oldest row are gone.
@@ -515,13 +622,15 @@ export function workspaceRoutes(runtime: Runtime) {
       return c.json({ expired: true, changes: [], cursor: 0, locks })
     }
 
-    const rows = await allowed.db.all<{ id: number; item_id: string; rev: number }>(
-      // scoped by workspace_id: the change names its own workspace, so the feed is one indexed read.
-      `SELECT id, item_id, rev FROM changes
-        WHERE workspace_id = ?1 AND id > ?2
-        ORDER BY id LIMIT 50`,
-      [allowed.workspaceId, since],
-    )
+    const rows = (
+      await allowed.db.all<{ id: number; item_id: string; rev: number }>(
+        // scoped by workspace_id: the change names its own workspace, so the feed is one indexed read.
+        `SELECT id, item_id, rev FROM changes
+          WHERE workspace_id = ?1 AND id > ?2
+          ORDER BY id LIMIT 50`,
+        [allowed.workspaceId, since],
+      )
+    ).filter((row) => visible.has(row.item_id))
     if (!rows.length) return c.json({ changes: [], cursor: since, locks })
 
     // A card written twice in one page is one card that changed, at its latest revision. The feed
@@ -601,16 +710,18 @@ export function workspaceRoutes(runtime: Runtime) {
     // A conflict is a disagreement about a version, so it only exists when there is one: an item the
     // server has never seen is a creation, whatever revision the browser believes it based it on.
     // That is what lets a workspace that lived only in a browser arrive one card at a time.
-    // Content is the lease's business; arrangement is not, and never comes through here.
-    const held = await heldByOther(allowed.db, id, tabOf(c))
-    if (held) return c.json({ error: 'someone else has this card open', holder: held }, 423)
-
     const current = await readItem(allowed.db, id, allowed.workspaceId)
     // "No such item here" and "such an item, in another workspace" are different answers, and only
     // the first is a creation. The second is a refusal that says nothing about where it lives.
     if (!current && (await itemBelongsElsewhere(allowed.db, id, allowed.workspaceId))) {
       return c.json({ error: 'no such item' }, 404)
     }
+    const access = await itemAccess(allowed, id, 'item.write')
+    if (!access.visible) return c.json({ error: 'no such item' }, 404)
+    if (current && !access.allowed) return c.json({ error: 'you cannot edit cards on this board' }, 403)
+    // Content is the lease's business; arrangement is not, and never comes through here.
+    const held = await heldByOther(allowed.db, id, tabOf(c))
+    if (held) return c.json({ error: 'someone else has this card open', holder: held }, 423)
     if (await itemOnArchivedBoard(allowed.db, allowed.workspaceId, id)) {
       return c.json({ error: ARCHIVED_BOARD_MESSAGE, code: ARCHIVED_BOARD_CODE }, 409)
     }
@@ -735,6 +846,9 @@ export function workspaceRoutes(runtime: Runtime) {
   const attribution = async (c: Context<{ Bindings: object }>, mapped: boolean): Promise<Response> => {
     const allowed = await requireWorkspace(c, runtime, 'item.attribute')
     if (allowed instanceof Response) return allowed
+    const access = await itemAccess(allowed, c.req.param('itemId') ?? '', 'item.attribute')
+    if (!access.visible) return c.json({ error: 'no such item' }, 404)
+    if (!access.allowed) return c.json({ error: 'you cannot change that card on this board' }, 403)
     const caller: OpCaller = {
       db: allowed.db,
       user: allowed.user,

@@ -13,6 +13,7 @@ import { BLOB_TIMEOUT_MS, blobKey, downloadContentType, stagingBlobKey, type Blo
 import { deadline } from '../deadline'
 import { ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, itemOnArchivedBoard } from '../workspace/archived'
 import { boundedLimit, decodeCursor, encodeCursor, no, ok, type Op } from './shared'
+import { actorFromCaller, canItemActor, visibleItemIds } from '../board-access'
 
 /** The largest file a card takes: 25 MB. */
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
@@ -26,7 +27,9 @@ const FALLBACK_TYPE = 'application/octet-stream'
 export interface AttachmentCaller {
   db: Database
   workspaceId: string
-  user: { id: string }
+  user: { id: string; name?: string; email?: string; role?: string }
+  role?: string
+  workspaceRole?: string
 }
 
 /** What an upload brings: the file, and for a token the fields an importer keeps stable. */
@@ -133,6 +136,8 @@ export async function listAttachments(
   options: PageOptions = {},
 ): Promise<Op<AttachmentPage>> {
   if (!(await itemHere(caller, itemId))) return noItem()
+  const readAccess = await canItemActor(actorFromCaller(caller as never), itemId, 'item.read')
+  if (!readAccess.visible || !readAccess.allowed) return noItem()
   const limit = boundedLimit(options.limit)
   const cursor = cursorOf(options.cursor)
   const where = ['workspace_id = ?1', 'item_id = ?2']
@@ -177,21 +182,28 @@ export async function listWorkspaceAttachments(
   const limit = boundedLimit(options.limit)
   const cursor = cursorOf(options.cursor)
   const params: unknown[] = [caller.workspaceId]
-  let match = '1 = 1'
+  const visible = await visibleItemIds(actorFromCaller(caller as never))
+  const visibleMarks = [...visible].map((id) => {
+    params.push(id)
+    return `?${params.length}`
+  })
+  const visibleClause = visibleMarks.length ? `a.item_id IN (${visibleMarks.join(', ')})` : '1 = 0'
+  let match = visibleClause
   const query = options.q?.trim().toLowerCase()
   if (query) {
     params.push(query)
     const needle = `?${params.length}`
-    match = `(instr(lower(a.file_name), ${needle}) > 0
+    match = `(${visibleClause} AND (instr(lower(a.file_name), ${needle}) > 0
       OR instr(lower(coalesce(i.title, '')), ${needle}) > 0
       OR EXISTS (
         SELECT 1 FROM placements p JOIN boards b ON b.id = p.board_id AND b.workspace_id = p.workspace_id
          WHERE p.workspace_id = a.workspace_id AND p.item_id = a.item_id
            AND instr(lower(b.name), ${needle}) > 0
-      ))`
+      )))`
   }
   const joins = `FROM attachments a
     LEFT JOIN items i ON i.id = a.item_id AND i.workspace_id = a.workspace_id`
+  const totalParams = [...params]
   const cursorClauses: string[] = []
   if (cursor) {
     params.push(cursor.at, cursor.at, cursor.id)
@@ -217,7 +229,7 @@ export async function listWorkspaceAttachments(
             COALESCE(SUM(CASE WHEN ${match} THEN 1 ELSE 0 END), 0) AS matched,
             COALESCE(SUM(CASE WHEN ${match} THEN a.size ELSE 0 END), 0) AS matched_size
        ${joins} WHERE a.workspace_id = ?1`,
-    params.slice(0, query ? 2 : 1),
+    totalParams,
   )
   return ok({
     data: page.map(attachmentFrom),
@@ -244,6 +256,9 @@ export async function addAttachment(
   input: AttachmentInput,
 ): Promise<Op<{ attachment: Attachment; created: boolean }>> {
   if (!(await itemHere(caller, itemId))) return noItem()
+  const writeAccess = await canItemActor(actorFromCaller(caller as never), itemId, 'item.write')
+  if (!writeAccess.visible) return noItem()
+  if (!writeAccess.allowed) return no(403, 'role_forbidden', 'you cannot add files to cards on this board')
   if (await itemOnArchivedBoard(caller.db, caller.workspaceId, itemId)) {
     return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId })
   }
@@ -353,6 +368,8 @@ export async function addAttachment(
 export async function attachmentUrl(caller: AttachmentCaller, blobs: BlobStore, id: string): Promise<Op<{ url: string }>> {
   const row = await stored(caller, id)
   if (!row) return noAttachment()
+  const readAccess = await canItemActor(actorFromCaller(caller as never), row.item_id, 'item.read')
+  if (!readAccess.visible || !readAccess.allowed) return noAttachment()
   const url = await blobs.signedUrl(blobKey(caller.workspaceId, row.item_id, row.id), {
     fileName: row.file_name,
     // Active types are served as opaque bytes; the stored type stays in the record for the UI.
@@ -366,6 +383,9 @@ export async function attachmentUrl(caller: AttachmentCaller, blobs: BlobStore, 
 export async function removeAttachment(caller: AttachmentCaller, blobs: BlobStore, id: string): Promise<Op<{ id: string }>> {
   const row = await stored(caller, id)
   if (!row) return noAttachment()
+  const writeAccess = await canItemActor(actorFromCaller(caller as never), row.item_id, 'item.write')
+  if (!writeAccess.visible) return noAttachment()
+  if (!writeAccess.allowed) return no(403, 'role_forbidden', 'you cannot remove files from cards on this board')
   if (await itemOnArchivedBoard(caller.db, caller.workspaceId, row.item_id)) {
     return no(409, ARCHIVED_BOARD_CODE, ARCHIVED_BOARD_MESSAGE, { itemId: row.item_id })
   }

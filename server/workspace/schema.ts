@@ -90,9 +90,10 @@ export const WORKSPACE_SCHEMA = 1
  * window that is its plan. A database without it cannot store the promise, and "overdue" would
  * have nothing of its own to read — the same reason every number before it moved.
  *
- * 41 drops `workspace.auto_archive_days`: how long finished work stays on a board is the product's
- * constant now, not a workspace setting. A database that still carries the column is one this code
- * has stopped reading, which is the case the number exists to refuse — like `items.size` at 26.
+ * 41 drops `workspace.auto_archive_days`: the age is not a workspace setting. A database that still
+ * carries the column is one this code has stopped reading, which is the case the number exists to
+ * refuse — like `items.size` at 26. Automatic filing itself is gone too; finished work stays live
+ * until a person files it.
  *
  * 42 adds `item_log.via`: the token an agent or a script acted with, so a history can tell a
  * person's edit from a token's on the same card. A database without it cannot record the difference,
@@ -217,5 +218,9 @@ export const WORKSPACE_SCHEMA = 1
  * 76 adds `instance_settings.backup_dir`: the administrator's chosen backup directory. A database
  * without it cannot remember a path chosen from Backups, so it is refused rather than silently
  * resetting the directory to the default on every restart.
+ *
+ * 77 adds board-level access: `boards.access_mode` and `board_members` with the per-board role.
+ * A database without them cannot answer whether a board is private or what a person may do there,
+ * so every board-aware read would be a guess — refused at the door.
  */
-export const REQUIRED_SCHEMA = 76
+export const REQUIRED_SCHEMA = 77

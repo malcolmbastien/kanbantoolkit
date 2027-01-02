@@ -66,7 +66,7 @@ describe('what this browser should show, given the account', () => {
 
   it('adopts the account’s workspace when it has one', async () => {
     vi.stubGlobal('fetch', answers({ ...slice, schema: WORKSPACE_SCHEMA, meUserId: 'u_account' }))
-    useAuth.setState({ providers: [], user: { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' }, dev: false, loaded: true })
+    useAuth.setState({ providers: [], user: { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin' }, dev: false, loaded: true })
 
     expect(await reflectAccount('u_account')).toBe('adopted')
     expect(useStore.getState().boards.map((board) => board.id)).toEqual(['b-server'])
@@ -101,7 +101,7 @@ describe('what this browser should show, given the account', () => {
     // The race the vocabulary e2e caught: sign-in adoption is still answering when a person adds
     // a type. The answer replaces the store wholesale, so the edit has to go back on top — based
     // on the revision just read — or the debounced write sends the server's older words instead.
-    useAuth.setState({ providers: [], user: { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' }, dev: false, loaded: true })
+    useAuth.setState({ providers: [], user: { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin' }, dev: false, loaded: true })
     // A baseline adoption has happened this session, so an edit now is unacknowledged work.
     noteVocabularyRev(3)
     vi.stubGlobal(
@@ -120,7 +120,7 @@ describe('what this browser should show, given the account', () => {
   })
 
   it('re-sends a word persisted before a reload against the adopted revision', async () => {
-    const user = { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' }
+    const user = { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin' }
     useAuth.setState({ providers: [], user, dev: false, loaded: true })
     // Let the sign-in subscriber's own account read settle before this test drives one directly.
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -163,7 +163,7 @@ describe('what this browser should show, given the account', () => {
   })
 
   it('does not re-send a persisted edit the server already received before adoption', async () => {
-    const user = { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin', instanceRole: 'admin' }
+    const user = { id: 'u_account', name: 'Ada', email: 'ada@example.com', role: 'admin' }
     useAuth.setState({ providers: [], user, dev: false, loaded: true })
     // Let the sign-in subscriber's own account read settle before this test drives one directly.
     await new Promise((resolve) => setTimeout(resolve, 0))

@@ -18,20 +18,29 @@ describe('what the interface may offer', () => {
     expect(may(undefined, 'board.design')).toBe(true)
   })
 
-  it('answers a Viewer with reading and commenting only', () => {
+  it('answers a Board Reader with reading only, no comments', () => {
     expect(may('viewer', 'board.read')).toBe(true)
-    expect(may('viewer', 'item.comment')).toBe(true)
+    expect(may('viewer', 'item.comment')).toBe(false)
     expect(may('viewer', 'item.write')).toBe(false)
     expect(may('viewer', 'item.move')).toBe(false)
     expect(may('viewer', 'board.design')).toBe(false)
     expect(may('viewer', 'workspace.members')).toBe(false)
   })
 
-  it('answers an Editor with the work, not the board', () => {
+  it('answers a Board Creator with the work, not the board by default', () => {
     expect(may('editor', 'item.write')).toBe(true)
     expect(may('editor', 'item.move')).toBe(true)
+    expect(may('editor', 'board.create')).toBe(true)
     expect(may('editor', 'board.design')).toBe(false)
     expect(may('editor', 'workspace.delete')).toBe(false)
+  })
+
+  it('lets a resolved board role decide a board action', () => {
+    expect(may('editor', 'board.design', 'manager')).toBe(true)
+    expect(may('editor', 'board.access', 'manager')).toBe(false)
+    expect(may('editor', 'item.write', 'reader')).toBe(false)
+    expect(may('editor', 'item.comment', 'reader')).toBe(false)
+    expect(may('viewer', 'item.comment', 'reader')).toBe(false)
   })
 
   it('answers an Administrator with everything', () => {

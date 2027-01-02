@@ -22,6 +22,7 @@ import {
   vocabularyPeriodsKnown,
 } from './validate'
 import { writeVocabulary } from './write'
+import { boardRolesFor } from '../board-access'
 
 export const VOCABULARY_ACTIONS: Record<string, Action> = {
   issueTypes: 'board.settings',
@@ -107,6 +108,7 @@ export async function writeVocabularyDocument(input: {
   db: Database
   workspaceId: string
   role: Role
+  userId?: string
   scopes?: Scope[]
   body: unknown
 }): Promise<VocabularyWriteResult> {
@@ -199,8 +201,16 @@ export async function writeVocabularyDocument(input: {
     }
   }
 
-  const editable = (list: string) => can(input.role, VOCABULARY_ACTIONS[list])
-  if (![...new Set(Object.values(VOCABULARY_ACTIONS))].some((action) => can(input.role, action))) {
+  // A Board Creator who is Manager or Administrator on at least one board may manage that board's
+  // card-type vocabulary without full account Admin access.
+  let managesBoard = false
+  if (input.role === 'editor' && input.userId) {
+    const roles = await boardRolesFor(input.db, input.workspaceId, input.userId, input.role)
+    managesBoard = [...roles.values()].some((role) => role === 'manager' || role === 'admin')
+  }
+  const editable = (list: string) =>
+    (list === 'issueTypes' && managesBoard) || can(input.role, VOCABULARY_ACTIONS[list])
+  if (![...new Set(Object.values(VOCABULARY_ACTIONS))].some((action) => can(input.role, action)) && !managesBoard) {
     return {
       ok: false,
       failure: {

@@ -1,4 +1,4 @@
-import { ROLES } from '@/domain/roles'
+import { ROLES } from '@/domain/roleCatalog'
 import type { Role } from '@/domain/roles'
 import { cn } from '@/lib/utils'
 

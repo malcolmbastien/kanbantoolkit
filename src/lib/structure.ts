@@ -100,8 +100,9 @@ async function send(rev: number): Promise<void> {
     }
     if (!response.ok) return
 
-    const body = (await response.json()) as { rev: number; skipped?: number }
+    const body = (await response.json()) as { rev: number; skipped?: number; boardRoles?: Record<string, string> }
     useStructure.setState({ rev: body.rev })
+    if (body.boardRoles) useStore.getState().setBoardRoles(body.boardRoles as never)
     // A placement the server skipped was one for a card it had not met yet. The design was accepted
     // without it, so what was sent is *not* what this browser holds: the next attempt carries it
     // again, and the card arriving is what makes there be a next attempt.

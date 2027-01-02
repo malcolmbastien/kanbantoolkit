@@ -5,31 +5,23 @@
  */
 
 import { cardsFlows, discoveryFlow, initiativesFlow } from '../../src/domain/flows'
-import { boardFromRow, readWorkspace } from '../workspace/read'
 import { boardView, boundedLimit, compactItem, decodeCursor, no, ok, pageOf, tree, type Op, type OpCaller } from './shared'
+import { readCallerWorkspace } from '../board-access'
 
 /** Who is acting: resolved from a bearer token, never from a request body. */
 export async function listBoards(caller: OpCaller, input: { limit?: unknown; cursor?: string } = {}): Promise<Op<{ data: ReturnType<typeof boardView>[]; nextCursor: string | null }>> {
   const limit = boundedLimit(input.limit)
   const cursor = decodeCursor(input.cursor)
-  const params: unknown[] = [caller.workspaceId]
-  let where = 'workspace_id = ?1'
-  if (cursor) {
-    params.push(cursor)
-    where += ` AND id > ?${params.length}`
-  }
-  params.push(limit + 1)
-  const rows = await caller.db.all<Record<string, unknown> & { id: string }>(
-    // scoped by its workspace_id: the WHERE always starts with it, and the cursor narrows within it.
-    `SELECT * FROM boards WHERE ${where} ORDER BY id LIMIT ?${params.length}`,
-    params,
-  )
-  return ok(pageOf(rows.map((row) => boardView(boardFromRow(row))), limit))
+  const state = await readCallerWorkspace(caller, { history: false })
+  const visible = state.boards
+    .filter((board) => !cursor || board.id > cursor)
+    .sort((a, b) => a.id.localeCompare(b.id))
+  return ok(pageOf(visible.map((board) => boardView(board)), limit))
 }
 
 export async function getBoard(caller: OpCaller, boardId: string) {
   // A board reading is cards and columns: no card's history is part of the answer.
-  const state = await readWorkspace(caller.db, caller.workspaceId, { history: false })
+  const state = await readCallerWorkspace(caller, { history: false })
   const board = state.boards.find((b) => b.id === boardId)
   if (!board) return no(404, 'not_found', 'no such board')
 

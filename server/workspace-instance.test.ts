@@ -95,40 +95,19 @@ describe('one instance, one workspace', () => {
     expect(refused.status).toBe(401)
   })
 
-  it('re-opens a deleted workspace when an administrator arrives, under the install’s name', async () => {
+  it('does not revive a deleted workspace with an instance-admin bypass', async () => {
     const { db, signIn } = await world({ WORKSPACE_NAME: 'Team Atlas' })
     const ada = await signIn('ada@example.com')
 
-    // What a deletion leaves behind: no workspace, no memberships — and the deployment's
-    // administrator still administering it, which is what makes it recoverable.
     await db.run('DELETE FROM workspace_members')
     await db.run('DELETE FROM workspace')
     await db.run('DELETE FROM workspaces')
     expect(await db.get('SELECT 1 AS seen FROM workspaces')).toBeUndefined()
 
+    // No instance-role axis revives it; an account with no workspace stays without one.
     await signIn('ada@example.com')
-    const workspace = await db.get<{ name: string }>("SELECT name FROM workspaces WHERE id = 'workspace'")
-    expect(workspace?.name).toBe('Team Atlas')
-    const seat = await db.get<{ role: string }>(
-      "SELECT role FROM workspace_members WHERE workspace_id = 'workspace' AND user_id = ?1",
-      [ada.id],
-    )
-    expect(seat?.role).toBe('admin')
-  })
-
-  it('does not re-open a workspace for a plain member', async () => {
-    const { db, signIn } = await world()
-    await signIn('ada@example.com')
-    const grace = await signIn('grace@example.com')
-
-    await db.run('DELETE FROM workspace_members')
-    await db.run('DELETE FROM workspace')
-    await db.run('DELETE FROM workspaces')
-
-    await signIn('grace@example.com')
     expect(await db.get('SELECT 1 AS seen FROM workspaces')).toBeUndefined()
-    const seat = await db.get('SELECT 1 AS seen FROM workspace_members WHERE user_id = ?1', [grace.id])
-    expect(seat).toBeUndefined()
+    expect(await db.get('SELECT 1 AS seen FROM workspace_members WHERE user_id = ?1', [ada.id])).toBeUndefined()
   })
 
   it('keeps a name a person chose, even when the instance’s first person arrives again', async () => {

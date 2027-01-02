@@ -10,6 +10,7 @@ import type { Database } from '../db'
 import { itemFromRow } from '../workspace/read'
 import { readVocabulary } from '../workspace/vocabulary'
 import { boundedLimit, decodeCursor, encodeCursor, ok, pageOf, type Op, type OpCaller } from './shared'
+import { accessibleBoardIds, actorFromCaller } from '../board-access'
 
 interface PageOptions {
   limit?: unknown
@@ -19,13 +20,24 @@ interface PageOptions {
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 const maybeText = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
-/** The graph slice for one page of objectives: only the initiatives and work below them. */
+/**
+ * The graph slice for one page of objectives: only the initiatives and work below them, and only
+ * placements on boards this caller can see.
+ */
 async function objectiveGraph(
   db: Database,
   workspaceId: string,
   objectiveIds: string[],
+  boardIds: string[],
 ): Promise<{ edges: Edge[]; items: Item[]; placements: Placement[]; lanes: Lane[] }> {
   const roots = JSON.stringify(objectiveIds)
+  const boardParams = [...boardIds]
+  const marks = (offset: number) => {
+    const list = boardIds.map((_, index) => `?${index + offset}`).join(', ')
+    return list ? `IN (${list})` : 'IN (SELECT NULL WHERE 0)'
+  }
+  const visibleBoard = marks(3)
+  const visibleBoardAt2 = marks(2)
   const closure = `WITH RECURSIVE
     roots(id) AS (SELECT value FROM json_each(?2)),
     attributed(id) AS (
@@ -50,20 +62,27 @@ async function objectiveGraph(
     ),
     db.all<Record<string, unknown>>(
       `${closure}
-       SELECT i.* FROM items i JOIN closure c ON c.id = i.id WHERE i.workspace_id = ?1`,
-      [workspaceId, roots],
+       SELECT i.* FROM items i JOIN closure c ON c.id = i.id WHERE i.workspace_id = ?1
+         AND (
+           NOT EXISTS (SELECT 1 FROM placements anyp WHERE anyp.workspace_id = i.workspace_id AND anyp.item_id = i.id)
+           OR EXISTS (
+             SELECT 1 FROM placements vp WHERE vp.workspace_id = i.workspace_id AND vp.item_id = i.id
+               AND vp.board_id ${visibleBoard}
+           )
+         )`,
+      [workspaceId, roots, ...boardParams],
     ),
     db.all<Record<string, unknown>>(
       `${closure}
        SELECT p.id, p.board_id, p.item_id, p.lane_id, p.lane_entered_at, p.rank -- scoped by its workspace_id in the WHERE below
          FROM placements p JOIN closure c ON c.id = p.item_id
-        WHERE p.workspace_id = ?1 ORDER BY p.id`,
-      [workspaceId, roots],
+        WHERE p.workspace_id = ?1 AND p.board_id ${visibleBoard} ORDER BY p.id`,
+      [workspaceId, roots, ...boardParams],
     ),
     db.all<Record<string, unknown>>(
       `SELECT id, board_id, parent_id, position, name, flow_id, stage
-         FROM lanes WHERE workspace_id = ?1 ORDER BY id`,
-      [workspaceId],
+         FROM lanes WHERE workspace_id = ?1 AND board_id ${visibleBoardAt2} ORDER BY id`,
+      [workspaceId, ...boardParams],
     ),
   ])
   return {
@@ -118,6 +137,7 @@ export async function listObjectives(
   if (page.length === 0) return ok({ data: [], nextCursor })
 
   const ids = page.map((row) => text(row.id))
+  const boardIds = await accessibleBoardIds(actorFromCaller(caller))
   const [keyResults, graph] = await Promise.all([
     caller.db.all<{ id: string; objective_id: string; title: string }>(
       // scoped by its workspace_id in the WHERE below
@@ -126,7 +146,7 @@ export async function listObjectives(
         ORDER BY id`,
       [caller.workspaceId, JSON.stringify(ids)],
     ),
-    objectiveGraph(caller.db, caller.workspaceId, ids),
+    objectiveGraph(caller.db, caller.workspaceId, ids, boardIds),
   ])
   const krsByObjective = new Map<string, KeyResult[]>()
   for (const row of keyResults) {

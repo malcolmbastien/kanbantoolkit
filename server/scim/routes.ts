@@ -23,7 +23,7 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import type { Role } from '../../src/domain/roles'
-import { requireInstanceAdmin } from '../access'
+import { requireAccountAdmin } from '../access'
 import { statement } from '../audit'
 import { randomToken } from '../auth/oauth'
 import { WORKSPACE_ID } from '../auth/session'
@@ -425,7 +425,6 @@ export function scimRoutes(runtime: Runtime) {
         params: [id, read.name, read.userName.toLowerCase(), active ? 'active' : 'inactive', read.externalId ?? null, at, at],
       },
       // The door: a provisioned person may sign in to this instance…
-      { sql: "INSERT INTO instance_members (user_id, role) VALUES (?1, 'member')", params: [id] },
       // …and the seat the token carries. Never an instance administrator: that is not a directory's.
       {
         sql: 'INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?1, ?2, ?3)',
@@ -809,13 +808,13 @@ export function scimAdminRoutes(runtime: Runtime) {
   const routes = new Hono<{ Bindings: object }>()
 
   routes.get('/tokens', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
     return c.json({ tokens: (await scimTokensOf(caller.db)).map(publicScimToken) })
   })
 
   routes.post('/tokens', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
 
     const body = (await c.req.json().catch(() => null)) as { name?: unknown; defaultRole?: unknown } | null
@@ -841,7 +840,7 @@ export function scimAdminRoutes(runtime: Runtime) {
   })
 
   routes.delete('/tokens/:id', async (c) => {
-    const caller = await requireInstanceAdmin(c, runtime)
+    const caller = await requireAccountAdmin(c, runtime)
     if (caller instanceof Response) return caller
     const id = c.req.param('id') ?? ''
     const applied = await commitGuarded(caller.db, revokeScimTokenStatement(id), [

@@ -29,6 +29,8 @@ import type { Item, Stage } from '../src/domain/types'
 import type { InboxRow } from '../src/domain/inbox'
 import type { WebhookEventType } from '../src/domain/webhooks'
 import { readItemsByIds } from './workspace/read'
+import { effectiveRole } from './grants'
+import { actorFromCaller, canItemActor, visibleItemIds, type BoardActor } from './board-access'
 
 type Row = Record<string, unknown>
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
@@ -195,10 +197,29 @@ export async function readInbox(
   db: Database,
   workspaceId: string,
   userId: string,
-  options: { limit?: unknown } = {},
+  options: { limit?: unknown; actor?: BoardActor } = {},
 ): Promise<InboxPage> {
   const cursor = await readCursor(db, workspaceId, userId)
   const limit = pageSize(options.limit)
+  const accountRole =
+    options.actor?.accountRole ?? (await effectiveRole(db, userId, workspaceId))?.role ?? 'viewer'
+  const visible = await visibleItemIds({ db, workspaceId, userId, accountRole })
+  const visibleIds = [...visible]
+  // The marks are assigned after the four fixed slots: workspace, user, cursor/limit.
+  const eventParams: unknown[] = [workspaceId, userId]
+  const eventMarks = visibleIds.map((id) => {
+    eventParams.push(id)
+    return `?${eventParams.length}`
+  })
+  const visibleClause = eventMarks.length ? `e.item_id IN (${eventMarks.join(', ')})` : '1 = 0'
+  eventParams.push(limit)
+  const limitMark = `?${eventParams.length}`
+  const unreadParams: unknown[] = [workspaceId, userId, cursor]
+  const unreadMarks = visibleIds.map((id) => {
+    unreadParams.push(id)
+    return `?${unreadParams.length}`
+  })
+  const unreadClause = unreadMarks.length ? `e.item_id IN (${unreadMarks.join(', ')})` : '1 = 0'
 
   const events = await db.all<Row>(
     `SELECT e.id AS id, e.seq AS seq, e.type AS type, e.payload AS payload,
@@ -209,6 +230,7 @@ export async function readInbox(
        LEFT JOIN inbox_targets t
          ON t.workspace_id = e.workspace_id AND t.event_id = e.id AND t.user_id = ?2
       WHERE e.workspace_id = ?1
+        AND ${visibleClause}
         AND (e.actor_id IS NULL OR e.actor_id <> ?2)
         AND (
           t.user_id IS NOT NULL
@@ -219,14 +241,15 @@ export async function readInbox(
           )
         )
       ORDER BY e.seq DESC
-      LIMIT ?3`,
-    [workspaceId, userId, limit],
+      LIMIT ${limitMark}`,
+    eventParams,
   )
 
   const unreadRow = await db.get<Row>(
     `SELECT COUNT(*) AS n FROM outbound_events e
        JOIN items i ON i.id = e.item_id AND i.workspace_id = e.workspace_id
       WHERE e.workspace_id = ?1 AND e.seq > ?3
+        AND ${unreadClause}
         AND (e.actor_id IS NULL OR e.actor_id <> ?2)
         AND (
           EXISTS (
@@ -239,7 +262,7 @@ export async function readInbox(
                AND w.user_id = ?2 AND e.seq > w.since_seq
           )
         )`,
-    [workspaceId, userId, cursor],
+    unreadParams,
   )
   const unread = unreadRow ? number(unreadRow.n) : 0
 
@@ -393,7 +416,9 @@ export function watchRoutes(runtime: Runtime) {
   routes.get('/watches', async (c) => {
     const allowed = await requireWorkspace(c, runtime, 'board.read')
     if (allowed instanceof Response) return allowed
-    return c.json({ itemIds: await readWatches(allowed.db, allowed.workspaceId, allowed.user.id) })
+    const visible = await visibleItemIds(actorFromCaller(allowed))
+    const itemIds = (await readWatches(allowed.db, allowed.workspaceId, allowed.user.id)).filter((id) => visible.has(id))
+    return c.json({ itemIds })
   })
 
   /** Whether this person watches one item. The card's controls read this where they need one. */
@@ -402,6 +427,8 @@ export function watchRoutes(runtime: Runtime) {
     if (allowed instanceof Response) return allowed
     const itemId = c.req.param('id')
     if (!(await exists(allowed.db, itemId, allowed.workspaceId))) return c.json({ error: 'no such item' }, 404)
+    const access = await canItemActor(actorFromCaller(allowed), itemId, 'item.read')
+    if (!access.visible) return c.json({ error: 'no such item' }, 404)
     return c.json({ itemId, watching: await isWatching(allowed.db, allowed.workspaceId, allowed.user.id, itemId) })
   })
 
@@ -414,6 +441,8 @@ export function watchRoutes(runtime: Runtime) {
     if (allowed instanceof Response) return allowed
     const itemId = c.req.param('id')
     if (!(await exists(allowed.db, itemId, allowed.workspaceId))) return c.json({ error: 'no such item' }, 404)
+    const access = await canItemActor(actorFromCaller(allowed), itemId, 'item.read')
+    if (!access.visible) return c.json({ error: 'no such item' }, 404)
     await watchItem(allowed.db, allowed.workspaceId, allowed.user.id, itemId)
     return c.json({ itemId, watching: true })
   })
@@ -424,6 +453,8 @@ export function watchRoutes(runtime: Runtime) {
     if (allowed instanceof Response) return allowed
     const itemId = c.req.param('id')
     if (!(await exists(allowed.db, itemId, allowed.workspaceId))) return c.json({ error: 'no such item' }, 404)
+    const access = await canItemActor(actorFromCaller(allowed), itemId, 'item.read')
+    if (!access.visible) return c.json({ error: 'no such item' }, 404)
     await unwatchItem(allowed.db, allowed.workspaceId, allowed.user.id, itemId)
     return c.json({ itemId, watching: false })
   })
@@ -432,7 +463,7 @@ export function watchRoutes(runtime: Runtime) {
   routes.get('/inbox', async (c) => {
     const allowed = await requireWorkspace(c, runtime, 'board.read')
     if (allowed instanceof Response) return allowed
-    const page = await readInbox(allowed.db, allowed.workspaceId, allowed.user.id, { limit: c.req.query('limit') })
+    const page = await readInbox(allowed.db, allowed.workspaceId, allowed.user.id, { limit: c.req.query('limit'), actor: actorFromCaller(allowed) })
     return c.json(page)
   })
 

@@ -93,8 +93,11 @@ async function world(wrap?: (db: Database) => Database) {
     if (response.status !== 200) throw new Error(`sign-in refused for ${email}: ${response.status}`)
     const person = (await db.get<{ id: string }>('SELECT id FROM users WHERE email = ?1', [email]))!
     if (role === 'instance') {
-      await db.run("UPDATE instance_members SET role = 'admin' WHERE user_id = ?1", [person.id])
-      await db.run('DELETE FROM workspace_members WHERE user_id = ?1', [person.id])
+      await db.run(
+        `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('workspace', ?1, 'admin')
+         ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = 'admin'`,
+        [person.id],
+      )
     } else {
       await db.run(
         `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('workspace', ?1, ?2)
@@ -245,7 +248,7 @@ describe('a token is a credential with a ceiling', () => {
       body: JSON.stringify({ baseRev: 2, item: { id: 'i-1', title: 'Again', typeId: 't-card', createdAt: 0 } }),
     })
     expect(after.status).toBe(403)
-    expect(((await after.json()) as { error: string }).error).toBe('a viewer may not item.write')
+    expect(((await after.json()) as { error: string }).error).toMatch(/item\.(comment|write)/)
   })
 
   it('rolls a minted token back when its audit row fails, and lets the mint retry', async () => {
@@ -325,15 +328,23 @@ describe('a token is a credential with a ceiling', () => {
     expect(body.scopes).toEqual(['items:write'])
     expect(body.error).toContain('may not hold items:write')
 
-    // Reading, and commenting, are theirs.
+    // Reading is theirs; commenting is not — Board Readers are strictly read-only.
     expect(
       (
         await viewer.call('/api/tokens', {
           method: 'POST',
-          body: JSON.stringify({ name: 'reader', scopes: ['boards:read', 'items:read', 'items:comment'] }),
+          body: JSON.stringify({ name: 'reader', scopes: ['boards:read', 'items:read'] }),
         })
       ).status,
     ).toBe(201)
+    expect(
+      (
+        await viewer.call('/api/tokens', {
+          method: 'POST',
+          body: JSON.stringify({ name: 'commenter', scopes: ['items:comment'] }),
+        })
+      ).status,
+    ).toBe(422)
 
     // A scope this server does not know is a refusal, not a stored string.
     expect(

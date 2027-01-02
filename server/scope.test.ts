@@ -152,19 +152,13 @@ describe('the seal, at the door', () => {
     expect((await as(ada.cookie)('/api/workspace')).status).toBe(200)
   })
 
-  it('lets an instance administrator enter a workspace they are not on', async () => {
+  it('has no instance-admin bypass once the workspace membership is gone', async () => {
     const { db, dev, as } = await world()
     const ada = await dev('ada@example.com')
-    // The administrator, with no membership row at all: repairing a team you are not on is the
-    // reason the two axes are separate.
     await db.run("DELETE FROM workspace_members WHERE user_id = (SELECT id FROM users WHERE email = 'ada@example.com')")
 
-    const read = await as(ada.cookie)('/api/workspace')
-    expect(read.status).toBe(200)
-    expect(((await read.json()) as { boards: unknown[] }).boards).toEqual([])
-
-    // …and may administer it: the members list is a `workspace.members` action.
-    expect((await as(ada.cookie)('/api/admin/workspace')).status).toBe(200)
+    expect((await as(ada.cookie)('/api/workspace')).status).toBe(404)
+    expect((await as(ada.cookie)('/api/admin/workspace')).status).toBe(404)
   })
 
   it('takes effect on the next request when a member is removed', async () => {

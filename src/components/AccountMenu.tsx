@@ -93,6 +93,9 @@ export function AccountMenu() {
   }
 
   const initial = auth.user?.name.trim().charAt(0).toUpperCase()
+  const roleLabel = auth.user
+    ? ({ viewer: 'Board Reader', editor: 'Board Creator', admin: 'Admin' } as Record<string, string>)[auth.user.role] ?? auth.user.role
+    : ''
 
   /** The menu's rows, said once for the popover and the sheet. */
   const actions: Array<{ key: string; icon: ReactNode; label: string; run: () => void; disabled?: boolean } | { key: string; href: string; icon: ReactNode; label: string }> = auth.user
@@ -117,7 +120,7 @@ export function AccountMenu() {
         },
         // Admin is the instance's own administration, so it is offered only to the people who have
         // it. The server checks again; this is the courtesy, not the rule.
-        ...(auth.user.instanceRole === 'admin' || auth.user.role === 'admin'
+        ...(auth.user.role === 'admin'
           ? [
               {
                 key: 'admin',
@@ -206,7 +209,7 @@ export function AccountMenu() {
               <div className="px-4 pb-2 pt-2">
                 <p className="truncate text-body font-medium text-slate-900">{auth.user.name}</p>
                 <p className="truncate text-meta text-slate-600">{auth.user.email}</p>
-                <p className="mt-1 text-micro uppercase tracking-wide text-slate-600">{auth.user.role}</p>
+                <p className="mt-1 text-micro uppercase tracking-wide text-slate-600">{roleLabel}</p>
               </div>
             )
           }
@@ -259,7 +262,7 @@ export function AccountMenu() {
             ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
             : 'border-slate-200 bg-surface text-slate-600 hover:text-slate-900',
         )}
-        title={auth.user ? `${auth.user.email} — ${auth.user.role}` : 'Sign in'}
+        title={auth.user ? `${auth.user.email} — ${roleLabel}` : 'Sign in'}
       >
         {auth.user?.avatarUrl ? (
           <img
@@ -284,7 +287,7 @@ export function AccountMenu() {
               <div className="px-1.5 pb-2">
                 <p className="truncate text-body font-medium text-slate-900">{auth.user.name}</p>
                 <p className="truncate text-meta text-slate-500">{auth.user.email}</p>
-                <p className="mt-1 text-micro uppercase tracking-wide text-slate-400">{auth.user.role}</p>
+                <p className="mt-1 text-micro uppercase tracking-wide text-slate-400">{roleLabel}</p>
               </div>
               {actions.map((action) =>
                 'href' in action ? (

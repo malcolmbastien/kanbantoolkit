@@ -158,7 +158,9 @@ description, the template a board design can be saved as, and — on a **team** 
 enforcement; a **program** board makes no cards flow of its own, so its General tab omits WIP
 enforcement and each linked cards workflow follows its owning board’s policy; **Cards** its
 card types and the type new cards default to; **Initiatives** this board’s own initiative
-categories; **Tags** its tags; **Boards** the workflows a program reads beneath it; and **Export**,
+categories; **Tags** its tags; **Boards** the workflows a program reads beneath it; **Access**, shown to an
+account Admin or that board’s Administrator, chooses workspace-visible or private visibility and
+each person’s board role (No Access, Reader, User, Manager or Administrator); and **Export**,
 its own rarely used tab on a team board, writes the board’s cards as a CSV table. A type, category or tag takes its colour from a named
 set of eighteen presets — Sky, Violet, Rose, Amber, Emerald, Slate, Indigo, Teal, Pink, Lime, Orange,
 Cyan, Red, Yellow, Green, Blue, Purple and Fuchsia — rather than a colour wheel; a workflow header
@@ -1055,8 +1057,12 @@ its own relationship write, so the choice survives a reload and reaches every de
 renamed on one machine is renamed on every machine; a template made on one is there at the next
 reload; a category or label renamed on one machine renames everywhere.
 
-Which of those a person may change is a role, and it is checked list by list: an administrator for
-card types, `board.design` for board categories and labels, `template.manage` for templates,
+The two permission layers are the account role — **Admin**, **Board Creator** or **Board Reader** —
+and the per-board role — **No Access**, **Reader**, **User**, **Manager** or **Administrator**.
+Board Readers are read-only everywhere and cannot comment. Board Creators may create boards and
+manage boards they create; account Admins administer the account and every board. Which vocabulary
+a person may change is checked list by list: a board manager or administrator for a board’s card
+types, `board.design` for board categories and labels, `template.manage` for templates,
 `objective.write` for objectives and key results and
 for showing a portfolio objective's direct map and remove controls, and `item.attribute` for
 changing the attribution itself. A

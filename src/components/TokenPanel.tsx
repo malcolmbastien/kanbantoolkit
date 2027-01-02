@@ -37,13 +37,11 @@ const EXPIRIES: Array<{ label: string; days: number | null }> = [
 export function TokenPanel({
   userId,
   role,
-  instanceRole,
 }: {
   /** Whose tokens: absent for your own, a person's id when an administrator is looking. */
   userId?: string
   /** The owner's role — what the scope boxes may offer, and what the server checks at mint. */
   role?: string
-  instanceRole?: string
 }) {
   const [tokens, setTokens] = useState<TokenInfo[]>([])
   const [creating, setCreating] = useState(false)
@@ -67,7 +65,7 @@ export function TokenPanel({
     }
   }, [userId])
 
-  const choices = scopeChoices(role, instanceRole)
+  const choices = scopeChoices(role)
   const offered = SCOPE_ORDER.filter((scope) => choices.includes(scope))
 
   const toggle = (scope: Scope) =>

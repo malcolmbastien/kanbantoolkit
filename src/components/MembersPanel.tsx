@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useStore } from '@/store'
+import { ROLES } from '@/domain/roleCatalog'
 import { RoleSelect } from './RoleSelect'
 import { cn } from '@/lib/utils'
 
@@ -76,7 +77,7 @@ export function MembersPanel() {
       const body = (await response.json().catch(() => null)) as { error?: string } | null
       return setMessage({ tone: 'bad', text: body?.error ?? 'That could not be changed.' })
     }
-    setMessage({ tone: 'ok', text: `${member.name} is now a ${next}. It applies to their next request.` })
+    setMessage({ tone: 'ok', text: `${member.name} is now ${ROLES.find((entry) => entry.id === next)?.label ?? next}. It applies to their next request.` })
     await load()
   }
 

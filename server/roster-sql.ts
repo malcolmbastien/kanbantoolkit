@@ -7,29 +7,6 @@
  * SQL identifiers or bound placeholders supplied by the caller, never user input text.
  */
 
-/** Whether this user is currently an active instance administrator. */
-export function isActiveInstanceAdmin(userId: string): string {
-  return `EXISTS (
-    SELECT 1 FROM instance_members im
-      JOIN users iu ON iu.id = im.user_id AND iu.status = 'active'
-     WHERE im.user_id = ${userId} AND im.role = 'admin'
-  )`
-}
-
-/** Whether an active instance administrator other than `userId` exists. */
-function otherInstanceAdmin(userId: string): string {
-  return `EXISTS (
-    SELECT 1 FROM instance_members im
-      JOIN users iu ON iu.id = im.user_id AND iu.status = 'active'
-     WHERE im.role = 'admin' AND im.user_id <> ${userId}
-  )`
-}
-
-/** Removing a direct or instance-level admin from this user preserves an active instance admin. */
-export function canRemoveInstanceAdmin(userId: string): string {
-  return `(NOT ${isActiveInstanceAdmin(userId)} OR ${otherInstanceAdmin(userId)})`
-}
-
 function workspaceAdminMembership(userIdExpr: string, workspaceId: string, excludeGroupId?: string): string {
   const notGroup = excludeGroupId ? `AND g.id <> ${excludeGroupId}` : ''
   return `(
@@ -105,18 +82,9 @@ export function otherWorkspaceAdminWithoutGroupMember(
   )`
 }
 
-/** Both user-level invariants for deactivation, erasure or deletion of an account. */
+/** The account-level invariant for deactivation, erasure or deletion of an account. */
 export function canRemoveAdminOnUser(workspaceId: string, userId: string): string {
-  return `${canRemoveInstanceAdmin(userId)} AND ${canRemoveWorkspaceAdmin(workspaceId, userId)}`
-}
-
-/** A guarded batch fails when no active instance administrator remains. */
-export function instanceAdminMissing(): string {
-  return `NOT EXISTS (
-    SELECT 1 FROM instance_members im
-      JOIN users iu ON iu.id = im.user_id AND iu.status = 'active'
-     WHERE im.role = 'admin'
-  )`
+  return canRemoveWorkspaceAdmin(workspaceId, userId)
 }
 
 /** A guarded batch fails when no active workspace administrator remains. */

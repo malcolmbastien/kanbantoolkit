@@ -38,10 +38,8 @@ export interface AuthUser {
   email: string
   /** The person's picture, when they have one. */
   avatarUrl?: string
-  /** What they may do in this workspace: viewer | editor | admin. */
+  /** The account role: `viewer` (Board Reader), `editor` (Board Creator) or `admin` (Admin). */
   role: string
-  /** Whether they may sign in here at all: admin | member. */
-  instanceRole: string
 }
 
 // The one workspace this instance serves. It is a row like every other entity, named at
@@ -49,10 +47,8 @@ export interface AuthUser {
 export const WORKSPACE_ID = 'workspace'
 
 const USER_QUERY = `SELECT u.id, u.name, u.email, u.avatar_url AS avatarUrl,
-    COALESCE(w.role, 'viewer') AS role,
-    COALESCE(i.role, 'member') AS instanceRole
+    COALESCE(w.role, 'viewer') AS role
   FROM users u
-  LEFT JOIN instance_members i ON i.user_id = u.id
   LEFT JOIN workspace_members w ON w.user_id = u.id AND w.workspace_id = ?2
   WHERE u.id = ?1 AND u.status = 'active'`
 

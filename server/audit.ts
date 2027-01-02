@@ -68,6 +68,7 @@ export type AuditAction =
   | 'workspace.role'
   | 'workspace.member.remove'
   | 'workspace.invite'
+  | 'board.access'
   // Outbound webhooks: the endpoint's life, and a test somebody asked for. A secret is never in
   // the data — an audit trail that could be replayed is not an audit trail.
   | 'webhook.create'

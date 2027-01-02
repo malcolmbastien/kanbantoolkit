@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, Network } from 'lucide-react'
-import { ROLES } from '@/domain/roles'
+import { ROLES } from '@/domain/roleCatalog'
 import { mintScim, revokeScim, scimTokens, type ScimToken } from '@/lib/scim'
 import { cn } from '@/lib/utils'
 
@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 
 const when = (value: string | null) => (value ? new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never')
 
-const ROLE_LABEL: Record<string, string> = { viewer: 'Viewer', editor: 'Editor', admin: 'Workspace administrator' }
+const ROLE_LABEL: Record<string, string> = { viewer: 'Board Reader', editor: 'Board Creator', admin: 'Admin' }
 
 export function ScimPanel() {
   const [tokens, setTokens] = useState<ScimToken[]>([])
@@ -133,7 +133,7 @@ export function ScimPanel() {
         {error && <p className="w-full text-meta font-medium text-rose-700">{error}</p>}
         <p className="w-full text-micro text-slate-600">
           A SCIM token can provision people and membership. It cannot read a board, and it can never make anybody an
-          administrator of the deployment — only of this workspace, if you choose that above.
+          account Admin — only of this workspace, if you choose that above.
         </p>
       </div>
 

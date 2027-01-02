@@ -217,13 +217,10 @@ describe('signing in', () => {
     const session = await request('/api/auth/session', { headers: { cookie: `fl_session=${token}` } })
     const body = (await session.json()) as {
       user: { email: string; name: string }
-      instanceRole: string
       workspaces: Array<{ id: string; role: string }>
     }
     expect(body.user.email).toBe('ada@example.com')
     expect(body.user.name).toBe('Ada')
-    // The payload says what the interface may show, on both axes. The server decides separately.
-    expect(body.instanceRole).toBe('admin')
     expect(body.workspaces).toEqual([{ id: 'workspace', role: 'admin' }])
   })
 
@@ -444,8 +441,7 @@ describe('the two axes', () => {
       })
     }
 
-    // Exactly one administrator on each axis, and it is the same person.
-    expect(await db.all("SELECT user_id FROM instance_members WHERE role = 'admin'")).toHaveLength(1)
+    // Exactly one account Admin, and it is the first person.
     expect(await db.all("SELECT user_id FROM workspace_members WHERE role = 'admin'")).toHaveLength(1)
 
     const second = await db.get<{ role: string }>(
@@ -523,7 +519,7 @@ describe('who may come in', () => {
 
     // A refusal writes nothing: no account, no membership, no session that could be used.
     expect(await db.get("SELECT 1 FROM users WHERE email = 'second@example.com'")).toBeUndefined()
-    expect(await db.all('SELECT * FROM instance_members')).toHaveLength(1)
+    expect(await db.all('SELECT * FROM workspace_members')).toHaveLength(1)
     expect(await db.all('SELECT * FROM sessions')).toHaveLength(1)
   })
 
@@ -534,13 +530,7 @@ describe('who may come in', () => {
 
     expect((await dev(request, 'second@example.com')).status).toBe(200)
 
-    // The domain admits an account: a member of the instance, and nothing more. A workspace is
-    // joined by invitation or created by its owner (task 162) — the door is not a seat on a board.
-    const second = await db.get<{ role: string }>(
-      `SELECT i.role AS role FROM instance_members i JOIN users u ON u.id = i.user_id
-        WHERE u.email = 'second@example.com'`,
-    )
-    expect(second).toEqual({ role: 'member' })
+    // The domain admits an account, and no workspace seat: a workspace is joined by invitation.
     expect(
       await db.get(
         `SELECT 1 AS seen FROM workspace_members w JOIN users u ON u.id = w.user_id
@@ -554,6 +544,10 @@ describe('who may come in', () => {
     const admin = await dev(request, 'first@example.com')
     await db.run('UPDATE instance_settings SET allowed_domains = ?1', [JSON.stringify(['example.com'])])
     const viewer = await dev(request, 'second@example.com')
+    // Admitted by domain but not yet in the workspace; seat them as a Board Reader to test refusal.
+    await db.run(
+      "INSERT INTO workspace_members (workspace_id, user_id, role) SELECT 'workspace', id, 'viewer' FROM users WHERE email = 'second@example.com'",
+    )
 
     const asViewer = `fl_session=${cookie(viewer, 'fl_session')}`
     const asAdmin = `fl_session=${cookie(admin, 'fl_session')}`
@@ -706,11 +700,9 @@ describe('the first run', () => {
     // the installation's, named by it.
     const session = (await (await request('/api/auth/session', { headers: { cookie: `fl_session=${token}` } })).json()) as {
       user: { name: string; email: string } | null
-      instanceRole: string | null
       workspaces: Array<{ role: string }>
     }
     expect(session.user?.email).toBe('ada@example.com')
-    expect(session.instanceRole).toBe('admin')
     expect(session.workspaces[0]?.role).toBe('admin')
     expect(await db.get("SELECT name FROM workspaces WHERE id = 'workspace'")).toEqual({ name: 'Team Atlas' })
 
@@ -746,7 +738,6 @@ describe('the first run', () => {
     const answers = await Promise.all([setup('Ada', 'ada@example.com'), setup('Mallory', 'mallory@example.com')])
     expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
     expect(await base.get('SELECT COUNT(*) AS n FROM users')).toEqual({ n: 1 })
-    expect(await base.get('SELECT COUNT(*) AS n FROM instance_members WHERE role = \'admin\'')).toEqual({ n: 1 })
     expect(await base.get('SELECT COUNT(*) AS n FROM workspace_members WHERE role = \'admin\'')).toEqual({ n: 1 })
   })
 
@@ -769,7 +760,6 @@ describe('the first run', () => {
     const answers = await Promise.all([dev('first@example.com'), dev('second@example.com')])
     expect(answers.map((answer) => answer.status).sort()).toEqual([200, 200])
     expect(await base.get('SELECT COUNT(*) AS n FROM users')).toEqual({ n: 2 })
-    expect(await base.get('SELECT COUNT(*) AS n FROM instance_members WHERE role = \'admin\'')).toEqual({ n: 1 })
     expect(await base.get('SELECT COUNT(*) AS n FROM workspace_members WHERE role = \'admin\'')).toEqual({ n: 1 })
   })
 

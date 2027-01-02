@@ -36,10 +36,9 @@ export function AdminView() {
   // The People section exists only where there is somebody to administer: a session, and the
   // instance administrator's role. Without a server the rest of this screen is exactly as it was.
   const signedIn = useAuth((s) => Boolean(s.user))
-  const admin = useAuth((s) => s.user?.instanceRole === 'admin')
-  // The workspace's own administration is a different door: its administrators see it whether or
-  // not they run the instance.
-  const workspaceAdmin = useAuth((s) => s.user?.role === 'admin' || s.user?.instanceRole === 'admin')
+  // Account Admins run the account: people, invitations, settings, audit, backups and health.
+  const admin = useAuth((s) => s.user?.role === 'admin')
+  const workspaceAdmin = admin
 
   const tabs: Array<{ id: TabId; label: string }> = signedIn
     ? [

@@ -17,6 +17,7 @@ import type { InboxState, ViewState } from '../store'
 
 export const initialView: ViewState = {
   boardId: 'b-portfolio',
+  boardRoles: {},
   selectedItemId: null,
   panelTab: 'overview',
   titleFocusItemId: null,

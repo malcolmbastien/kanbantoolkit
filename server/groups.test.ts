@@ -150,14 +150,13 @@ describe('a group’s role', () => {
 describe('the last administrator', () => {
   it('counts a group-granted administrator, and refuses to remove the last one three ways', async () => {
     const { admin, id, group, json, db } = await world()
-    // Ada is the only administrator until the group makes Grace one; then take Ada's away.
-    const groupId = await group('Leads', ['grace@example.com'], 'admin')
+    // Ada is the only administrator, and only because of this group.
+    const groupId = await group('Leads', ['ada@example.com'], 'admin')
     await db.run(
       "UPDATE workspace_members SET role = 'viewer' WHERE user_id = (SELECT id FROM users WHERE email = 'ada@example.com')",
     )
 
-    // Grace is the workspace's only administrator, and only because of the group.
-    expect(await db.get("SELECT role FROM workspace_members WHERE user_id = ?1", [await id('grace@example.com')])).toEqual({
+    expect(await db.get("SELECT role FROM workspace_members WHERE user_id = ?1", [await id('ada@example.com')])).toEqual({
       role: 'viewer',
     })
 
@@ -165,7 +164,7 @@ describe('the last administrator', () => {
     expect(demote.status).toBe(409)
     expect(((await demote.json()) as { error: string }).error).toContain('nobody able to administer')
 
-    const remove = await admin(`/api/admin/groups/${groupId}/members/${await id('grace@example.com')}`, { method: 'DELETE' })
+    const remove = await admin(`/api/admin/groups/${groupId}/members/${await id('ada@example.com')}`, { method: 'DELETE' })
     expect(remove.status).toBe(409)
 
     const off = await admin(`/api/admin/groups/${groupId}`, json('PATCH', { active: false }))
@@ -180,12 +179,11 @@ describe('the last administrator', () => {
 
   it('keeps one administrator when the last two group grants are removed concurrently', async () => {
     const { db, admin, group, json } = await world(delayed(database()))
-    const first = await group('Leads One', ['grace@example.com'], 'admin')
+    const first = await group('Leads One', ['ada@example.com', 'grace@example.com'], 'admin')
     const second = await group('Leads Two', ['linus@example.com'], 'admin')
-    // Leave the two group grants as the only workspace administrators; Ada remains instance admin.
-    await db.run(
-      "UPDATE workspace_members SET role = 'viewer' WHERE user_id = (SELECT id FROM users WHERE email = 'ada@example.com')",
-    )
+    // The two group grants are the only source of administration; Ada calls through the first.
+    await db.run("UPDATE workspace_members SET role = 'viewer' WHERE user_id = (SELECT id FROM users WHERE email = 'ada@example.com')")
+    await db.run("UPDATE workspace_members SET role = 'viewer' WHERE user_id = (SELECT id FROM users WHERE email = 'grace@example.com')")
     const remove = (groupId: string) => admin(`/api/admin/groups/${groupId}/role`, json('PUT', { role: 'editor' }))
 
     const answers = await Promise.all([remove(first), remove(second)])

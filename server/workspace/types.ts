@@ -8,6 +8,7 @@
  */
 
 import type { SavedFilter } from '../../src/domain/filters'
+import type { BoardRole } from '../../src/domain/roles'
 import type {
   Board,
   BoardCategory,
@@ -50,14 +51,16 @@ export interface Workspace {
   flows: BoardFlow[]
   lanes: Lane[]
   placements: Placement[]
+  /** The caller's effective board role, for each board they may see. Never self-reported by a client. */
+  boardRoles?: Record<string, BoardRole>
 }
 
 /**
  * The workspace's words: the lists the app authors as one document, apart from the board design.
  *
  * Types, templates, periods, objectives and key results are whole-list edits — a rename is a new
- * array, not a patch — so they travel together under one revision of their own. The auto-archive
- * age is deliberately not here: it is the product's constant, not a word the workspace chooses.
+ * array, not a patch — so they travel together under one revision of their own. There is no
+ * auto-archive age here: finished work is only ever filed when a person chooses.
  */
 export interface Vocabulary {
   issueTypes: IssueType[]

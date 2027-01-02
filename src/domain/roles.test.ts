@@ -1,83 +1,126 @@
 import { describe, expect, it } from 'vitest'
-import { ACTIONS, can, ROLES } from './roles'
-import type { Action, Role } from './roles'
+import {
+  ACTIONS,
+  BOARD_ROLES,
+  ROLES,
+  boardRoleFor,
+  can,
+  canBoard,
+  canOnBoard,
+  defaultBoardRole,
+  isBoardAction,
+} from './roles'
+import type { Action, BoardRole, Role } from './roles'
 
-/**
- * The matrix told a second way — as "what each action needs" rather than "what each role has".
- *
- * Two tellings of one table is the point: written straight from the document's rows, this catches a
- * boolean typo in the record that a test derived from the record could not.
- */
-const NEEDS: Record<Action, Role[]> = {
-  'board.read': ['viewer', 'editor', 'admin'],
-  'board.search': ['viewer', 'editor', 'admin'],
-  'item.read': ['viewer', 'editor', 'admin'],
-  'item.comment': ['viewer', 'editor', 'admin'],
-  'people.read': ['viewer', 'editor', 'admin'],
-
+/** Account-level actions (judged against the account role alone). */
+const ACCOUNT_NEEDS: Partial<Record<Action, Role[]>> = {
   'board.create': ['editor', 'admin'],
-  'item.write': ['editor', 'admin'],
-  'item.move': ['editor', 'admin'],
-  'item.attribute': ['editor', 'admin'],
-
-  'board.design': ['admin'],
-  'board.settings': ['admin'],
-  'board.delete': ['admin'],
-  'item.delete': ['admin'],
   'objective.write': ['admin'],
+  'people.read': ['viewer', 'editor', 'admin'],
   'template.manage': ['admin'],
   'workspace.settings': ['admin'],
   'workspace.members': ['admin'],
   'workspace.share': ['admin'],
   'workspace.import': ['admin'],
   'workspace.restore': ['admin'],
-  // Ending this workspace: its administrator's, never a member's. A workspace is the tenant, so the
-  // deletion stops at its own boundary.
   'workspace.delete': ['admin'],
 }
 
-describe('who may do what', () => {
-  // V1: one assertion per pair, named as the pair.
-  for (const action of ACTIONS) {
-    for (const role of ROLES) {
-      it(`${role.id} × ${action}`, () => {
-        expect(can(role.id, action)).toBe(NEEDS[action].includes(role.id))
-      })
-    }
-  }
+const BOARD_ACTIONS: Action[] = [
+  'board.read',
+  'board.search',
+  'board.design',
+  'board.settings',
+  'board.delete',
+  'board.access',
+  'item.read',
+  'item.write',
+  'item.move',
+  'item.comment',
+  'item.attribute',
+  'item.delete',
+]
 
-  it('decides every action, so a new one cannot arrive without a row', () => {
-    expect(Object.keys(NEEDS).sort()).toEqual([...ACTIONS].sort())
+/** Board-level actions (judged against the resolved board role). */
+const BOARD_NEEDS: Record<BoardRole, Action[]> = {
+  reader: ['board.read', 'board.search', 'item.read'],
+  user: ['board.read', 'board.search', 'item.read', 'item.write', 'item.move', 'item.comment', 'item.attribute'],
+  manager: [
+    'board.read',
+    'board.search',
+    'board.design',
+    'board.settings',
+    'item.read',
+    'item.write',
+    'item.move',
+    'item.comment',
+    'item.attribute',
+  ],
+  admin: BOARD_ACTIONS,
+}
+
+describe('who may do what', () => {
+  it('names three account roles and four board roles', () => {
+    expect(ROLES.map((role) => role.id)).toEqual(['viewer', 'editor', 'admin'])
+    expect(ROLES.map((role) => role.label)).toEqual(['Board Reader', 'Board Creator', 'Admin'])
+    expect(BOARD_ROLES.map((role) => role.id)).toEqual(['reader', 'user', 'manager', 'admin'])
+    expect(BOARD_ROLES.map((role) => role.label)).toEqual(['Reader', 'User', 'Manager', 'Administrator'])
   })
 
-  it('answers no to a role it has never heard of', () => {
+  it('decides every action', () => {
+    expect([...BOARD_ACTIONS, ...Object.keys(ACCOUNT_NEEDS)].sort()).toEqual([...ACTIONS].sort())
+  })
+
+  it('lets an account action depend on the account role', () => {
+    for (const action of Object.keys(ACCOUNT_NEEDS) as Action[]) {
+      for (const role of ROLES) {
+        expect(can(role.id, action)).toBe(ACCOUNT_NEEDS[action]!.includes(role.id))
+      }
+    }
+  })
+
+  it('judges a board action by the board role', () => {
+    for (const action of BOARD_ACTIONS) {
+      expect(isBoardAction(action)).toBe(true)
+      for (const role of BOARD_ROLES) {
+        expect(canBoard(role.id, action)).toBe(BOARD_NEEDS[role.id].includes(action))
+      }
+    }
+  })
+
+  it('keeps Readers strictly read-only, with no comments', () => {
+    expect(canBoard('reader', 'item.read')).toBe(true)
+    expect(canBoard('reader', 'item.comment')).toBe(false)
+    expect(canBoard('reader', 'item.write')).toBe(false)
+    expect(canBoard('reader', 'board.design')).toBe(false)
+    expect(canOnBoard('viewer', 'reader', 'item.comment')).toBe(false)
+    expect(can('viewer', 'item.comment')).toBe(false)
+  })
+
+  it('maps account roles to default board roles on a workspace-visible board', () => {
+    expect(defaultBoardRole('admin')).toBe('admin')
+    expect(defaultBoardRole('editor')).toBe('user')
+    expect(defaultBoardRole('viewer')).toBe('reader')
+    expect(boardRoleFor('viewer', 'workspace', 'admin')).toBe('reader')
+    expect(boardRoleFor('viewer', 'private', 'manager')).toBeUndefined()
+    expect(boardRoleFor('viewer', 'private', 'reader')).toBe('reader')
+    expect(boardRoleFor('editor', 'workspace', 'none')).toBeUndefined()
+    expect(boardRoleFor('editor', 'private', 'manager')).toBe('manager')
+    expect(boardRoleFor('admin', 'private', undefined)).toBe('admin')
+  })
+
+  it('never lets a higher board role do less than a lower one', () => {
+    const order: BoardRole[] = ['reader', 'user', 'manager', 'admin']
+    for (const action of BOARD_ACTIONS) {
+      for (let index = 0; index < order.length - 1; index += 1) {
+        if (canBoard(order[index], action)) expect(canBoard(order[index + 1], action)).toBe(true)
+      }
+    }
+  })
+
+  it('answers no to an unknown role or action', () => {
     expect(can('nonsense', 'item.read')).toBe(false)
     expect(can('', 'board.design')).toBe(false)
-  })
-
-  it('names three roles, each with a label and a sentence', () => {
-    expect(ROLES).toHaveLength(3)
-    expect(ROLES.map((role) => role.id)).toEqual(['viewer', 'editor', 'admin'])
-    for (const role of ROLES) {
-      expect(role.label.trim().length).toBeGreaterThan(0)
-      expect(role.description.trim().length).toBeGreaterThan(20)
-    }
-  })
-
-  it('never lets a higher role do less than a lower one', () => {
-    for (const action of ACTIONS) {
-      if (can('viewer', action)) expect(can('editor', action)).toBe(true)
-      if (can('editor', action)) expect(can('admin', action)).toBe(true)
-    }
-  })
-
-  it('keeps the work and the board apart', () => {
-    // The two rows the document argues about, asserted where they are made.
-    expect(can('editor', 'item.write')).toBe(true)
-    expect(can('editor', 'board.design')).toBe(false)
-    expect(can('editor', 'item.attribute')).toBe(true)
-    expect(can('editor', 'objective.write')).toBe(false)
-    expect(can('admin', 'board.design')).toBe(true)
-    expect(can('admin', 'objective.write')).toBe(true)
+    expect(canBoard('nonsense', 'item.read')).toBe(false)
   })
 })

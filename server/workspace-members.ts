@@ -19,7 +19,7 @@ import { mintLink } from './auth/links'
 import { publicUrl } from './config'
 import { DEFAULT_WORKSPACE_NAME } from './config'
 import { mayAdminister } from '../src/domain/roster'
-import { accountRemovalStatements, isLastDeploymentAdministrator } from './workspace/account'
+import { accountRemovalStatements, isLastWorkspaceAdministrator } from './workspace/account'
 import { effectiveRole, strongestGrant, workspaceAdminIds } from './grants'
 import type { Roster, RosterOperation } from '../src/domain/roster'
 import { createInvite } from './invites'
@@ -28,26 +28,15 @@ import type { Database } from './db'
 import type { Runtime } from './runtime'
 
 async function memberOf(db: Database, id: string) {
-  const row = await db.get<{ id: string; status: string; instance: string | null }>(
-    `SELECT u.id, u.status, i.role AS instance
-     FROM users u
-     LEFT JOIN instance_members i ON i.user_id = u.id
-     WHERE u.id = ?1`,
-    [id],
-  )
+  const row = await db.get<{ id: string; status: string }>('SELECT u.id, u.status FROM users u WHERE u.id = ?1', [id])
   if (!row) return undefined
-  // Effective, not direct: a person who administers through a group administers (task 146, R4).
+  // Effective, not direct: a person who administers through a group administers.
   const grant = await effectiveRole(db, id, WORKSPACE_ID)
   return { ...row, workspace: grant?.role ?? null }
 }
 
-async function admins(db: Database): Promise<{ instance: number; workspace: number }> {
-  const row = await db.get<{ instance: number }>(
-    `SELECT COUNT(*) AS instance FROM instance_members m JOIN users u ON u.id = m.user_id
-      WHERE m.role = 'admin' AND u.status = 'active'`,
-  )
-  // Group-granted administrators are administrators, so the count includes them.
-  return { instance: row?.instance ?? 0, workspace: (await workspaceAdminIds(db, WORKSPACE_ID)).size }
+async function admins(db: Database): Promise<{ workspace: number }> {
+  return { workspace: (await workspaceAdminIds(db, WORKSPACE_ID)).size }
 }
 
 export function workspaceMembersRoutes(runtime: Runtime) {
@@ -171,20 +160,18 @@ export function workspaceMembersRoutes(runtime: Runtime) {
     return c.json({ invite: { id: invite.id, email: invite.email, role: invite.role, expiresAt: invite.expires_at }, token }, 201)
   })
 
-  async function judge(c: Parameters<typeof requireWorkspace>[0], caller: { user: { id: string; role: string }; instanceRole: string; db: Database }, targetId: string, operation: RosterOperation) {
+  async function judge(c: Parameters<typeof requireWorkspace>[0], caller: { user: { id: string; role: string }; workspaceRole: string; db: Database }, targetId: string, operation: RosterOperation) {
     const target = await memberOf(caller.db, targetId)
     if (!target) return c.json({ error: 'no such member' }, 404) as unknown as Response
 
     const counts = await admins(caller.db)
     const roster: Roster = {
-      actor: { id: caller.user.id, active: true, instanceAdmin: caller.instanceRole === 'admin', workspaceAdmin: caller.user.role === 'admin' },
+      actor: { id: caller.user.id, active: true, workspaceAdmin: caller.workspaceRole === 'admin' },
       target: {
         id: target.id,
         active: target.status === 'active',
-        instanceAdmin: target.instance === 'admin',
         workspaceAdmin: target.workspace === 'admin',
       },
-      instanceAdmins: counts.instance,
       workspaceAdmins: counts.workspace,
     }
 
@@ -331,10 +318,9 @@ export function workspaceMembersRoutes(runtime: Runtime) {
     const refused = await judge(c, caller, id, 'remove')
     if (refused) return refused
 
-    // An account going is an instance membership going too: the deployment must keep somebody who
-    // can administer it (task 126's guard).
-    if (await isLastDeploymentAdministrator(caller.db, id)) {
-      return c.json({ error: 'this is the last administrator of the deployment. Appoint another one first.' }, 409)
+    // The account must keep at least one Admin.
+    if (await isLastWorkspaceAdministrator(caller.db, id)) {
+      return c.json({ error: 'this is the last administrator of the workspace. Appoint another one first.' }, 409)
     }
 
     const person = await caller.db.get<{ name: string }>('SELECT name FROM users WHERE id = ?1', [id])
