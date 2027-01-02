@@ -129,7 +129,22 @@ describe('the board model', () => {
       laneId,
     })
     const graph: Graph = {
-      items: [item('a', 'A'), item('b', 'B'), item('c', 'C', { blocked: true, blockedReason: 'Waiting on vendor' }), item('d', 'D'), item('e', 'E', { archived: true }), item('f', 'F')],
+      items: [
+        item('a', 'A'),
+        item('b', 'B'),
+        item('c', 'C', {
+          blocked: true,
+          blockedReason: 'Waiting on vendor',
+          priority: 'high',
+          dueDate: '2031-01-01',
+          assignees: ['u-ada'],
+          tagIds: ['tag-a'],
+          initiativeCategoryId: 'cat-a',
+        }),
+        item('d', 'D'),
+        item('e', 'E', { archived: true }),
+        item('f', 'F'),
+      ],
       edges: [{ id: 'e-c-d', kind: 'decomposition', from: 'c', to: 'd' }],
       links: [
         { id: 'l-b-a', from: 'b', to: 'a' },
@@ -157,13 +172,30 @@ describe('the board model', () => {
 
     expect(model.cardLinks.get('a')).toEqual({
       dependencies: [
-        { id: 'c', title: 'C', stage: 'inProgress', away: true, blocked: true, blockedReason: 'Waiting on vendor' },
+        {
+          id: 'c',
+          title: 'C',
+          stage: 'inProgress',
+          away: true,
+          blocked: true,
+          blockedReason: 'Waiting on vendor',
+          typeId: 't-story',
+          priority: 'high',
+          dueDate: '2031-01-01',
+          assigneeIds: ['u-ada'],
+          tagIds: ['tag-a'],
+          initiativeCategoryId: 'cat-a',
+          boardId: 'b2',
+          laneName: 'l2c',
+        },
       ],
-      dependents: [{ id: 'f', title: 'F', stage: 'committed', away: false, blocked: false }],
+      dependents: [
+        { id: 'f', title: 'F', stage: 'committed', away: false, blocked: false, typeId: 't-story', boardId: 'b1', laneName: 'l1c' },
+      ],
     })
     // The same link read from the other endpoint: archived targets are left to the drawer.
     expect(model.cardLinks.get('f')?.dependencies).toEqual([
-      { id: 'a', title: 'A', stage: 'inProgress', away: false, blocked: false },
+      { id: 'a', title: 'A', stage: 'inProgress', away: false, blocked: false, typeId: 't-story', boardId: 'b1', laneName: 'l1i' },
     ])
     // A Done blocker resolves its link; the drawer keeps it, the card face does not.
     expect(model.cardLinks.get('b')).toBeUndefined()

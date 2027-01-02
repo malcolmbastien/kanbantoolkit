@@ -7,18 +7,25 @@
  * read the same shape without importing the card (task 270).
  */
 
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Ban, Check, ClipboardCheck, Link2, ListChecks, Tag as TagIcon, Target, TriangleAlert } from 'lucide-react'
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
-import type { CardLinks } from '@/domain/boardModel'
+import type { CardLink, CardLinks } from '@/domain/boardModel'
+import { NONE_TYPE_ID, initiativeCategoryById, tagById } from '@/domain/board'
 import { STAGE_LABELS } from '@/domain/lanes'
-import type { InitiativeCategory, Item, Tag } from '@/domain/types'
-import { cardTypeColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, STAGE_STACK, stageChip, tintOn, UNOWNED_STATUS_STYLE } from '@/lib/colors'
+import { indexIssueTypes } from '@/domain/lookups'
+import { peopleOf } from '@/domain/users'
+import type { Board, InitiativeCategory, IssueType, Item, Tag, User } from '@/domain/types'
+import { BUCKET_DOT, cardTypeColors, FLAG_BADGE, FLAG_BADGE_SHAPE, softChipColors, STAGE_STACK, stageChip, tintOn, UNOWNED_STATUS_STYLE } from '@/lib/colors'
 import { cn } from '@/lib/utils'
-import { isTypeIconKey, typeIconKey } from '@/domain/typeIcons'
-import { TypeIcon } from './TypeIcon'
+import { initiativeCategoryIconKey, isTypeIconKey, issueTypeIconKey, typeIconKey } from '@/domain/typeIcons'
+import { TypeIcon, VocabularyMark } from './TypeIcon'
 import { PersonAvatar } from './PersonAvatar'
+import { PriorityBadge } from './PriorityBadge'
+import { DueChip } from './DueChip'
+import type { CardSymbol } from './Card'
 
 /**
  * The two heights a card's small marks come in.
@@ -32,6 +39,167 @@ import { PersonAvatar } from './PersonAvatar'
  */
 export const MARK = 'py-0 leading-4'
 export const FOOT_CHIP = 'py-px leading-4'
+
+/**
+ * The richer reading behind a card face's small reference — a child pip or a dependency link row.
+ *
+ * The panel is fixed against the viewport so a board or card scroller cannot clip it, and it takes
+ * no pointer events; moving off the reference closes it. It is visual only (`aria-hidden`): the
+ * reference's own accessible label carries the same facts for a screen reader.
+ */
+export function CardHoverPreview({
+  symbol,
+  anchor,
+  users,
+  kind = 'pip',
+}: {
+  symbol: CardSymbol
+  anchor: DOMRect
+  users?: User[]
+  kind?: 'pip' | 'dependency'
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null)
+  const people = peopleOf(users ?? [], symbol.assigneeIds)
+
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const box = element.getBoundingClientRect()
+    const gap = 8
+    const left =
+      anchor.right + gap + box.width <= window.innerWidth - gap
+        ? anchor.right + gap
+        : Math.max(gap, anchor.left - gap - box.width)
+    const top = Math.max(gap, Math.min(anchor.top - 8, window.innerHeight - box.height - gap))
+    setAt({ left, top })
+  }, [anchor])
+
+  const row = (label: string, value: ReactNode) => (
+    <div className="flex items-start gap-2">
+      <dt className="w-[74px] shrink-0 text-slate-500">{label}</dt>
+      <dd className="min-w-0 flex-1 break-words text-slate-800">{value}</dd>
+    </div>
+  )
+  const type = symbol.type
+  const category = symbol.category
+
+  return createPortal(
+    <div
+      ref={ref}
+      {...(kind === 'pip' ? { 'data-pip-preview': '' } : { 'data-card-link-preview': '' })}
+      aria-hidden
+      role="presentation"
+      style={{ left: at?.left ?? -9999, top: at?.top ?? -9999 }}
+      className="pointer-events-none fixed z-40 w-72 overflow-hidden rounded-lg border border-slate-300 bg-surface text-meta shadow-xl"
+    >
+      <div className="space-y-2 px-3 py-2.5">
+        {/* Priority keeps the top-right corner here too, as on every card face — not down in
+            the chip row with the labels it is weighed against. */}
+        <div className="flex items-start gap-2">
+          <p className="min-w-0 flex-1 line-clamp-2 break-words text-body font-semibold leading-snug text-slate-900">{symbol.title}</p>
+          {symbol.priority && <PriorityBadge priority={symbol.priority} />}
+        </div>
+
+        {symbol.blocked && (
+          <p className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-micro font-medium text-rose-800">
+            Blocked{symbol.blockedReason ? `: ${symbol.blockedReason}` : ''}
+          </p>
+        )}
+
+        {symbol.warnings && symbol.warnings.length > 0 && (
+          <div data-pip-warnings className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5">
+            <p className="text-micro font-bold uppercase tracking-wide text-amber-800">
+              {symbol.warnings.length === 1 ? 'Warning' : 'Warnings'}
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              {symbol.warnings.map((warning) => (
+                <WarningBadge
+                  key={warning.label}
+                  label={warning.label}
+                  why={warning.why ?? warning.label}
+                  tone={warning.tone}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(type || category) && (
+          <div className="flex flex-wrap items-center gap-1">
+            {type && type.id !== NONE_TYPE_ID && (
+              <span
+                className="inline-flex items-center gap-1 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
+                style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
+              >
+                <TypeIcon icon={issueTypeIconKey(type)} size={11} />
+                {type.name}
+              </span>
+            )}
+            {type && type.id === NONE_TYPE_ID && (
+              <span className="text-micro text-slate-500">Type: None</span>
+            )}
+            {category && (
+              <span className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-px text-micro font-medium text-slate-700">
+                <VocabularyMark icon={initiativeCategoryIconKey(category)} color={category.color} size={11} dotClassName="h-2 w-2" />
+                {category.name}
+              </span>
+            )}
+          </div>
+        )}
+
+        <dl className="space-y-1">
+          {row(
+            'People',
+            people.length === 0 ? (
+              <span className="text-slate-500">Unassigned</span>
+            ) : (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="flex shrink-0 items-center -space-x-1">
+                  {people.slice(0, 3).map((person) => (
+                    <PersonAvatar key={person.id} user={person} gone={person.gone} small className="ring-1 ring-surface" />
+                  ))}
+                </span>
+                <span className="min-w-0 truncate">{people.map((person) => person.name).join(', ')}</span>
+              </span>
+            ),
+          )}
+          {row(
+            'Deadline',
+            symbol.dueDate ? (
+              <DueChip item={symbol} complete={symbol.bucket === 'done'} />
+            ) : (
+              <span className="text-slate-500">—</span>
+            ),
+          )}
+          {symbol.tags && symbol.tags.length > 0 && row('Tags', <span className="flex flex-wrap items-center gap-1"><TagChips tags={symbol.tags} /></span>)}
+        </dl>
+
+        <div className="border-t border-slate-100 pt-1.5">
+          <dl className="space-y-1">
+            {row(
+              'Status',
+              <span data-pip-status className="inline-flex items-center gap-1">
+                <span className={cn('h-2 w-2 shrink-0 rounded-full', BUCKET_DOT[symbol.bucket])} />
+                {STAGE_LABELS[symbol.bucket]}
+              </span>,
+            )}
+            {symbol.boardName && row('Board', <span className="block truncate" title={symbol.boardName}>{symbol.boardName}</span>)}
+            {symbol.flowName && row('Workflow', <span className="block truncate" title={symbol.flowName}>{symbol.flowName}</span>)}
+            {symbol.laneName && row('Column', <span className="block truncate" title={symbol.laneName}>{symbol.laneName}</span>)}
+            {symbol.below && row(
+              'Below',
+              symbol.below.total === 0
+                ? <span className="text-slate-500">Nothing yet</span>
+                : <span>{symbol.below.total} {symbol.below.total === 1 ? 'item' : 'items'}{symbol.below.percent !== undefined ? ` · ${symbol.below.percent}% done` : ''}</span>,
+            )}
+          </dl>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
 
 /** The accessible sentence for a card's exit-criteria progress, in the same words everywhere. */
 export function exitCriteriaLabel(progress: CriteriaProgress): string {
@@ -563,6 +731,119 @@ export function ExitCriteriaChecklist({
   )
 }
 
+/** The facts behind one dependency link row's rich hover preview. */
+function linkSymbol(link: CardLink, boards: Board[], issueTypes: IssueType[]): CardSymbol {
+  const type = link.typeId ? indexIssueTypes(issueTypes).get(link.typeId) : undefined
+  const category = link.initiativeCategoryId
+    ? initiativeCategoryById(boards, link.initiativeCategoryId)
+    : undefined
+  const tags = (link.tagIds ?? [])
+    .map((id) => tagById(boards, id))
+    .filter((tag): tag is Tag => Boolean(tag))
+  const boardName = link.boardId ? boards.find((board) => board.id === link.boardId)?.name : undefined
+  return {
+    id: link.id,
+    bucket: link.stage,
+    title: link.title,
+    ...(type ? { type } : {}),
+    ...(category ? { category } : {}),
+    ...(link.assigneeIds ? { assigneeIds: link.assigneeIds } : {}),
+    ...(link.dueDate ? { dueDate: link.dueDate } : {}),
+    ...(link.priority ? { priority: link.priority } : {}),
+    ...(tags.length ? { tags } : {}),
+    ...(link.blocked ? { blocked: true } : {}),
+    ...(link.blockedReason ? { blockedReason: link.blockedReason } : {}),
+    ...(boardName ? { boardName } : {}),
+    ...(link.laneName ? { laneName: link.laneName } : {}),
+  }
+}
+
+function DependencyLinkRow({
+  link,
+  depends,
+  blocked,
+  onOpen,
+  users,
+  boards,
+  issueTypes,
+}: {
+  link: CardLink
+  depends: boolean
+  blocked: boolean
+  onOpen?: (itemId: string) => void
+  users?: User[]
+  boards: Board[]
+  issueTypes: IssueType[]
+}) {
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
+
+  useLayoutEffect(() => {
+    if (!anchor) return
+    const close = () => setAnchor(null)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [anchor])
+
+  const stage = STAGE_LABELS[link.stage]
+  const label = `Open ${link.title} — ${stage}${link.blocked ? `, blocked${link.blockedReason ? `: ${link.blockedReason}` : ''}` : ''}${link.away ? ' on another board' : ''}`
+  const symbol = anchor ? linkSymbol(link, boards, issueTypes) : undefined
+
+  return (
+    <li>
+      <button
+        type="button"
+        data-card-link=""
+        data-card-link-id={link.id}
+        data-card-link-stage={link.stage}
+        data-card-link-away={link.away ? '' : undefined}
+        data-card-link-blocked={link.blocked ? 'true' : undefined}
+        disabled={!onOpen}
+        aria-label={label}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== 'mouse') return
+          setAnchor(event.currentTarget.getBoundingClientRect())
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === 'mouse') setAnchor(null)
+        }}
+        onClick={(event) => {
+          setAnchor(null)
+          event.stopPropagation()
+          onOpen?.(link.id)
+        }}
+        onPointerDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+        }}
+        className={cn(
+          'flex w-full items-center gap-1.5 rounded-md border-l-2 py-1 pl-1.5 pr-1 text-left transition pointer-coarse:min-h-6',
+          link.blocked ? 'border-rose-400' : depends ? 'border-amber-400' : 'border-indigo-400',
+          blocked ? 'bg-rose-100' : 'bg-slate-50',
+          onOpen ? (blocked ? 'cursor-pointer hover:bg-rose-200/70' : 'cursor-pointer hover:bg-slate-100') : 'cursor-default',
+        )}
+      >
+        <span className="min-w-0 flex-1 break-words text-meta font-medium leading-snug text-slate-800">{link.title}</span>
+        {link.blocked && (
+          <span
+            data-card-link-blocked-badge
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-rose-200 bg-surface px-1.5 py-px text-micro font-semibold text-rose-800"
+          >
+            <TriangleAlert size={10} aria-hidden /> Blocked
+          </span>
+        )}
+        <span className={cn('shrink-0 whitespace-nowrap rounded-md px-1.5 py-px text-micro font-semibold', stageChip(link.stage))}>
+          {stage}
+        </span>
+      </button>
+      {anchor && symbol && <CardHoverPreview symbol={symbol} anchor={anchor} users={users} kind="dependency" />}
+    </li>
+  )
+}
+
 /**
  * The dependency links touching a Full card, in both directions.
  *
@@ -571,11 +852,15 @@ export function ExitCriteriaChecklist({
  * the open waits — the waiting count above is the live reading, while this section is the whole
  * relationship. A row is a way into the linked item: it opens that item on its own board, without
  * opening the card it is listed on. Locked or read-only cards keep the rows readable but inert.
+ * Hovering a row opens a rich reading of the linked card in place of a native tooltip.
  */
 export function DependencyLinks({
   links,
   blocked = false,
   onOpen,
+  users,
+  boards = [],
+  issueTypes = [],
   className,
 }: {
   links: CardLinks
@@ -583,6 +868,9 @@ export function DependencyLinks({
   blocked?: boolean
   /** Absent on a locked or read-only card: the rows show their reading without opening. */
   onOpen?: (itemId: string) => void
+  users?: User[]
+  boards?: Board[]
+  issueTypes?: IssueType[]
   className?: string
 }) {
   const total = links.dependencies.length + links.dependents.length
@@ -627,51 +915,18 @@ export function DependencyLinks({
                 {group.hint && <span className="text-micro text-slate-600">{group.hint}</span>}
               </div>
               <ul className="mt-1 space-y-0.5">
-                {group.entries.map((link) => {
-                  const stage = STAGE_LABELS[link.stage]
-                  return (
-                    <li key={link.id}>
-                      <button
-                        type="button"
-                        data-card-link=""
-                        data-card-link-id={link.id}
-                        data-card-link-stage={link.stage}
-                        data-card-link-away={link.away ? '' : undefined}
-                        data-card-link-blocked={link.blocked ? 'true' : undefined}
-                        disabled={!onOpen}
-                        title={`Open ${link.title} — ${stage}${link.blocked ? `, blocked${link.blockedReason ? `: ${link.blockedReason}` : ''}` : ''}${link.away ? ' on another board' : ''}`}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          onOpen?.(link.id)
-                        }}
-                        onPointerDown={(event) => event.stopPropagation()}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
-                        }}
-                        className={cn(
-                          'flex w-full items-center gap-1.5 rounded-md border-l-2 py-1 pl-1.5 pr-1 text-left transition pointer-coarse:min-h-6',
-                          link.blocked ? 'border-rose-400' : depends ? 'border-amber-400' : 'border-indigo-400',
-                          blocked ? 'bg-rose-100' : 'bg-slate-50',
-                          onOpen ? (blocked ? 'cursor-pointer hover:bg-rose-200/70' : 'cursor-pointer hover:bg-slate-100') : 'cursor-default',
-                        )}
-                      >
-                        <span className="min-w-0 flex-1 break-words text-meta font-medium leading-snug text-slate-800">{link.title}</span>
-                        {link.blocked && (
-                          <span
-                            data-card-link-blocked-badge
-                            title={link.blockedReason ? `Blocked: ${link.blockedReason}` : 'Blocked'}
-                            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-rose-200 bg-surface px-1.5 py-px text-micro font-semibold text-rose-800"
-                          >
-                            <TriangleAlert size={10} aria-hidden /> Blocked
-                          </span>
-                        )}
-                        <span className={cn('shrink-0 whitespace-nowrap rounded-md px-1.5 py-px text-micro font-semibold', stageChip(link.stage))}>
-                          {stage}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
+                {group.entries.map((link) => (
+                  <DependencyLinkRow
+                    key={link.id}
+                    link={link}
+                    depends={depends}
+                    blocked={blocked}
+                    onOpen={onOpen}
+                    users={users}
+                    boards={boards}
+                    issueTypes={issueTypes}
+                  />
+                ))}
               </ul>
             </div>
           )

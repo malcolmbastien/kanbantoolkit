@@ -1224,6 +1224,8 @@ export function LaneBox({
               inert={picking}
               connectRoot={pickRoot}
               users={ctx.users}
+              boards={ctx.boards}
+              issueTypes={ctx.issueTypes}
               onMultiSelect={ctx.toggleMultiSelect}
               onContextMenu={ctx.openCardMenu}
               onLift={ctx.drag.start}

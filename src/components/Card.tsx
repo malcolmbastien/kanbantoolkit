@@ -1,5 +1,4 @@
 import { Fragment, memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { ArrowLeftRight, Ban, Check, CornerDownRight, Layers, Link2, ListChecks, Lock, Target, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { BUCKET_DOT, cardTypeColors, softChipColors, STAGE_STACK, tintOn } from '@/lib/colors'
@@ -14,15 +13,15 @@ import { dependencyTone } from '@/domain/derive'
 import { lateSubtasks } from '@/domain/due'
 import type { HealthFlagInfo } from '@/domain/health'
 import type { CriteriaProgress, CriterionState } from '@/domain/exitCriteria'
-import type { InitiativeCategory, Tag } from '@/domain/types'
-import { CardHeader, CardPeople, ChecklistPill, CompactBlockedAccent, CompactInitiativeAccent, CompactTypeAccent, DependencyLinks, DoneStamp, ExitCriteriaChecklist, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, INITIATIVE_IDENTITY_COLOR, MARK, TagChips, UnownedBadge, WarningBadge } from './CardParts'
+import type { Board, InitiativeCategory, Tag } from '@/domain/types'
+import { CardHeader, CardHoverPreview, CardPeople, ChecklistPill, CompactBlockedAccent, CompactInitiativeAccent, CompactTypeAccent, DependencyLinks, DoneStamp, ExitCriteriaChecklist, ExitCriteriaChip, exitCriteriaLabel, ExternalLinkChip, FOOT_CHIP, INITIATIVE_IDENTITY_COLOR, MARK, TagChips, UnownedBadge, WarningBadge } from './CardParts'
 import { CardFooter } from './card/CardFooter'
 import { cardAttention } from './card/attention'
 import { PersonAvatar } from './PersonAvatar'
 import { PROGRESS_STAGE_ORDER, StageProgressBar, type StageCounts } from './StageProgressBar'
 import { PriorityBadge } from './PriorityBadge'
 import { DueChip } from './DueChip'
-import { TypeIcon, VocabularyMark } from './TypeIcon'
+import { TypeIcon } from './TypeIcon'
 import { initiativeCategoryIconKey, issueTypeIconKey } from '@/domain/typeIcons'
 import { heldByOther, usePresence } from '@/lib/presence'
 import { usePulse } from '@/lib/usePulse'
@@ -95,158 +94,6 @@ export interface CardSymbol {
   below?: { total: number; percent?: number }
 }
 
-/**
- * A pip's rich reading, shown while the pointer is over it.
- *
- * Visual only, like the Mini reading card: a pointer can hover a pip, but the keyboard path to a
- * child is the initiative's own panel, which lists every child and opens each with a name. The panel
- * is therefore hidden from assistive technology and does not take the pointer — moving off the pip
- * closes it, exactly as moving off a tooltip does.
- */
-function PipPreview({ symbol, anchor, users }: { symbol: CardSymbol; anchor: DOMRect; users?: User[] }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null)
-  const people = peopleOf(users ?? [], symbol.assigneeIds)
-
-  useLayoutEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const box = element.getBoundingClientRect()
-    const gap = 8
-    const left =
-      anchor.right + gap + box.width <= window.innerWidth - gap
-        ? anchor.right + gap
-        : Math.max(gap, anchor.left - gap - box.width)
-    const top = Math.max(gap, Math.min(anchor.top - 8, window.innerHeight - box.height - gap))
-    setAt({ left, top })
-  }, [anchor])
-
-  const row = (label: string, value: React.ReactNode) => (
-    <div className="flex items-start gap-2">
-      <dt className="w-[74px] shrink-0 text-slate-500">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words text-slate-800">{value}</dd>
-    </div>
-  )
-  const type = symbol.type
-  const category = symbol.category
-
-  return createPortal(
-    <div
-      ref={ref}
-      data-pip-preview
-      aria-hidden
-      role="presentation"
-      style={{ left: at?.left ?? -9999, top: at?.top ?? -9999 }}
-      className="pointer-events-none fixed z-40 w-72 overflow-hidden rounded-lg border border-slate-300 bg-surface text-meta shadow-xl"
-    >
-      <div className="space-y-2 px-3 py-2.5">
-        {/* Priority keeps the top-right corner here too, as on every card face — not down in
-            the chip row with the labels it is weighed against. */}
-        <div className="flex items-start gap-2">
-          <p className="min-w-0 flex-1 line-clamp-2 break-words text-body font-semibold leading-snug text-slate-900">{symbol.title}</p>
-          {symbol.priority && <PriorityBadge priority={symbol.priority} />}
-        </div>
-
-        {symbol.blocked && (
-          <p className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-micro font-medium text-rose-800">
-            Blocked{symbol.blockedReason ? `: ${symbol.blockedReason}` : ''}
-          </p>
-        )}
-
-        {symbol.warnings && symbol.warnings.length > 0 && (
-          <div data-pip-warnings className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5">
-            <p className="text-micro font-bold uppercase tracking-wide text-amber-800">
-              {symbol.warnings.length === 1 ? 'Warning' : 'Warnings'}
-            </p>
-            <div className="mt-1 flex flex-wrap items-center gap-1">
-              {symbol.warnings.map((warning) => (
-                <WarningBadge
-                  key={warning.label}
-                  label={warning.label}
-                  why={warning.why ?? warning.label}
-                  tone={warning.tone}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {(type || category) && (
-          <div className="flex flex-wrap items-center gap-1">
-            {type && type.id !== NONE_TYPE_ID && (
-              <span
-                className="inline-flex items-center gap-1 rounded border px-1.5 py-px text-micro font-bold uppercase tracking-wide"
-                style={{ ...softChipColors(type.color), borderColor: tintOn(type.color, 0.32) }}
-              >
-                <TypeIcon icon={issueTypeIconKey(type)} size={11} />
-                {type.name}
-              </span>
-            )}
-            {type && type.id === NONE_TYPE_ID && (
-              <span className="text-micro text-slate-500">Type: None</span>
-            )}
-            {category && (
-              <span className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-px text-micro font-medium text-slate-700">
-                <VocabularyMark icon={initiativeCategoryIconKey(category)} color={category.color} size={11} dotClassName="h-2 w-2" />
-                {category.name}
-              </span>
-            )}
-          </div>
-        )}
-
-        <dl className="space-y-1">
-          {row(
-            'People',
-            people.length === 0 ? (
-              <span className="text-slate-500">Unassigned</span>
-            ) : (
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="flex shrink-0 items-center -space-x-1">
-                  {people.slice(0, 3).map((person) => (
-                    <PersonAvatar key={person.id} user={person} gone={person.gone} small className="ring-1 ring-surface" />
-                  ))}
-                </span>
-                <span className="min-w-0 truncate">{people.map((person) => person.name).join(', ')}</span>
-              </span>
-            ),
-          )}
-          {row(
-            'Deadline',
-            symbol.dueDate ? (
-              <DueChip item={symbol} complete={symbol.bucket === 'done'} />
-            ) : (
-              <span className="text-slate-500">—</span>
-            ),
-          )}
-          {symbol.tags && symbol.tags.length > 0 && row('Tags', <span className="flex flex-wrap items-center gap-1"><TagChips tags={symbol.tags} /></span>)}
-        </dl>
-
-        <div className="border-t border-slate-100 pt-1.5">
-          <dl className="space-y-1">
-            {row(
-              'Status',
-              <span data-pip-status className="inline-flex items-center gap-1">
-                <span className={cn('h-2 w-2 shrink-0 rounded-full', BUCKET_DOT[symbol.bucket])} />
-                {STAGE_LABELS[symbol.bucket]}
-              </span>,
-            )}
-            {symbol.boardName && row('Board', <span className="block truncate" title={symbol.boardName}>{symbol.boardName}</span>)}
-            {symbol.flowName && row('Workflow', <span className="block truncate" title={symbol.flowName}>{symbol.flowName}</span>)}
-            {symbol.laneName && row('Column', <span className="block truncate" title={symbol.laneName}>{symbol.laneName}</span>)}
-            {symbol.below && row(
-              'Below',
-              symbol.below.total === 0
-                ? <span className="text-slate-500">Nothing yet</span>
-                : <span>{symbol.below.total} {symbol.below.total === 1 ? 'item' : 'items'}{symbol.below.percent !== undefined ? ` · ${symbol.below.percent}% done` : ''}</span>,
-            )}
-          </dl>
-        </div>
-      </div>
-    </div>,
-    document.body,
-  )
-}
-
 /** One pip: a way into a child, with the child's own facts on hover. */
 export function ChildPip({ symbol, onOpen, users }: { symbol: CardSymbol; onOpen: (id: string) => void; users?: User[] }) {
   const ref = useRef<HTMLButtonElement>(null)
@@ -313,7 +160,7 @@ export function ChildPip({ symbol, onOpen, users }: { symbol: CardSymbol; onOpen
         {symbol.blocked && <Ban size={11} aria-hidden className="pointer-events-none" />}
         {!symbol.blocked && symbol.warned && <TriangleAlert size={11} aria-hidden className="pointer-events-none" />}
       </button>
-      {anchor && <PipPreview symbol={symbol} anchor={anchor} users={users} />}
+      {anchor && <CardHoverPreview symbol={symbol} anchor={anchor} users={users} />}
     </>
   )
 }
@@ -348,6 +195,9 @@ interface Props {
   completed?: boolean
   /** The people directory, to resolve `item.assignees` ids to names / initials. */
   users?: User[]
+  /** Workspace boards and card types, to resolve a linked item's rich hover reading. */
+  boards?: Board[]
+  issueTypes?: IssueType[]
   parent?: CardParent
   /** Wide "summary" card for management/initiative boards: progress bar + symbols. */
   wide?: boolean
@@ -680,7 +530,7 @@ function PriorityMark({
   )
 }
 
-function CardBase({ item, type, summary, completed = false, parent, wide, symbols, onOpenChild, flags, category, detail = 'full', tags, dropTarget, blockedTone = 'detail', draggable, onDragStateChange, locked, selected, boundary, openDependencies, openDependencyItems, hasDependencies, onOpenDependencies, dependencyLinks, onOpenLink, connectionsOpen = false, showConnections = true, lateStart, arriving, freshDone: freshDoneProp, multi, dimmed, filterDimmed, inert: inertProp, connectRoot, users, onOpen, onMultiSelect, onContextMenu, onLift, onToggleCriterion }: Props) {
+function CardBase({ item, type, summary, completed = false, parent, wide, symbols, onOpenChild, flags, category, detail = 'full', tags, dropTarget, blockedTone = 'detail', draggable, onDragStateChange, locked, selected, boundary, openDependencies, openDependencyItems, hasDependencies, onOpenDependencies, dependencyLinks, onOpenLink, connectionsOpen = false, showConnections = true, lateStart, arriving, freshDone: freshDoneProp, multi, dimmed, filterDimmed, inert: inertProp, connectRoot, users, boards, issueTypes, onOpen, onMultiSelect, onContextMenu, onLift, onToggleCriterion }: Props) {
   const complete = summary.done || completed
   // A card dimmed by an active filter is context, not a control: it keeps its place and its
   // reading, but every interaction waits for the filter to be cleared.
@@ -2046,7 +1896,16 @@ function CardBase({ item, type, summary, completed = false, parent, wide, symbol
             onMultiSelect={onMultiSelect && !locked && !inert ? () => onMultiSelect(item.id) : undefined}
           />
         )}
-        {dependencyLinks && <DependencyLinks links={dependencyLinks} blocked={blocked} onOpen={openLink} />}
+        {dependencyLinks && (
+          <DependencyLinks
+            links={dependencyLinks}
+            blocked={blocked}
+            onOpen={openLink}
+            users={users}
+            boards={boards}
+            issueTypes={issueTypes}
+          />
+        )}
       </div>
       {multi && <span className="pointer-events-none absolute inset-0 bg-indigo-500/15" aria-hidden />}
       {selectedWash('rounded-[7px]')}
@@ -2090,7 +1949,7 @@ function symbolEqual(a: CardSymbol, b: CardSymbol): boolean {
 export function cardPropsEqual(a: Props, b: Props): boolean {
   // An item is immutable: the store replaces it rather than mutating it, so a new reference is
   // a real change and the same reference is not.
-  if (a.item !== b.item || a.type !== b.type || a.users !== b.users || a.detail !== b.detail) return false
+  if (a.item !== b.item || a.type !== b.type || a.users !== b.users || a.boards !== b.boards || a.issueTypes !== b.issueTypes || a.detail !== b.detail) return false
   if (a.wide !== b.wide || a.blockedTone !== b.blockedTone) return false
   if (a.arriving !== b.arriving || a.freshDone !== b.freshDone) return false
   if (a.draggable !== b.draggable || a.locked !== b.locked) return false
@@ -2120,6 +1979,12 @@ export function cardPropsEqual(a: Props, b: Props): boolean {
   return summaryEqual(a.summary, b.summary)
 }
 
+const sameLinkList = (a?: string[], b?: string[]) => {
+  const left = a ?? []
+  const right = b ?? []
+  return left.length === right.length && left.every((value, index) => value === right[index])
+}
+
 const linkListEqual = (a: CardLinks['dependencies'], b: CardLinks['dependencies']) =>
   a === b ||
   (a.length === b.length &&
@@ -2130,7 +1995,15 @@ const linkListEqual = (a: CardLinks['dependencies'], b: CardLinks['dependencies'
         link.stage === b[index].stage &&
         link.away === b[index].away &&
         link.blocked === b[index].blocked &&
-        link.blockedReason === b[index].blockedReason,
+        link.blockedReason === b[index].blockedReason &&
+        link.typeId === b[index].typeId &&
+        link.priority === b[index].priority &&
+        link.dueDate === b[index].dueDate &&
+        link.boardId === b[index].boardId &&
+        link.laneName === b[index].laneName &&
+        link.initiativeCategoryId === b[index].initiativeCategoryId &&
+        sameLinkList(link.assigneeIds, b[index].assigneeIds) &&
+        sameLinkList(link.tagIds, b[index].tagIds),
     ))
 
 const dependencyLinksEqual = (a?: CardLinks, b?: CardLinks) =>

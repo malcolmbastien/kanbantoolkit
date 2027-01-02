@@ -480,6 +480,8 @@ export function BoardSummary({
         parent={parent}
         wide
         users={users}
+        boards={boards}
+        issueTypes={issueTypes}
         symbols={symbols}
         onOpenChild={revealItem}
         // The same health rules the dashboard's Health column reads, in the same words — except

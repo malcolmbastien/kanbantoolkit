@@ -210,8 +210,10 @@ open work this card waits on, then **Waiting on this** (*waiting on this card*, 
 lists the open work waiting on it. Closed and satisfied links stay in the drawer; if every link is
 closed, the section is not drawn. Each row names the linked item with its current stage pill — an
 initiative's derived stage or a card's column — and a small rose **Blocked** badge when the linked
-item is marked blocked, with the reason in the row's hover title; a blocked linked item also takes
-a rose row edge. Pressing a row opens that item in the side drawer on the current board without
+item is marked blocked; a blocked linked item also takes a rose row edge. Hovering a row replaces
+the native tooltip with a rich preview of the linked card: its title, priority, blocked reason,
+type or category, people, deadline, tags, status, and home board and column. Moving off the row or
+scrolling closes it. Pressing a row opens that item in the side drawer on the current board without
 opening the card carrying the row; when the item lives on another board the drawer carries its
 normal off-board notice and **Open on board** action instead of navigating away. The rows stay
 readable but disabled on a locked or read-only card.

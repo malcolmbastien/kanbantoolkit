@@ -86,6 +86,12 @@ describe('card memo', () => {
         props({ dependencyLinks: { ...links, dependencies: [{ ...links.dependencies[0], away: false }] } }),
       ),
     ).toBe(false)
+    expect(
+      cardPropsEqual(
+        props({ dependencyLinks: links }),
+        props({ dependencyLinks: { ...links, dependencies: [{ ...links.dependencies[0], priority: 'high' }] } }),
+      ),
+    ).toBe(false)
     expect(cardPropsEqual(props(), props({ connectionsOpen: true }))).toBe(false)
     expect(cardPropsEqual(props(), props({ lateStart: '12 Mar' }))).toBe(false)
     expect(cardPropsEqual(props(), props({ locked: true }))).toBe(false)
@@ -745,6 +751,8 @@ describe('card face — dependency links', () => {
     expect(html).toContain('Open Design project intake — Done on another board')
     expect(html).toContain('Open Identity contract — In Progress')
     expect(html).toContain('Open Develop user story — Committed')
+    // The row's reading is the rich hover preview; no native title is left to draw a second tooltip.
+    expect(html).not.toContain('title="Open ')
     // A row with a handler is a button that opens the linked item.
     expect(html.match(/data-card-link=""/g)).toHaveLength(3)
     expect(html.match(/disabled=""/g)).toBeNull()

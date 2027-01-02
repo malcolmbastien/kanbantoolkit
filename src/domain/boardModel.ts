@@ -1,5 +1,5 @@
 import { dependencyState, isArchived, isOpen, type Graph, type Rollup, type Status } from './derive'
-import { effectiveStage, isDeliveryStage, isDeliveryWorkStage, isDiscoveryStage } from './lanes'
+import { effectiveStage, isDeliveryStage, isDeliveryWorkStage, isDiscoveryStage, lanePath } from './lanes'
 import type { Item, Lane, Placement, Stage } from './types'
 
 /**
@@ -25,6 +25,15 @@ export interface CardLink {
   /** True when the linked item is currently marked blocked. */
   blocked?: boolean
   blockedReason?: string
+  /** The linked item's own facts, read by the Full face's hover preview. */
+  typeId?: string
+  priority?: Item['priority']
+  dueDate?: string
+  assigneeIds?: string[]
+  tagIds?: string[]
+  initiativeCategoryId?: string
+  boardId?: string
+  laneName?: string
 }
 
 /** The dependency links touching one card, in both directions. */
@@ -262,7 +271,8 @@ export function buildBoardModel(graph: Graph): BoardModel {
     const readLink = (id: string): CardLink | undefined => {
       const target = itemsById.get(id)
       if (!target || target.archived) return undefined
-      const targetBoard = placementByItem.get(id)?.boardId
+      const targetPlacement = placementByItem.get(id)
+      const targetBoard = targetPlacement?.boardId
       return {
         id: target.id,
         title: target.title,
@@ -270,6 +280,14 @@ export function buildBoardModel(graph: Graph): BoardModel {
         away: Boolean(ownBoard && targetBoard && ownBoard !== targetBoard),
         blocked: Boolean(target.blocked),
         ...(target.blocked && target.blockedReason ? { blockedReason: target.blockedReason } : {}),
+        typeId: target.typeId,
+        ...(target.priority ? { priority: target.priority } : {}),
+        ...(target.dueDate ? { dueDate: target.dueDate } : {}),
+        ...(target.assignees?.length ? { assigneeIds: target.assignees } : {}),
+        ...(target.tagIds?.length ? { tagIds: target.tagIds } : {}),
+        ...(target.initiativeCategoryId ? { initiativeCategoryId: target.initiativeCategoryId } : {}),
+        ...(targetBoard ? { boardId: targetBoard } : {}),
+        ...(targetPlacement ? { laneName: lanePath(graph.lanes, targetPlacement.laneId).join(' / ') } : {}),
       }
     }
     // Only live waits belong on the card face; satisfied and closed links stay in the drawer.

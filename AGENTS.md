@@ -318,8 +318,10 @@ task-master list            # terminal 2
   accent) then **Waiting on this** (waiting on this card, indigo accent), listing only open links;
   closed/satisfied links stay in the drawer and the section disappears when none are open. Each
   row is a button naming the linked item and its stage pill plus a rose **Blocked** badge and rose
-  row edge when the linked item is marked blocked (reason in the title), with no away-arrow icon;
-  pressing a row opens that item in the side drawer on the current board without opening or
+  row edge when the linked item is marked blocked, with no away-arrow icon and no native `title`;
+  hovering a row opens a rich preview of the linked card (title, blocked reason, priority, type or
+  category, people, deadline, tags, status, board and column) that closes on leave or scroll.
+  Pressing a row opens that item in the side drawer on the current board without opening or
   dragging the source card (an off-board item keeps its notice), rows are disabled when the card
   is locked, read-only or inert, and archived targets stay in the drawer. The boundary workflow renders external dependencies as compact summary rows in their
   stage columns at every board detail level, never full card chrome or a Mini hover tile. Blocked cards take the same rose-50

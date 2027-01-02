@@ -535,9 +535,11 @@ the parent row in the body. A type None card draws no cap or strip. At Full, bel
 exit-criteria checklist, a **Links (N)** section lists open dependencies in both directions:
 **Depends on** (*must finish first*, amber) and **Waiting on this** (*waiting on this card*,
 indigo). Each row names the linked item, its stage pill, and a small rose **Blocked** badge when
-the linked item is marked blocked (with the reason in its title and a rose row edge). Closed and
-satisfied links stay in the drawer, and when none are open the section is not drawn. Pressing a
-row opens that item in the side drawer on the current board without opening the card carrying it;
+the linked item is marked blocked (with a rose row edge). Hovering a row opens a rich preview of
+the linked card with its priority, blocked reason, type or category, people, deadline, tags,
+status, board and column instead of a native tooltip. Closed and satisfied links stay in the
+drawer, and when none are open the section is not drawn. Pressing a row opens that item in the
+side drawer on the current board without opening the card carrying it;
 an item on another board keeps the standard off-board notice and **Open on board** action.
 **Waiting on N** remains the live open-wait count. The **Dependencies from other boards** workflow below the cards shows external
 dependencies as compact summary rows in their stage columns rather than full card chrome, at every

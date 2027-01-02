@@ -405,7 +405,7 @@ export const MANUAL_PAGES: ManualPage[] = [
           'Depends on lists what a card waits on; Waiting on this lists work waiting on it. A dependency that reaches Done stops counting as open.',
           'The Connections button toggles the lens for the board. If it is pressed while a card is open, scope it to that card.',
           'The boundary workflow at the bottom of a team board lists external dependencies from other boards and the local cards that wait on them.',
-          'A blocked linked item keeps its Blocked badge and reason on the dependency row; the reason is in the row title.',
+          'A blocked linked item keeps its Blocked badge on the dependency row, and hovering the row opens a rich preview of the linked card with its blocked reason, priority, people, deadline, tags, status and location.',
         ],
       },
       {
