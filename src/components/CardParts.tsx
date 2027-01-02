@@ -789,7 +789,6 @@ function DependencyLinkRow({
   }, [anchor])
 
   const stage = STAGE_LABELS[link.stage]
-  const label = `Open ${link.title} — ${stage}${link.blocked ? `, blocked${link.blockedReason ? `: ${link.blockedReason}` : ''}` : ''}${link.away ? ' on another board' : ''}`
   const symbol = anchor ? linkSymbol(link, boards, issueTypes) : undefined
 
   return (
@@ -802,7 +801,6 @@ function DependencyLinkRow({
         data-card-link-away={link.away ? '' : undefined}
         data-card-link-blocked={link.blocked ? 'true' : undefined}
         disabled={!onOpen}
-        aria-label={label}
         onPointerEnter={(event) => {
           if (event.pointerType !== 'mouse') return
           setAnchor(event.currentTarget.getBoundingClientRect())
@@ -826,18 +824,25 @@ function DependencyLinkRow({
           onOpen ? (blocked ? 'cursor-pointer hover:bg-rose-200/70' : 'cursor-pointer hover:bg-slate-100') : 'cursor-default',
         )}
       >
-        <span className="min-w-0 flex-1 break-words text-meta font-medium leading-snug text-slate-800">{link.title}</span>
+        <span className="sr-only">Open </span>
+        <span className="min-w-0 flex-1 break-words text-meta font-medium leading-snug text-slate-800">{link.title}</span>{' '}
         {link.blocked && (
-          <span
-            data-card-link-blocked-badge
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-rose-200 bg-surface px-1.5 py-px text-micro font-semibold text-rose-800"
-          >
-            <TriangleAlert size={10} aria-hidden /> Blocked
-          </span>
+          <>
+            <span
+              data-card-link-blocked-badge
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-rose-200 bg-surface px-1.5 py-px text-micro font-semibold text-rose-800"
+            >
+              <TriangleAlert size={10} aria-hidden /> Blocked
+            </span>{' '}
+          </>
         )}
         <span className={cn('shrink-0 whitespace-nowrap rounded-md px-1.5 py-px text-micro font-semibold', stageChip(link.stage))}>
           {stage}
         </span>
+        {link.blocked && (
+          <span className="sr-only">{link.blockedReason ? `, blocked: ${link.blockedReason}` : ', blocked'}</span>
+        )}
+        {link.away && <span className="sr-only"> on another board</span>}
       </button>
       {anchor && symbol && <CardHoverPreview symbol={symbol} anchor={anchor} users={users} kind="dependency" />}
     </li>

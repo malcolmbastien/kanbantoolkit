@@ -6,6 +6,7 @@ import { initiativesCarryingCategory, itemsCarryingTag } from '@/domain/board'
 import { nextUnusedColor } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/store'
+import { useAuth } from '@/lib/auth'
 import { useMay } from '@/lib/permissions'
 import { BoardAccessPanel } from './BoardAccessPanel'
 import { useDialogFocus } from '@/lib/useDialogFocus'
@@ -68,6 +69,7 @@ export function BoardSettings() {
   const removeLinkedWorkflow = useStore((s) => s.removeLinkedWorkflow)
   const close = useStore((s) => s.toggleBoardSettings)
   const may = useMay()
+  const signedIn = useAuth((s) => Boolean(s.user))
   const dialogRef = useRef<HTMLDivElement>(null)
   // A dialog over the board: the caret is in it, Tab stays in it, Escape puts the caret back on
   // the control that opened it.
@@ -242,7 +244,7 @@ export function BoardSettings() {
     )
   }
   if (isProgram) tabs.push({ id: 'boards', label: 'Boards' })
-  if (may('board.access')) tabs.push({ id: 'access', label: 'Access' })
+  if (signedIn && may('board.access')) tabs.push({ id: 'access', label: 'Access' })
   if (!isAggregatingBoard) tabs.push({ id: 'export', label: 'Export' })
   const activeTab = tabs.some((entry) => entry.id === tab) ? tab : 'general'
 
@@ -925,7 +927,7 @@ export function BoardSettings() {
             </div>
           )}
 
-          {may('board.access') && (
+          {signedIn && may('board.access') && (
             <div
               role="tabpanel"
               id="board-settings-panel-access"

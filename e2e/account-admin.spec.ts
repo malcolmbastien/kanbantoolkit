@@ -69,18 +69,20 @@ test('the workspace has a name and an end, and no bill at all', async ({ page })
   await expect(page.getByRole('button', { name: 'Delete this workspace…' })).toBeVisible()
 })
 
-test('the instance administrator reads health and the error inbox', async ({ page }) => {
+test('the account administrator reads health and the error inbox', async ({ page }) => {
   await signIn(page)
   await openAdmin(page)
 
   // A client error is the one thing this screen exists to show; seed one through the same public
-  // route the browser uses, then open the tab.
+  // route the browser uses, then open the tab. The message is unique per attempt so a retry on the
+  // same instance finds its own row rather than matching all earlier ones.
+  const message = `Cannot read properties of undefined (probe ${Date.now()})`
   expect(
     (
       await page.request.post(`${ORIGIN}/api/errors`, {
         data: {
-          message: 'Cannot read properties of undefined',
-          stack: 'TypeError: Cannot read properties of undefined\n    at Board',
+          message,
+          stack: `TypeError: ${message}\n    at Board`,
           url: '/app?board=b-atlas',
           view: 'board',
           release: 'abc1234',
@@ -97,7 +99,7 @@ test('the instance administrator reads health and the error inbox', async ({ pag
   await expect(health.locator('[data-health-errors]')).toBeVisible()
 
   // The row opens the report without a query or an address in it.
-  await health.getByRole('button', { name: /Cannot read properties/ }).click()
+  await health.getByRole('button', { name: message }).click()
   const detail = health.locator('[data-health-error-detail]')
   await expect(detail).toBeVisible()
   await expect(detail).toContainText('TypeError')
@@ -167,32 +169,8 @@ test('a member is removed, and the account goes with them', async ({ page, brows
   }
 })
 
-test('deleting the workspace asks for its name, and takes its accounts with it', async ({ page, playwright }) => {
+test('deleting the workspace asks for its name, and takes its accounts with it', async ({ page }) => {
   await signIn(page)
-
-  // Somebody has to be outside the workspace before its accounts can go: deleting it would otherwise
-  // remove the deployment's last administrator, which the server refuses. An operator — administers
-  // the deployment, belongs to no workspace — is appointed here, through the same routes a screen
-  // would call. A request context of its own, so signing the operator in does not take the cookie
-  // away from the page that is about to delete the workspace.
-  const api = await playwright.request.newContext({ baseURL: ORIGIN })
-  try {
-    // The operator has to exist before anybody can appoint them: signing in is what creates the
-    // account, and it happens in a jar of its own so the page keeps the owner's cookie. The roster
-    // is closed by default, so the domain these tests use is opened first.
-    expect((await page.request.patch(`${ORIGIN}/api/admin/settings`, { data: { allowedDomains: ['example.com'] } })).ok()).toBeTruthy()
-    expect((await api.post('/api/auth/dev', { data: { email: 'operator@example.com' } })).ok()).toBeTruthy()
-    const directory = (await (await page.request.get(`${ORIGIN}/api/admin/users?q=operator`)).json()) as {
-      people: Array<{ id: string; email: string }>
-    }
-    const operator = directory.people.find((person) => person.email === 'operator@example.com')!
-    expect((await page.request.patch(`${ORIGIN}/api/admin/users/${operator.id}/instance`, { data: { role: 'admin' } })).ok()).toBeTruthy()
-    // They belong to no workspace already — arrival is an account, not a seat — so deleting this
-    // one leaves them administering the deployment.
-  } finally {
-    await api.dispose()
-  }
-
   await openAdmin(page)
 
   // The name a person types is the workspace's, and the server checks it. (The previous test
@@ -232,43 +210,28 @@ test('deleting the workspace asks for its name, and takes its accounts with it',
   expect((await page.request.get(`${ORIGIN}/api/auth/providers`)).ok()).toBeTruthy()
 })
 
-test('a deleted workspace comes back for an administrator, and no second can be made', async ({ page, playwright }) => {
-  // The previous test deleted the workspace *and its accounts*, and left one operator administering
-  // the deployment. That is the interesting state (task 163): the workspace comes with the
-  // installation, so it comes back the same way — not from a form, and not for just anybody.
-  const api = await playwright.request.newContext({ baseURL: ORIGIN })
-  try {
-    // A stranger signing in is an account, not a seat: they are told where they stand, and given
-    // nothing to press. There is no sign-up that would make them a team.
-    // The front door is the screen: the workspace was deleted, so nobody is signed in and there is
-    // nothing behind it.
-    await page.goto(`${ORIGIN}/app?board=b-atlas`)
-    await expect(page.getByPlaceholder('you@example.com')).toBeVisible()
-    await page.getByPlaceholder('you@example.com').fill('founder@example.com')
-    await page.getByRole('button', { name: 'Sign in as this address' }).click()
-    await expect(page.getByText('Not in this workspace')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Create a workspace' })).toHaveCount(0)
+test('a deleted workspace starts fresh for the next arrival, and no second can be made', async ({ page }) => {
+  // The previous test deleted the workspace and every account in it. On this model the next
+  // arrival is the first account again: they install the one workspace, empty, as its Admin —
+  // there is no second workspace and nobody chooses this one.
+  await page.goto(`${ORIGIN}/app?board=b-atlas`)
+  await expect(page.getByPlaceholder('you@example.com')).toBeVisible()
+  await page.getByPlaceholder('you@example.com').fill('founder@example.com')
+  await page.getByRole('button', { name: 'Sign in as this address' }).click()
+  await expect(page.getByRole('button', { name: /Founder/ })).toBeVisible()
+  await expect(page.getByText('This workspace is empty')).toBeVisible()
 
-    const refused = await page.request.post(`${ORIGIN}/api/workspaces`, { data: { name: 'Northwind' } })
-    expect(refused.status()).toBe(409)
-    expect(((await refused.json()) as { error: string }).error).toContain('one workspace')
-    expect((await page.request.get(`${ORIGIN}/api/workspace`)).status()).toBe(404)
+  const refused = await page.request.post(`${ORIGIN}/api/workspaces`, { data: { name: 'Northwind' } })
+  expect(refused.status()).toBe(409)
+  expect(((await refused.json()) as { error: string }).error).toContain('one workspace')
 
-    // The operator who was left administering the deployment re-opens it by arriving. The name is
-    // the installation's (`WORKSPACE_NAME`, set for this instance in `playwright.config.ts`), and
-    // they are its administrator — there is no second workspace and nobody chose this one.
-    expect((await api.post('/api/auth/dev', { data: { email: 'operator@example.com' } })).ok()).toBeTruthy()
-    const reopened = await api.get('/api/workspace')
-    expect(reopened.status()).toBe(200)
-    const panel = (await (await api.get('/api/admin/workspace')).json()) as { workspace: { name: string } }
-    expect(panel.workspace.name).toBe('Team Atlas')
-
-    const session = (await (await api.get('/api/auth/session')).json()) as {
-      workspaces: Array<{ role: string }>
-    }
-    expect(session.workspaces).toHaveLength(1)
-    expect(session.workspaces[0].role).toBe('admin')
-  } finally {
-    await api.dispose()
+  const workspace = (await (await page.request.get(`${ORIGIN}/api/workspace`)).json()) as {
+    boards: unknown[]
   }
+  expect(workspace.boards).toEqual([])
+  const session = (await (await page.request.get(`${ORIGIN}/api/auth/session`)).json()) as {
+    workspaces: Array<{ role: string }>
+  }
+  expect(session.workspaces).toHaveLength(1)
+  expect(session.workspaces[0].role).toBe('admin')
 })

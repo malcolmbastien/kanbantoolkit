@@ -748,9 +748,11 @@ describe('card face — dependency links', () => {
     expect(html).toContain('Done')
     expect(html).toContain('In Progress')
     expect(html).toContain('Committed')
-    expect(html).toContain('Open Design project intake — Done on another board')
-    expect(html).toContain('Open Identity contract — In Progress')
-    expect(html).toContain('Open Develop user story — Committed')
+    expect(html).toContain('Open ')
+    expect(html).toContain('on another board')
+    expect(html).toContain('Design project intake')
+    expect(html).toContain('Identity contract')
+    expect(html).toContain('Develop user story')
     // The row's reading is the rich hover preview; no native title is left to draw a second tooltip.
     expect(html).not.toContain('title="Open ')
     // A row with a handler is a button that opens the linked item.

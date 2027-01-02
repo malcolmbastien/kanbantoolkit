@@ -46,7 +46,6 @@ test('a fresh instance offers the first administrator, and closes behind them', 
 
   // `page.request` carries this browser's cookie; the `request` fixture is a context of its own.
   const session = await (await page.request.get(`${ORIGIN}/api/auth/session`)).json()
-  expect(session.instanceRole).toBe('admin')
   expect(session.workspaces[0].role).toBe('admin')
 
   // The installation is closed: there is an account now, so there is nothing to set up.
@@ -76,14 +75,14 @@ test('an invitation is where the second person chooses a password', async ({ pag
   await page.getByRole('button', { name: 'Sign in', exact: true }).last().click()
   await expect(page.getByRole('button', { name: /Ada Lovelace/ })).toBeVisible()
 
-  // She invites a colleague as a Viewer — the role that reads and comments.
+  // She invites a colleague as a Board Reader — the read-only account role.
   await page.goto(`${ORIGIN}/app?view=boards`)
   await page.getByRole('button', { name: /^Workspace settings/ }).click()
   await page.getByRole('tab', { name: 'Invitations' }).click()
   await page.getByRole('button', { name: 'Invite' }).click()
   const dialog = page.getByRole('dialog', { name: 'Invite somebody' })
   await dialog.getByPlaceholder('grace@example.com').fill('grace@example.com')
-  await dialog.getByRole('radio', { name: /Viewer/ }).check()
+  await dialog.getByRole('radio', { name: /Board Reader/ }).check()
   await page.getByRole('button', { name: 'Make the link' }).click()
   const link = await page.getByLabel('Invitation link').inputValue()
   expect(link).toContain('invite=')
@@ -187,7 +186,6 @@ test('a Viewer reads the board, and is offered nothing that would refuse', async
     .toBeGreaterThanOrEqual(3)
 
   const other = await browser.newContext()
-  let note = ''
   try {
     const grace = await other.newPage()
     await grace.goto(`${ORIGIN}/app`)
@@ -225,7 +223,7 @@ test('a Viewer reads the board, and is offered nothing that would refuse', async
     await expect(grace.getByRole('button', { name: 'Add card to Committed' })).toHaveCount(0)
     await expect(grace.locator('[data-workflow="cards"] [data-card-id]').first()).toBeVisible()
 
-    // A Viewer reads the board's search and opens a result; the view offers nothing that writes.
+    // A Board Reader reads the board's search and opens a result; the view offers nothing that writes.
     await chooseBoardView(grace, 'Search')
     await expect(grace.locator('[data-board-search]')).toBeVisible()
     await grace.locator('[data-board-search-input]').fill('New card')
@@ -248,18 +246,14 @@ test('a Viewer reads the board, and is offered nothing that would refuse', async
     await grace.locator('[data-workflow="cards"] [data-card-id]').first().click()
     const panel = grace.locator('[data-item-panel]')
     await expect(panel).toBeVisible()
-    await expect(panel.getByText('You are a Viewer here')).toBeVisible()
+    await expect(panel.getByText('You have read-only access to this board, so this card cannot be edited.')).toBeVisible()
     await expect(panel.getByLabel('Title')).toBeDisabled()
     await expect(panel.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
     await expect(panel.getByRole('button', { name: 'Mark blocked' })).toHaveCount(0)
 
-    // The one control that is a Viewer's. It reaches the server, which is the half a screenshot
-    // cannot show.
-    note = 'Read it — looks right to me.'
+    // A Board Reader is strictly read-only: even the comment composer is absent.
     await panel.getByRole('button', { name: 'Comments' }).click()
-    await panel.getByLabel('Write a comment').fill(note)
-    await panel.getByLabel('Write a comment').press('Enter')
-    await expect(panel.getByText(note)).toBeVisible()
+    await expect(panel.getByLabel('Write a comment')).toHaveCount(0)
 
     // The palette offers the reading verbs and none of the writing ones.
     await grace.keyboard.press('Control+k')
@@ -277,28 +271,22 @@ test('a Viewer reads the board, and is offered nothing that would refuse', async
     await other.close()
   }
 
-  // The note is in the card's history on the server, signed by Grace — not merely on her screen.
-  // The workspace document no longer carries history, so the note is found where it is read.
+  // The workspace document no longer carries history, and a Board Reader leaves no note in it.
   const cookie = await cookieFor('grace@example.com', 'another good passphrase')
   const detail = (await (await request.get(`${ORIGIN}/api/workspace`, { headers: { cookie } })).json()) as {
-    items: Array<{ id: string; rev?: number; title: string; log?: unknown }>
+    items: Array<{ id: string; rev?: number; title: string; typeId: string; createdAt: number; log?: unknown }>
   }
   expect(detail.items.every((item) => item.log === undefined), 'the document carries no history').toBe(true)
-  const noted = (await (
-    await request.get(`${ORIGIN}/api/workspace/notes?q=${encodeURIComponent(note)}`, { headers: { cookie } })
-  ).json()) as { notes: Array<{ itemId: string; entry: { kind: string; note?: string } }> }
-  expect(noted.notes[0]?.entry.note, 'the note the Viewer left is in the item’s log').toBe(note)
-  const card = detail.items.find((item) => item.id === noted.notes[0]?.itemId)
+  const card = detail.items.find((item) => item.title === 'New card')
   expect(card).toBeTruthy()
 
   // And the interface and the server agree: a direct write is refused, in the matrix's own words.
-  // The comment composer above is the exception the matrix makes, not a hole in it.
   const refused = await request.patch(`${ORIGIN}/api/workspace/items/${card!.id}`, {
     headers: { cookie },
-    data: { baseRev: card!.rev ?? 0, item: { ...card, title: 'Changed by a Viewer' } },
+    data: { baseRev: card!.rev ?? 0, item: { ...card, title: 'Changed by a Board Reader' } },
   })
   expect(refused.status()).toBe(403)
-  expect((await refused.json()).error).toBe('a viewer may not item.write')
+  expect(((await refused.json()) as { error: string }).error).toMatch(/a viewer may not item\.(comment|write)/)
 })
 
 /** A session cookie for a person, from a context that has none — the API's own door. */

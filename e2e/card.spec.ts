@@ -669,7 +669,7 @@ test('Full cards list dependency links in both directions and open the linked it
   await expect(rows.nth(0).locator('[data-card-link-blocked-badge]')).toContainText('Blocked')
   await expect(rows.nth(0).locator('[data-card-link-blocked-badge]')).not.toHaveAttribute('title')
   await expect(rows.nth(0)).not.toHaveAttribute('title')
-  await expect(rows.nth(0)).toHaveAttribute('aria-label', /blocked: Waiting on the gateway contract/)
+  await expect(rows.nth(0)).toHaveAccessibleName(/blocked: Waiting on the gateway contract/)
   await expect(rows.nth(0)).toHaveClass(/border-rose-400/)
   await expect(rows.nth(1)).toHaveAttribute('data-card-link-id', 'st-identity-contract')
   await expect(rows.nth(1)).not.toHaveAttribute('data-card-link-blocked')
@@ -732,7 +732,7 @@ test('dependency links draw only at Full and take the blocked card’s rose surf
   await expect(links).toHaveClass(/bg-rose-50/)
   const row = links.locator('[data-card-link-id="init-identity"]')
   await expect(row).toHaveClass(/bg-rose-100/)
-  await expect(row).toHaveAttribute('aria-label', /on another board/)
+  await expect(row).toHaveAccessibleName(/on another board/)
 
   for (const level of ['Summary', 'Compact', 'Mini'] as const) {
     await page.getByRole('radio', { name: level }).click()
