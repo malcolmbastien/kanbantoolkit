@@ -11,10 +11,11 @@ import {
   type ProgramWorkMapInitiativeNode,
   type ProgramWorkMapTeamNode,
 } from '@/domain/programWorkMap'
-import { layoutProgramWorkMap, workMapEdgeMarkerPoint, workMapEdgePath, WORKMAP_DEPENDENCY_MARKER_HEIGHT, WORKMAP_DEPENDENCY_MARKER_WIDTH } from '@/domain/workMapLayout'
+import { layoutProgramWorkMap, workMapEdgeMarkerPoint, workMapEdgeShape, WORKMAP_DEPENDENCY_MARKER_HEIGHT, WORKMAP_DEPENDENCY_MARKER_WIDTH } from '@/domain/workMapLayout'
 import { cn } from '@/lib/utils'
 import { useCoarsePointer, usePhone } from '@/lib/viewport'
 import { useStore } from '@/store'
+import { WorkMapEdgeArrow } from './WorkMapEdgeArrow'
 
 const MIN_SCALE = 0.35
 const MAX_SCALE = 2.5
@@ -1102,6 +1103,17 @@ function ProgramWorkMapCanvas({
   const stageRef = useRef<HTMLDivElement>(null)
   const transformRef = useRef<Transform>({ x: 0, y: 0, scale: 1 })
   const fitRef = useRef(true)
+  const dependencyEdgesByPair = useMemo(() => {
+    const groups = new Map<string, ProgramWorkMapEdge[]>()
+    for (const edge of map.edges) {
+      if (edge.kind !== 'dependency') continue
+      const key = dependencyPairKey(edge)
+      const group = groups.get(key)
+      if (group) group.push(edge)
+      else groups.set(key, [edge])
+    }
+    return groups
+  }, [map.edges])
   const drawnEdges = useMemo(() => {
     const seenPairs = new Set<string>()
     return map.edges.filter((edge) => {
@@ -1112,9 +1124,22 @@ function ProgramWorkMapCanvas({
       return true
     })
   }, [map.edges])
-  const edgePaths = useMemo(
-    () => new Map(drawnEdges.map((edge) => [edge.id, workMapEdgePath(layout, edge)] as const)),
-    [layout, drawnEdges],
+  const edgeShapes = useMemo(
+    () =>
+      new Map(
+        drawnEdges.map((edge) => {
+          const shape = workMapEdgeShape(layout, edge)
+          const bothWays =
+            edge.kind === 'dependency' &&
+            Boolean(
+              dependencyEdgesByPair
+                .get(dependencyPairKey(edge))
+                ?.some((other) => other.from === edge.to && other.to === edge.from),
+            )
+          return [edge.id, { ...shape, bothWays }] as const
+        }),
+      ),
+    [dependencyEdgesByPair, drawnEdges, layout],
   )
   const dependencyMarkers = useMemo(() => {
     const teamById = new Map(map.teams.map((team) => [team.id, team]))
@@ -1360,29 +1385,55 @@ function ProgramWorkMapCanvas({
             const active = edgeActive(edge)
             const dim = edgeDim(edge)
             const dependency = edge.kind === 'dependency'
+            const shape = edgeShapes.get(edge.id)
+            const tone = dependency ? 'rose' : 'indigo'
+            const width = active ? 2.4 : 1.5
             return (
-              <path
-                key={edge.id}
-                data-program-workmap-edge={edge.id}
-                data-program-workmap-edge-kind={edge.kind}
-                data-workmap-edge-active={active ? 'true' : undefined}
-                data-workmap-edge-dim={dim ? 'true' : undefined}
-                d={edgePaths.get(edge.id) ?? ''}
-                fill="none"
-                strokeWidth={active ? 2.4 : 1.5}
-                strokeLinecap="round"
-                className={cn(
-                  'transition-opacity duration-150 motion-reduce:transition-none',
-                  dependency
-                    ? active
-                      ? 'stroke-rose-600 opacity-100'
-                      : 'stroke-rose-400 opacity-70'
-                    : active
-                      ? 'stroke-indigo-600 opacity-100'
-                      : 'stroke-indigo-300 opacity-60',
-                  dim && 'opacity-15',
+              <g key={edge.id}>
+                <path
+                  data-program-workmap-edge={edge.id}
+                  data-program-workmap-edge-kind={edge.kind}
+                  data-workmap-edge-active={active ? 'true' : undefined}
+                  data-workmap-edge-dim={dim ? 'true' : undefined}
+                  d={shape?.d ?? ''}
+                  fill="none"
+                  strokeWidth={width}
+                  strokeLinecap="round"
+                  className={cn(
+                    'transition-opacity duration-150 motion-reduce:transition-none',
+                    dependency
+                      ? active
+                        ? 'stroke-rose-600 opacity-100'
+                        : 'stroke-rose-400 opacity-70'
+                      : active
+                        ? 'stroke-indigo-600 opacity-100'
+                        : 'stroke-indigo-300 opacity-60',
+                    dim && 'opacity-15',
+                  )}
+                />
+                {dependency && shape?.bothWays && shape.startArrow && (
+                  <WorkMapEdgeArrow
+                    edgeId={edge.id}
+                    end="start"
+                    d={shape.startArrow}
+                    tone={tone}
+                    active={active}
+                    dim={dim}
+                    strokeWidth={width}
+                  />
                 )}
-              />
+                {dependency && shape?.endArrow && (
+                  <WorkMapEdgeArrow
+                    edgeId={edge.id}
+                    end="end"
+                    d={shape.endArrow}
+                    tone={tone}
+                    active={active}
+                    dim={dim}
+                    strokeWidth={width}
+                  />
+                )}
+              </g>
             )
           })}
         </svg>
@@ -1533,6 +1584,9 @@ function ProgramWorkMapCanvas({
         <span className="inline-flex items-center gap-1.5">
           <span data-workmap-legend-line="dependency" className="h-0 w-5 border-t-2 border-rose-500" aria-hidden />
           Depends on
+          <span data-workmap-legend-arrow="dependency" aria-hidden className="text-rose-600">
+            →
+          </span>
         </span>
       </div>
 

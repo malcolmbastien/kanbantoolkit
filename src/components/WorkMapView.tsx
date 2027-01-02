@@ -22,7 +22,7 @@ import {
   type WorkMapPersonNode,
   type WorkMapWorkNode,
 } from '@/domain/workMap'
-import { layoutWorkMap, workMapEdgePath } from '@/domain/workMapLayout'
+import { layoutWorkMap, workMapEdgeShape } from '@/domain/workMapLayout'
 import { buildBoardModel } from '@/domain/boardModel'
 import { initiativeInvolvement } from '@/domain/initiativeInvolvement'
 import { cn } from '@/lib/utils'
@@ -31,6 +31,7 @@ import { useStore } from '@/store'
 import { PersonAvatar } from './PersonAvatar'
 import { PRIORITY_META } from './PriorityBadge'
 import { ProgramWorkMapView } from './ProgramWorkMapView'
+import { WorkMapEdgeArrow } from './WorkMapEdgeArrow'
 import { InitiativeInvolvement } from './item-panel/InitiativeInvolvement'
 
 const MIN_SCALE = 0.35
@@ -1372,10 +1373,10 @@ function WorkMapCanvas({
   const stageRef = useRef<HTMLDivElement>(null)
   const transformRef = useRef<Transform>({ x: 0, y: 0, scale: 1 })
   const fitRef = useRef(true)
-  const edgePaths = useMemo(
+  const edgeShapes = useMemo(
     () =>
       new Map(
-        [...map.edges, ...map.dependencyEdges].map((edge) => [edge.id, workMapEdgePath(layout, edge)] as const),
+        [...map.edges, ...map.dependencyEdges].map((edge) => [edge.id, workMapEdgeShape(layout, edge)] as const),
       ),
     [layout, map.edges, map.dependencyEdges],
   )
@@ -1635,7 +1636,7 @@ function WorkMapCanvas({
                 data-workmap-edge={edge.id}
                 data-workmap-edge-active={active ? 'true' : undefined}
                 data-workmap-edge-dim={dim ? 'true' : undefined}
-                d={edgePaths.get(edge.id) ?? ''}
+                d={edgeShapes.get(edge.id)?.d ?? ''}
                 fill="none"
                 strokeWidth={active ? 2.4 : 1.4}
                 strokeLinecap="round"
@@ -1650,22 +1651,35 @@ function WorkMapCanvas({
           {map.dependencyEdges.map((edge) => {
             const active = edgeActive(edge.from, edge.to)
             const dim = edgeDim(edge.from, edge.to)
+            const shape = edgeShapes.get(edge.id)
             return (
-              <path
-                key={edge.id}
-                data-workmap-dependency-edge={edge.id}
-                data-workmap-edge-active={active ? 'true' : undefined}
-                data-workmap-edge-dim={dim ? 'true' : undefined}
-                d={edgePaths.get(edge.id) ?? ''}
-                fill="none"
-                strokeWidth={active ? 2.2 : 1.5}
-                strokeLinecap="round"
-                className={cn(
-                  'transition-opacity duration-150 motion-reduce:transition-none',
-                  active ? 'stroke-rose-600 opacity-100' : 'stroke-rose-400 opacity-70',
-                  dim && 'opacity-15',
+              <g key={edge.id}>
+                <path
+                  data-workmap-dependency-edge={edge.id}
+                  data-workmap-edge-active={active ? 'true' : undefined}
+                  data-workmap-edge-dim={dim ? 'true' : undefined}
+                  d={shape?.d ?? ''}
+                  fill="none"
+                  strokeWidth={active ? 2.2 : 1.5}
+                  strokeLinecap="round"
+                  className={cn(
+                    'transition-opacity duration-150 motion-reduce:transition-none',
+                    active ? 'stroke-rose-600 opacity-100' : 'stroke-rose-400 opacity-70',
+                    dim && 'opacity-15',
+                  )}
+                />
+                {shape?.endArrow && (
+                  <WorkMapEdgeArrow
+                    edgeId={edge.id}
+                    end="end"
+                    d={shape.endArrow}
+                    tone="rose"
+                    active={active}
+                    dim={dim}
+                    strokeWidth={active ? 2.2 : 1.5}
+                  />
                 )}
-              />
+              </g>
             )
           })}
         </svg>
@@ -1903,6 +1917,9 @@ function WorkMapCanvas({
         <span className="inline-flex items-center gap-1.5">
           <span data-workmap-legend-line="dependency" className="h-0 w-5 border-t-2 border-rose-500" aria-hidden />
           Depends on (cross-team)
+          <span data-workmap-legend-arrow="dependency" aria-hidden className="text-rose-600">
+            →
+          </span>
         </span>
       </div>
 

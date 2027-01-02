@@ -471,7 +471,13 @@ task-master list            # terminal 2
   item-to-item dependency links across both directions (never copies per nested program
   initiative), kept clear of the cards around it, and opens the same inspector without naming a
   direction on the map; team inspector row counts use the same unique-link count; each work item
-  opens in the normal drawer. Work map open actions switch the card drawer to another item,
+  opens in the normal drawer. Dependency edges carry a small chevron arrowhead at the target end —
+  team external dependencies point at the blocker waited on, and program team dependencies point at
+  the team depended on; a program team pair with dependencies both ways keeps its one connection
+  and carries arrowheads at both ends, while program contribution edges and person-to-initiative
+  and person-to-Discovery membership lines stay plain. The **Depends on** legend entry repeats an
+  arrow cue (never **Contributes**), and arrowheads follow their line's active/dim state while
+  staying decorative. Work map open actions switch the card drawer to another item,
   clicking the same action again dismisses it, and clicking elsewhere in the Work map dismisses
   it while leaving the map and selection in place. Work map selection and drawer changes happen
   together on click, never on pointer-down. Nothing on either map writes work.

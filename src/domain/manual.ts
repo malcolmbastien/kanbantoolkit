@@ -557,6 +557,7 @@ export const MANUAL_PAGES: ManualPage[] = [
           'Switch between Map and List with the view toggle; both read the same workspace snapshot.',
           'A person node lists their live initiatives; a selected person’s inspector breaks Discovery down beneath each assigned person, with unassigned options under Unassigned.',
           'On a Program map, each unordered team pair draws one dependency node; its inspector splits the pair into one section per direction.',
+          'Dependency lines carry a small arrowhead at the target end: external dependencies point at the blocker and program team dependencies point at the team depended on. A pair that depends both ways shows arrowheads at both ends; contribution and membership lines stay plain.',
           'Open actions open the item in the normal [[drawer|drawer]], keep the map selection in place, and dismiss when chosen again or when the map background is clicked.',
         ],
       },

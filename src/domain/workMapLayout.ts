@@ -1117,8 +1117,82 @@ export function workMapLayoutMetrics(layout: WorkMapLayout, edges: LayoutEdge[])
   return { nodeOverlaps, edgeCrossings, blockedEdges }
 }
 
+export interface WorkMapEdgeShape {
+  d: string
+  /** Chevron at the source end, for a bidirectional pair. */
+  startArrow?: string
+  /** Chevron at the target end, pointing into the target node. */
+  endArrow?: string
+}
+
+const EDGE_ARROW_LENGTH = 10
+const EDGE_ARROW_HALF_WIDTH = 4.5
+const EDGE_ARROW_TIP_GAP = 1.5
+
+function edgeArrowPath(samples: Vec[], at: 'start' | 'end'): string | undefined {
+  if (samples.length < 2) return undefined
+  const ordered = at === 'end' ? [...samples].reverse() : samples
+  let total = 0
+  for (let index = 1; index < ordered.length; index++) {
+    total += lengthOf(ordered[index].x - ordered[index - 1].x, ordered[index].y - ordered[index - 1].y)
+  }
+  if (total < 6) return undefined
+  const tipRaw = ordered[0]
+  const gap = Math.min(EDGE_ARROW_TIP_GAP, total * 0.1)
+  const length = Math.min(EDGE_ARROW_LENGTH, Math.max(4, total * 0.35))
+  const halfWidth = Math.min(EDGE_ARROW_HALF_WIDTH, length * 0.45)
+  let remaining = Math.min(total, gap + length)
+  let previous = ordered[0]
+  let tangent = ordered[ordered.length - 1]
+  for (let index = 1; index < ordered.length; index++) {
+    const next = ordered[index]
+    const segment = lengthOf(next.x - previous.x, next.y - previous.y)
+    if (segment > 0) {
+      if (segment >= remaining) {
+        const ratio = remaining / segment
+        tangent = {
+          x: previous.x + (next.x - previous.x) * ratio,
+          y: previous.y + (next.y - previous.y) * ratio,
+        }
+        break
+      }
+      remaining -= segment
+    }
+    previous = next
+    tangent = next
+  }
+  const dx0 = tipRaw.x - tangent.x
+  const dy0 = tipRaw.y - tangent.y
+  const distance = lengthOf(dx0, dy0)
+  if (distance < 0.001) return undefined
+  const dx = dx0 / distance
+  const dy = dy0 / distance
+  const tip = { x: tipRaw.x - dx * gap, y: tipRaw.y - dy * gap }
+  const base = { x: tip.x - dx * length, y: tip.y - dy * length }
+  const px = -dy * halfWidth
+  const py = dx * halfWidth
+  const format = (point: Vec) => `${point.x.toFixed(2)} ${point.y.toFixed(2)}`
+  return `M ${format({ x: base.x + px, y: base.y + py })} L ${format(tip)} L ${format({ x: base.x - px, y: base.y - py })}`
+}
+
+/**
+ * The drawn route plus its decorative chevron arrowheads. Both ends are derived from the route's
+ * own samples so the marker always follows the curve and stays outside the node cards.
+ */
+export function workMapEdgeShape(layout: WorkMapLayout, edge: LayoutEdge): WorkMapEdgeShape {
+  const route = routeOf(layout, edge)
+  if (!route) return { d: '' }
+  const startArrow = edgeArrowPath(route.samples, 'start')
+  const endArrow = edgeArrowPath(route.samples, 'end')
+  return {
+    d: route.d,
+    ...(startArrow ? { startArrow } : {}),
+    ...(endArrow ? { endArrow } : {}),
+  }
+}
+
 export function workMapEdgePath(layout: WorkMapLayout, edge: LayoutEdge): string {
-  return routeOf(layout, edge)?.d ?? ''
+  return workMapEdgeShape(layout, edge).d
 }
 
 function midpointAlongSamples(samples: Vec[]): Vec | undefined {

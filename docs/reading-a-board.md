@@ -271,23 +271,26 @@ on the current board stays local rather than becoming a blocker, and completed, 
 dependencies disappear. Each external item is one rose/red **external dependency** node naming
 its title, derived stage, owning board/team and kind (Team, Program or Portfolio) and its
 assignees, or an **Unassigned** marker when nobody owns it; an unplaced blocker reads **No board**.
-A solid rose/red dependency edge runs from the waiting initiative (or upstream blocker) to the blocker it needs, distinct from the amber Discovery group and its dashed pre-delivery treatment.
-The graph is derived from the workspace's existing items, placements, assignments, decomposition
+A solid rose/red dependency edge runs from the waiting initiative (or upstream blocker) to the blocker it needs, with a small chevron arrowhead at the blocker end pointing at the work waited on,
+distinct from the amber Discovery group and its dashed pre-delivery treatment. Person-to-initiative
+and person-to-Discovery membership lines stay plain because they have no direction. The graph is derived from the workspace's existing items, placements, assignments, decomposition
 edges and dependency links — there is no Work map table, field, migration or saved layout.
 
 On a **program** board the map is team-level. Its own live initiatives are the only initiative
 nodes; each live team board with live delivery work beneath one of those initiatives becomes a
-**team** node, connected by a solid **contributes** edge. Live cross-team dependency chains among
-that work (or from the initiative itself) become solid rose team-to-team edges scoped to the
-program initiative that owns the work. A team inspector lists each other team once per direction in
+**team** node, connected by a plain solid **contributes** edge with no arrowhead. Live cross-team
+dependency chains among that work (or from the initiative itself) become solid rose team-to-team
+edges scoped to the program initiative that owns the work, with arrowheads pointing at the teams
+depended on. A team inspector lists each other team once per direction in
 **Team dependencies**, with a count when several dependency edges connect them that way; selecting a
 row opens one dependency inspector for the team pair, split into a section for each direction with
 its program initiatives, its waiting work and the work that waiting work depends on. Dependencies can run both ways
 between two teams: the map draws one red connection per team pair and one clickable
 **Dependencies** node on it, carrying the combined unique item-dependency count across both
 directions and clear of the cards around it (work shared by nested program initiatives is not
-counted twice). Choosing the node opens the same direction-by-direction dependency inspector
-directly. Each work item opens in the normal drawer while the map stays team-level. Linked boards' own initiatives are not program initiative nodes,
+counted twice). When dependencies run both ways the connection carries arrowheads at both ends; a
+single-direction pair carries one at the team depended on. Choosing the node opens the same
+direction-by-direction dependency inspector directly. Each work item opens in the normal drawer while the map stays team-level. Linked boards' own initiatives are not program initiative nodes,
 archived work, sub-tasks and discovery options contribute nothing, and **no individual people,
 assignees or avatars appear** anywhere in the map, list or inspector.
 
@@ -298,7 +301,10 @@ assignees or avatars appear** anywhere in the map, list or inspector.
   crossings and keep edges from passing behind unrelated cards — including relocating one boxed-in
   card to a nearby clear pocket, or shifting a whole connected cluster when no single card can
   clear a crossing between clusters — and each edge bends
-  around cards when its direct line would cross one. The Discovery group is a larger amber dashed
+  around cards when its direct line would cross one. Dependency connections carry small chevron
+  arrowheads at their target end (both ends for a program team pair that depends both ways), and
+  the legend repeats an arrow cue beside **Depends on** only; contribution and person membership
+  lines stay plain, and arrowheads follow their line's active or dim state. The Discovery group is a larger amber dashed
   card with a lightbulb mark and its people count; external dependencies are solid rose/red cards with a
   chain-link mark. A person's badge counts their connections, with Discovery counting as one.
   Selecting a person, initiative, blocker, team, the Discovery group or a program initiative lights

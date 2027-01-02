@@ -900,8 +900,12 @@ pressing the empty canvas alone leaves both in place until the click completes. 
   each openable in the drawer. The map draws one red connection per team pair with a **Dependencies**
   node carrying the combined unique item-dependency count for both directions, clear of the cards
   around it; choosing it
-  opens that dependency inspector immediately, where the directions are named. The view
-  is read-only and derived live; nothing is saved there. A portfolio board does not offer it.
+  opens that dependency inspector immediately, where the directions are named. Dependency connections
+  carry small chevron arrowheads at the target end — external dependencies toward the blocker and
+  program team dependencies toward the team depended on — with both ends marked when a team pair
+  depends both ways; contribution lines and membership lines stay plain and the **Depends on**
+  legend entry repeats the arrow cue. The view is read-only and derived live; nothing is saved there.
+  A portfolio board does not offer it.
 - **Flow** — reads delivery flows only; discovery options and moves before commitment enter no
   chart or clock. On a team board its readings are grouped into **Cycle time**, **Work in progress**
   and **Delivery & forecast** sections, with the chosen section kept in the address alongside the

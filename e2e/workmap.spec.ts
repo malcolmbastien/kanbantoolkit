@@ -552,6 +552,24 @@ test('team Work map follows live cross-team dependency chains and keeps unassign
   await expect(workmap.locator('[data-workmap-dependency="st-identity-contract-v1"]')).toHaveCount(0)
   await expect(workmap.locator('[data-workmap-dependency="st-register-export"]')).toHaveCount(0)
   await expect(workmap.locator('[data-workmap-dependency-edge]')).toHaveCount(2)
+  // Directed dependency edges point at the blocker; membership lines stay plain.
+  await expect(
+    workmap.locator('[data-workmap-edge-arrow="depends:work:init-signup-redesign->dependency:init-identity"]'),
+  ).toHaveCount(1)
+  await expect(
+    workmap.locator('[data-workmap-edge-arrow="depends:work:init-signup-redesign->dependency:init-identity"]'),
+  ).toHaveAttribute('data-workmap-arrow-end', 'end')
+  await expect(
+    workmap.locator('[data-workmap-edge-arrow="depends:dependency:init-identity->dependency:ext-nova-security"]'),
+  ).toHaveCount(1)
+  const memberEdgeIds = await workmap
+    .locator('[data-workmap-edge]')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-workmap-edge')))
+  const arrowEdgeIds = await workmap
+    .locator('[data-workmap-edge-arrow]')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-workmap-edge-arrow')))
+  expect(arrowEdgeIds.filter((id) => id && memberEdgeIds.includes(id))).toEqual([])
+  await expect(workmap.locator('[data-workmap-legend-arrow="dependency"]')).toHaveCount(1)
 
   const identity = workmap.locator('[data-workmap-node="dependency"][data-workmap-dependency="init-identity"]')
   await expect(identity).toContainText('Identity platform')
@@ -590,6 +608,9 @@ test('team Work map follows live cross-team dependency chains and keeps unassign
 
   // Selecting the assigned blocker shows its owners, its dependent local initiative and its own chain.
   await identity.click()
+  await expect(
+    workmap.locator('[data-workmap-edge-arrow="depends:work:init-signup-redesign->dependency:init-identity"]'),
+  ).toHaveAttribute('data-workmap-edge-active', 'true')
   const inspector = workmap.locator('[data-workmap-inspector]')
   const identityInspector = inspector.locator('[data-workmap-dependency-inspector="init-identity"]')
   await expect(identityInspector).toContainText('External dependency')
@@ -718,6 +739,8 @@ test('a Program Work map connects teams to the program’s own initiatives, neve
   await expect(checkout).toContainText('Checkout & billing')
   await expect(workmap.locator('[data-program-workmap-edge="contribution:team:b-atlas->work:init-checkout"]')).toHaveCount(1)
   await expect(workmap.locator('[data-program-workmap-edge="contribution:team:b-nova->work:init-data"]')).toHaveCount(1)
+  // Contribution lines stay plain; a single-direction dependency points at its target.
+  await expect(workmap.locator('[data-workmap-edge-arrow^="contribution:"]')).toHaveCount(0)
   const dependencyEdge = workmap.locator(
     '[data-program-workmap-edge="dependency:team:b-atlas->team:b-nova:init-checkout"]',
   )
@@ -725,6 +748,18 @@ test('a Program Work map connects teams to the program’s own initiatives, neve
   await expect(dependencyEdge).toHaveAttribute('data-program-workmap-edge-kind', 'dependency')
   await expect(dependencyEdge).toHaveClass(/stroke-rose-/)
   await expect(dependencyEdge).not.toHaveAttribute('stroke-dasharray')
+  await expect(
+    workmap.locator(
+      '[data-workmap-edge-arrow="dependency:team:b-atlas->team:b-nova:init-checkout"][data-workmap-arrow-end="end"]',
+    ),
+  ).toHaveCount(1)
+  await expect(
+    workmap.locator(
+      '[data-workmap-edge-arrow="dependency:team:b-atlas->team:b-nova:init-checkout"][data-workmap-arrow-end="start"]',
+    ),
+  ).toHaveCount(0)
+  await expect(workmap.locator('[data-workmap-legend-arrow="contribution"]')).toHaveCount(0)
+  await expect(workmap.locator('[data-workmap-legend-arrow="dependency"]')).toHaveCount(1)
   await expect(workmap.locator('[data-workmap-legend-line="dependency"]')).not.toHaveClass(/border-dashed/)
   const dependencyNode = workmap.locator('[data-workmap-node="dependency"]')
   await expect(dependencyNode).toHaveCount(1)
@@ -978,8 +1013,15 @@ test('a dependency node groups dependencies in both directions into one pair and
     'aria-label',
     'Team dependencies: Team Atlas and Team Nova, 2 dependencies',
   )
+  const bothWaysEdge = workmap.locator('[data-program-workmap-edge-kind="dependency"]')
+  await expect(bothWaysEdge).toHaveCount(1)
+  const bothWaysEdgeId = await bothWaysEdge.getAttribute('data-program-workmap-edge')
+  await expect(workmap.locator(`[data-workmap-edge-arrow="${bothWaysEdgeId}"]`)).toHaveCount(2)
   await expect(
-    workmap.locator('[data-program-workmap-edge-kind="dependency"]'),
+    workmap.locator(`[data-workmap-edge-arrow="${bothWaysEdgeId}"][data-workmap-arrow-end="start"]`),
+  ).toHaveCount(1)
+  await expect(
+    workmap.locator(`[data-workmap-edge-arrow="${bothWaysEdgeId}"][data-workmap-arrow-end="end"]`),
   ).toHaveCount(1)
 
   await dependencyNode.click()

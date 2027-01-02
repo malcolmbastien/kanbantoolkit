@@ -7,6 +7,7 @@ import {
   WORKMAP_DEPENDENCY_MARKER_WIDTH,
   workMapEdgeMarkerPoint,
   workMapEdgePath,
+  workMapEdgeShape,
   workMapLayoutMetrics,
 } from './workMapLayout'
 
@@ -268,6 +269,36 @@ describe('layoutWorkMap', () => {
     })
     expect(path).toMatch(/^M -?[\d.]+ -?[\d.]+ Q /)
     expect(workMapEdgePath(laid, { id: 'missing', workNodeId: 'work:nope', personNodeId: 'person:maya' })).toBe('')
+  })
+
+  it('derives deterministic chevron arrowheads at both route ends', () => {
+    const layout = {
+      width: 600,
+      height: 200,
+      nodes: {
+        a: { id: 'a', x: 0, y: 50, width: 100, height: 60, kind: 'work' as const },
+        b: { id: 'b', x: 300, y: 50, width: 100, height: 60, kind: 'work' as const },
+      },
+    }
+    const edge = { id: 'e', from: 'a', to: 'b' }
+    const shape = workMapEdgeShape(layout, edge)
+    expect(workMapEdgeShape(layout, edge)).toEqual(shape)
+    expect(shape.d).toBe('M 100.00 80.00 Q 200.00 80.00 300.00 80.00')
+    const numbers = (d: string) => (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+    const end = numbers(shape.endArrow!)
+    expect(end).toHaveLength(6)
+    // The end chevron points right into node b, with its tip just outside b's edge.
+    expect(end[2]).toBeCloseTo(298.5, 1)
+    expect(end[3]).toBeCloseTo(80, 1)
+    expect(end[0]).toBeLessThan(end[2])
+    expect(end[4]).toBeLessThan(end[2])
+    expect(Math.abs(end[1] - end[5])).toBeGreaterThan(5)
+    const start = numbers(shape.startArrow!)
+    // The source arrow points left out toward node a for a reverse-direction cue.
+    expect(start[2]).toBeCloseTo(101.5, 1)
+    expect(start[0]).toBeGreaterThan(start[2])
+    expect(start[4]).toBeGreaterThan(start[2])
+    expect(workMapEdgeShape(layout, { id: 'missing', from: 'nope', to: 'b' })).toEqual({ d: '' })
   })
 })
 
