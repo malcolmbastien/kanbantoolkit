@@ -243,7 +243,7 @@ describe('keeping the workspace’s words on the server', () => {
     expect(vocabularyChanged()).toBe(true)
   })
 
-  it('carries the words and never this device’s view state — or an auto-archive age', () => {
+  it('carries the words and never this device’s view state — or an archive age', () => {
     useStore.setState({
       savedFilters: [{ id: 'f-1', name: 'Mine', boardId: 'b-1', filters: { typeIds: [], blocked: false, overdue: false, dueSoon: false, lateStart: false, unassigned: false, unowned: false, assigneeIds: [], priorities: [], tagIds: [] } }],
       collapsedLanes: { 'l-1': true },
@@ -253,7 +253,7 @@ describe('keeping the workspace’s words on the server', () => {
     expect(document.issueTypes.map((t) => t.name)).toEqual(['None', 'Initiative'])
     expect(document).not.toHaveProperty('savedFilters')
     expect(document).not.toHaveProperty('collapsedLanes')
-    // How long finished work stays on a board is the product's constant, not a workspace word.
+    // Finished work is never filed automatically, so there is no age for a workspace to carry.
     expect(document).not.toHaveProperty('autoArchiveDays')
   })
 })

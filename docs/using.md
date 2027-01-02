@@ -933,9 +933,10 @@ pressing the empty canvas alone leaves both in place until the click completes. 
   cancelled, discovery options are discarded, and a parent with cards below asks first. The
   archive keeps that one fact, not the column the work sat in, and either item can be restored. A
   child cannot be restored while its parent is still filed away; restore the parent first. Finished
-  work is filed automatically a week after it is done — one rule for every board, and not a
-  setting. There is no board-wide **Archive done** button: a card is archived, cancelled or
-  discarded from its own menu, or finished work files itself automatically.
+  work stays on its board until a person files it; nothing is auto-archived. In a cards flow, the
+  **Done** column header offers **Archive done** to file the live cards in that column (and its
+  split or folded cells) for that flow only. There is no board-wide **Archive done** button: a card
+  is also archived, cancelled or discarded from its own menu.
 
 **My work** sits under your name in the top right and opens as a second right-hand sidebar beside the
 board. Clicking a card opens its item panel

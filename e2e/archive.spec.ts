@@ -181,14 +181,43 @@ test('done work is archived, and restoring it puts the card back in play', async
   await expect(page.locator('[data-card-id="st-signup-screens"]')).toHaveCount(1)
 })
 
-test('auto-archive has no setting anywhere: finished work is filed after a week', async ({ page }) => {
+test('the Done column header archives that flow’s finished cards', async ({ page }) => {
+  await openBoard(page)
+
+  // A cards flow's top-level Done header owns the action, and its name carries the count.
+  const firstFlow = page.locator('[data-workflow="cards"]').first()
+  const button = firstFlow.locator('[data-archive-done]')
+  await expect(button).toHaveAccessibleName('Archive 1 done card')
+  await expect(page.locator('[data-workflow="initiatives"] [data-archive-done]')).toHaveCount(0)
+  await button.click()
+
+  const confirm = page.locator('[data-confirm-dialog]')
+  await expect(confirm).toBeVisible()
+  await expect(confirm).toContainText('Archive 1 done card?')
+  await expect(confirm.getByLabel(/Note|reason/i)).toHaveCount(0)
+  await confirm.getByRole('button', { name: 'Archive', exact: true }).click()
+
+  // The card leaves the column and the action disappears while the column is empty.
+  await expect(page.locator('[data-card-id="st-signup-screens"]')).toHaveCount(0)
+  await expect(button).toHaveCount(0)
+
+  // The Archive holds it as Completed.
+  await page.goto('/app?board=b-atlas&view=archive')
+  const row = page.locator('tr', { hasText: 'Design the signup screens' })
+  await expect(row).toBeVisible()
+  await expect(row.getByText('Completed')).toBeVisible()
+})
+
+test('finished work has no auto-archive setting and stays on the board', async ({ page }) => {
   await page.goto('/app?board=b-atlas&view=archive')
   await expect(page.getByText('Team Atlas archive')).toBeVisible()
-
-  // The archive reads what has been filed, and the age is the product's constant — so neither this
-  // page nor Board settings offers a number to change.
   await expect(page.getByLabel('Auto-archive Done after')).toHaveCount(0)
+
   await openBoard(page)
+  await expect(page.locator('[data-card-id="st-signup-screens"]')).toHaveCount(1)
+  await page.reload()
+  await expect(page.locator('[data-card-id="st-signup-screens"]')).toHaveCount(1)
+
   await chooseBoardAction(page, 'Board settings')
   const dialog = page.locator('[data-board-settings]')
   await expect(dialog).toBeVisible()

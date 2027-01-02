@@ -1384,18 +1384,14 @@ describe('store actions', () => {
     expect(s().items.find((i) => i.id === 'st-email')?.resolvedAt ?? null).toBeNull()
   })
 
-  it('auto-archive files Done items once they have been finished a week', () => {
+  it('finished work stays live until a person files it', () => {
     const done = laneByName('b-atlas', 'Done')
-    // One past the week, one inside it: the boundary is the rule, so both are asserted.
     s().moveCard('st-email', 'b-atlas', done.id)
-    s().setItemFields('st-email', { resolvedAt: Date.now() - 8 * 86_400_000 })
-    s().moveCard('st-sso', 'b-atlas', done.id)
-    s().setItemFields('st-sso', { resolvedAt: Date.now() - 6 * 86_400_000 })
-
-    s().runAutoArchive()
-    expect(s().items.find((i) => i.id === 'st-email')?.archived).toBe(true)
-    expect(s().items.find((i) => i.id === 'st-sso')?.archived ?? false).toBe(false)
-    // A card that is not Done is never filed, however long it has sat there.
+    s().setItemFields('st-email', { resolvedAt: Date.now() - 30 * 86_400_000 })
+    // A finished card older than any former week-long sweep stays live, and there is no sweep action.
+    expect(s().items.find((i) => i.id === 'st-email')?.archived ?? false).toBe(false)
+    expect('runAutoArchive' in s()).toBe(false)
+    // A card that is not Done is never filed either.
     expect(s().items.find((i) => i.id === 'st-pricing-cache')?.archived ?? false).toBe(false)
   })
 
@@ -3685,12 +3681,12 @@ describe('store actions', () => {
     expect(on('b-atlas', 'st-email')).toHaveLength(1)
   })
 
-  it('a move keeps the auto-archive clock in step with the stage it lands in', () => {
+  it('a move keeps the Done stamp in step with the stage it lands in', () => {
     s().selectBoard('b-atlas')
     const done = laneByName('b-nova', 'Done')
     s().setBoardDefaultDropLane('b-nova', done.id)
     s().moveCardsToBoard(['st-email'], 'b-nova')
-    // Landing in a Done cell resolves it.
+    // Landing in a Done cell stamps resolvedAt.
     expect(s().items.find((i) => i.id === 'st-email')?.resolvedAt).toBeTruthy()
 
     const backlog = laneByName('b-nova', 'Backlog')
@@ -4196,6 +4192,7 @@ describe("an item's revision", () => {
     { name: 'logTextEdit', run: () => s().logTextEdit(card, 'title', 'before'), target: card },
     { name: 'archiveItem', run: () => s().archiveItem(card), target: card },
     { name: 'archiveItems', run: () => s().archiveItems([card]), target: card },
+    { name: 'archiveDoneInLane', run: () => s().archiveDoneInLane(laneByName('b-atlas', 'Done').id), target: 'st-signup-design' },
   ]
 
   it.each(mutators)('$name bumps the item it changed', ({ run, target }) => {
@@ -4540,26 +4537,51 @@ describe('the flows of a board', () => {
     expect(archiveOutcome(open, graph())).toBe('cancelled')
   })
 
-  it('auto-archive spans every flow on the board', () => {
+  it('archive done files only the live cards in that flow’s Done column', () => {
     const support = s().addCardsFlow('Support')!
     const supportDone = leafLanes(s().lanes, support).find((l) => l.stage === 'done')!
     const cardsDone = leafLanes(s().lanes, flow('b-atlas')).find((l) => l.stage === 'done')!
 
-    // One done card in each flow, both past the week: a finished card files itself wherever it sat.
     s().moveCard('st-signup-form', 'b-atlas', supportDone.id)
     s().moveCard('st-email', 'b-atlas', cardsDone.id)
-    s().moveCard('st-sso', 'b-atlas', supportDone.id)
-    useStore.setState({
-      items: s().items.map((i) =>
-        ['st-signup-form', 'st-email', 'st-sso'].includes(i.id)
-          ? { ...i, resolvedAt: Date.now() - 8 * 86_400_000 }
-          : i,
-      ),
-    })
-    s().runAutoArchive()
-    expect(s().items.find((i) => i.id === 'st-signup-form')?.archived).toBe(true)
+    s().moveCard('st-sso', 'b-atlas', cardsDone.id)
+
+    // The action on one flow's Done column leaves the other flow's Done card in place.
+    s().archiveDoneInLane(cardsDone.id)
     expect(s().items.find((i) => i.id === 'st-email')?.archived).toBe(true)
     expect(s().items.find((i) => i.id === 'st-sso')?.archived).toBe(true)
+    expect(s().items.find((i) => i.id === 'st-signup-form')?.archived ?? false).toBe(false)
+
+    s().archiveDoneInLane(supportDone.id)
+    expect(s().items.find((i) => i.id === 'st-signup-form')?.archived).toBe(true)
+  })
+
+  it('archive done spans split Done cells and refuses other lanes, discovery and archived boards', () => {
+    const done = laneByName('b-atlas', 'Done')
+    s().splitLane(done.id, 'columns')
+    const cells = childrenOf(s().lanes, done.id)
+    s().moveCard('st-email', 'b-atlas', cells[0].id)
+    s().moveCard('st-sso', 'b-atlas', cells[1].id)
+    // Fold one cell: the action still files the whole column subtree.
+    s().toggleCollapse(cells[1].id)
+    s().archiveDoneInLane(done.id)
+    expect(s().items.find((i) => i.id === 'st-email')?.archived).toBe(true)
+    expect(s().items.find((i) => i.id === 'st-sso')?.archived).toBe(true)
+
+    const dev = laneByName('b-atlas', 'Dev')
+    s().archiveDoneInLane(dev.id)
+    expect(s().items.find((i) => i.id === 'st-signup-form')?.archived ?? false).toBe(false)
+
+    const ideas = s().lanes.find((l) => l.boardId === 'b-atlas' && l.name === 'Ideas')!
+    s().addCard({ boardId: 'b-atlas', typeId: NONE_TYPE_ID, laneId: ideas.id, title: 'An option' })
+    const option = s().items.at(-1)!
+    s().archiveDoneInLane(ideas.id)
+    expect(s().items.find((i) => i.id === option.id)?.archived ?? false).toBe(false)
+
+    s().unarchiveItem('st-email')
+    s().archiveBoard('b-atlas')
+    s().archiveDoneInLane(done.id)
+    expect(s().items.find((i) => i.id === 'st-email')?.archived ?? false).toBe(false)
   })
 
   it('a template carries every cards flow into the board it makes', () => {

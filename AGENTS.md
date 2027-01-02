@@ -425,8 +425,8 @@ task-master list            # terminal 2
   goes to the Archive recorded as Discarded with any optional reason; the bulk bar's **Delete**
   (and multi-select card menu) can still permanently delete selected options after confirmation;
   Archive
-  restores it to its previous cell (or the stage's first cell when removed) and auto-archive never
-  files it. On a delivery board, filing unfinished work is **Cancel**: the action asks the same
+  restores it to its previous cell (or the stage's first cell when removed) and no automatic rule
+  ever files it. On a delivery board, filing unfinished work is **Cancel**: the action asks the same
   optional reason, records **Cancelled** in the item's history and the Archive, and restoring puts
   it back in its cell; completed work is **Archived** as **Completed**. The Discovery view wears a warm neutral dot-grid scratchpad
   canvas, a warm parchment sub-nav bar with a 2px warm-stone bottom stripe and warm ink, deeper
@@ -712,9 +712,11 @@ task-master list            # terminal 2
   and omits the **Detail** dial and its compact button on every width — its objective inspector has
   one fixed reading — keeping **Edit objectives**, **Periods** where offered and the **Board**
   menu in that order. On team and program boards that compact Detail button opens an anchored
-  popover menu on a wide window and the existing sheet on a phone. There is no bulk Archive done
-  control on any board or sheet: finished work files automatically or an item is archived,
-  cancelled or discarded from its own menu.
+  popover menu on a wide window and the existing sheet on a phone. There is no board-wide Archive
+  done control on any board or sheet: a cards flow’s top-level Done column header offers **Archive
+  done** for the live cards in that one flow’s column subtree, and an item is also archived,
+  cancelled or discarded from its own menu. Finished work never files itself; the week-long
+  automatic filing is gone, and there is no age setting.
   When a card filter is active on a team board and the filter drawer is closed, a floating notice
   over the board reads **Filters active**, states how many cards are shown out of the board's live
   cards (and how many are dimmed in Dim mode), and offers **Clear filters** — the same count as the

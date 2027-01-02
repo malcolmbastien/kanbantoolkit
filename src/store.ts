@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isDiscoveryStage, isLeaf, laneHoldsCards, lanePath, leafLanes, moveLaneNode, movesBackward, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes } from '@/domain/lanes'
+import { addLaneNode, ancestorsOf, defaultColumns, duplicateLaneNode, effectiveStage, insertLaneAfterNode, isDiscoveryStage, isLeaf, isTopLevel, laneHoldsCards, lanePath, leafLanes, moveLaneNode, movesBackward, nextRank, placementsInOrder, removeLaneNodes, setLaneOrientationNode, splitLaneNodes, subtreeIds } from '@/domain/lanes'
 import { moveCard as moveCardOperation, moveInitiative as moveInitiativeOperation, moveSentence } from '@/domain/move'
 import { promoteToInitiative as promoteCard } from '@/domain/promote'
 import { commitOption as commitOptionOperation, type CommitOutcome } from '@/domain/commit'
 import { criterionTextOf, MAX_CRITERION_TEXT, MAX_EXIT_CRITERIA, exitCriteriaBlock, openCriteria, toggleCriterion, withFreshCriterionIds } from '@/domain/exitCriteria'
 import { boardTags, canDesignBoard, canLinkWorkflow, canRetype, canServeObjective, canSetParent, canTemplateBoard, defaultDropLane, initiativeCategoryById, initiativesCarryingCategory, isAggregating, isPortfolio, duplicateBoard as copyBoardDesign, isInitiativeItem, lanesFromTemplate, NONE_TYPE_ID, parentRefusal, placementOn, templateFromBoard } from '@/domain/board'
 import { ensureGeneralCategory, GENERAL_CATEGORY_ID, GENERAL_CATEGORY_NAME, pruneBoardLabelIds, sameCategoryName, sameLabelName } from '@/domain/boardOrganization'
-import { canDepend, canPlaceInSection, decompositionParent, descendants, inDiscovery, statusOf, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
+import { canDepend, canPlaceInSection, decompositionParent, descendants, inDiscovery, uncommittedBelow, withChecklistEntry, withChecklistEntryAssignee, withChecklistEntryDue, withChecklistEntryText, withToggledChecklistEntry, withoutChecklistEntry } from '@/domain/derive'
 import {
   canRemoveFlow,
   canRenameFlow,
@@ -89,10 +89,8 @@ import type { PlanningSection } from '@/domain/planningSection'
 import type { ServiceBasis } from '@/domain/metrics'
 import type { TimelineScale } from '@/domain/timelineScale'
 import type { TimelineColourBy, TimelineColumn, TimelineFilters, TimelineGrouping, TimelineGroupState, TimelineSort } from '@/domain/timelineFilter'
-import { AUTO_ARCHIVE_DAYS } from '@/domain/autoArchive'
 import { externalLabelOf, safeExternalUrl } from '@/domain/externalLink'
 import { isBoardDetail, type BoardDetail } from '@/domain/boardDetail'
-import { isDemoWorkspace } from '@/lib/demo'
 import { noteVisit, pruneFavourites, pruneVisits, toggleFavourite, type BoardVisit } from '@/domain/boardShortcuts'
 import type { Board, BoardActivityEvent, BoardBand, BoardFlow, BoardLabel, BoardTemplate, Edge, ExitCriterion, FlowState, InitiativeCategory, IssueType, Item, ItemLogEntry, KeyResult, Lane, LaneKind, Objective, Period, Placement, SplitOrientation, Tag, TemplateFlow, TemplateLane } from '@/domain/types'
 import { demoInboxRows, type InboxRow } from '@/domain/inbox'
@@ -1079,10 +1077,10 @@ export interface Actions {
   archiveItem: (itemId: string, note?: string) => void
   unarchiveItem: (itemId: string) => void
   /**
-   * File finished work that has sat long enough: a week after it was done, always. The age is the
-   * product's constant (`AUTO_ARCHIVE_DAYS`), not a workspace setting, so there is nothing to pass.
+   * Archive every live card in a cards flow’s top-level Done column subtree, on that board. Scoped
+   * to that lane’s flow; a lane that is not a cards flow’s top-level Done column is a no-op.
    */
-  runAutoArchive: () => void
+  archiveDoneInLane: (laneId: string) => void
   /** Delete a card and every relationship it participates in. */
   deleteItem: (itemId: string) => void
 }
@@ -1676,7 +1674,7 @@ export const useStore = create<Store>()(
                 rank: at + n,
               })),
           ],
-          // Keep the auto-archive clock in step with the stage they land in.
+          // Keep the Done stamp in step with the stage they land in.
           items: state.items.map((i) => {
             if (!ids.has(i.id)) return i
             let next = i
@@ -4730,22 +4728,27 @@ export const useStore = create<Store>()(
         })
       },
 
-      runAutoArchive: () => {
+      archiveDoneInLane: (laneId) => {
         const state = get()
-        // The demo is a fixed snapshot: every date in it is relative to the demo's own "today",
-        // not to the wall clock (`SEED_TODAY`). A rule that reads the clock would file the example
-        // the product hands out before anybody had looked at it — so the untouched demo is exempt.
-        // Any edit makes it the person's workspace, and from then on the week applies to it too.
-        if (isDemoWorkspace(state)) return
-        // One week, always: finished work is filed once it has been done that long. Not a setting —
-        // see `AUTO_ARCHIVE_DAYS` — so there is no stored value here to be unset or out of date.
-        const cutoff = Date.now() - AUTO_ARCHIVE_DAYS * 86_400_000
-        const candidates = state.items.filter(
-          (i) => !i.archived && statusOf(i.id, state).resolved && (i.resolvedAt ?? i.createdAt) <= cutoff,
+        const lane = state.lanes.find((l) => l.id === laneId)
+        if (!lane) return
+        const flow = state.flows.find((f) => f.id === lane.flowId && f.boardId === lane.boardId)
+        if (!flow || flow.kind !== 'cards') return
+        if (!isTopLevel(state.lanes, laneId) || effectiveStage(state.lanes, laneId) !== 'done') return
+        const board = state.boards.find((b) => b.id === lane.boardId)
+        if (board?.archived) return
+        const laneIds = new Set(subtreeIds(state.lanes, laneId))
+        const placed = new Set(
+          state.placements
+            .filter((p) => p.boardId === lane.boardId && laneIds.has(p.laneId))
+            .map((p) => p.itemId),
         )
-        const ids = subtreeRoots(candidates.map((i) => i.id), state)
+        const doneIds = state.items
+          .filter((i) => placed.has(i.id) && !i.archived && !isInitiativeItem(i, state.issueTypes))
+          .map((i) => i.id)
+        const ids = subtreeRoots(doneIds, state)
         if (ids.size === 0) return
-        set({ items: fileAway(state, ids, Date.now()) })
+        set({ items: fileAway(state, ids, Date.now()), multiSelect: [] })
       },
 
       deleteItem: (itemId) => {

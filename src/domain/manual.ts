@@ -604,12 +604,13 @@ export const MANUAL_PAGES: ManualPage[] = [
     blocks: [
       {
         type: 'paragraph',
-        text: 'Archive lists finished or abandoned work. Completed cards are archived automatically after a week on an active workspace; unfinished work is Cancel and discovery options are Discard. Every filing can carry an optional reason in the card’s history.',
+        text: 'Archive lists finished or abandoned work. Finished cards stay in Done until someone files them — nothing is archived automatically. The Done column header of a cards flow can archive all its live cards for that flow in one action; unfinished work is Cancel and discovery options are Discard. Cancelling and discarding can carry an optional reason in the card’s history.',
       },
       {
         type: 'bullets',
         items: [
           'Open Archive from the Views menu on a Team or Program board. Search and filter the archived list like other board work.',
+          'On a cards flow, the Done column header’s archive action files all live cards in that column for that flow after confirmation; fold Done and the action stays on its strip.',
           'Restore returns an item to its previous cell, or to the stage’s first cell when that cell is gone.',
           'Archive is read-only except for Restore; archived cards and boards refuse edits and moves.',
           'An archived board from [[workspace-home|Workspace Home]] stays read-only until it is unarchived back to the live list.',

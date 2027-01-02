@@ -300,10 +300,11 @@ describe('archive and restore for discovery options', () => {
     expect(effectiveStage(s().lanes, placement.laneId)).toBe('readyToCommit')
   })
 
-  it('never auto-files a discovery option, even if it carries an old resolution stamp', () => {
+  it('never archives a discovery option from the Done-column action', () => {
     const id = addOption()
     s().setItemFields(id, { resolvedAt: Date.now() - 30 * 86_400_000 })
-    s().runAutoArchive()
+    s().archiveDoneInLane(laneOf('b-atlas', 'discovery', 'Ideas').id)
+    s().archiveDoneInLane(laneOf('b-atlas', 'cards', 'Done').id)
     expect(s().items.find((item) => item.id === id)?.archived ?? false).toBe(false)
     expect(s().items.find((item) => item.id === id)?.resolvedAt).toBeDefined()
   })

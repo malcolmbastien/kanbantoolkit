@@ -69,9 +69,8 @@ export function ArchiveView() {
             </div>
           </div>
           <div className="ml-auto flex items-center gap-3 phone:ml-0 phone:w-full">
-            {/* There is no auto-archive control anywhere: finished work is filed a week after it is
-                done, always. This page reads what has been filed, and the search is the only
-                control it needs. */}
+            {/* There is no auto-archive control anywhere: finished work is never filed on a timer.
+                This page reads what has been filed, and the search is the only control it needs. */}
             <div className="relative phone:flex-1">
               <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
               <input

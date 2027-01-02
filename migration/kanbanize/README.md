@@ -40,13 +40,10 @@ A card id that is in the export twice (in `cards_full.json` and on an archive pa
 the run with one line naming the card and both files, before anything is converted.
 
 **Finished live cards.** A live card in a Done column (section 4 or 5) with an end time
-(`last_end_time`) is imported as resolved at that time. The Toolkit files resolved work away by itself a
-week after it was finished (`AUTO_ARCHIVE_DAYS` in `src/domain/autoArchive.ts`), and it does so when the
-app is opened (`runAutoArchive` in `src/store.ts`): a card that was finished more than seven days before
-the first opening leaves the board then and is archived with that moment's time. The report names these
-cards with the counter `finished_live`, whatever their age, so the same export gives the same report.
-That is why `cards.live` in `report.json` can be higher than what the board shows after it was
-first opened: the difference is at most `finished_live`, and the cards are in the Archive.
+(`last_end_time`) is imported as resolved at that time. The Toolkit does not archive it automatically:
+it stays in Done until someone files it from the board. The report still names these imported live
+Done cards with the counter `finished_live`, whatever their age, so the same export gives the same
+report.
 
 ## `import` and `attachments`
 
@@ -280,7 +277,7 @@ A code that is "Warning, Counter" and counts cards is both: `counters.<code>` is
 | `link_as_text` | Warning, Counter | Cards with a link whose address the Toolkit does not link (another scheme such as `x-webdoc://`, a relative path, an anchor, an unreadable address); the address is written behind the text as `Text (address)`. |
 | `stars_replaced` | Warning, Counter | Cards whose description had a literal `*` replaced by U+2217, because the Toolkit reads any two stars as emphasis and has no escape. |
 | `image_dropped` | Warning, Counter | Cards with an image that was left out: in the description one that is not written as `[Image: <file name>]` (another server, `data:`, no file name), in a comment, subtask, block reason or note one with a `data:` address or no file name (see "Images"). |
-| `finished_live` | Warning, Counter | Live cards in a Done column (section 4 or 5) with an end time. The Toolkit archives each of them by itself seven days after that time, when the app is opened (see "Finished live cards"); counted whatever their age. |
+| `finished_live` | Warning, Counter | Live cards in a Done column (section 4 or 5) with an end time. They import resolved in Done and stay live until someone files them (see "Finished live cards"); counted whatever their age. |
 | `checklist_shortened` | Warning, **fatal** | A card has more than 200 checklist entries (limit 200). |
 | `history_shortened` | Warning, **fatal** | A card has more than 2,000 history entries (limit 2,000). |
 | `entry_without_time` | Warning | A comment (no time or no text) or a tick (no time) was left out. |

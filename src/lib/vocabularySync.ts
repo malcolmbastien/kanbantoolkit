@@ -22,8 +22,8 @@
  *
  * `savedFilters` and `collapsedLanes` are absent from the document on purpose: a saved filter is one
  * person's way of narrowing a board and a collapsed column is where they left their screen, so they
- * stay in this browser. And there is no auto-archive age in it any more: how long finished work
- * stays on a board is the product's constant (`AUTO_ARCHIVE_DAYS`), not a word the workspace chooses.
+ * stay in this browser. And there is no auto-archive age in it any more: finished work is never
+ * filed automatically, so there is no age for a workspace to choose.
  */
 
 import { useEffect } from 'react'

@@ -8,7 +8,7 @@
  */
 
 import { Fragment, Suspense, lazy, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDown, ChevronsRight, Columns3, Hourglass, Plus, Rows3 } from 'lucide-react'
+import { AlertTriangle, Archive, ChevronDown, ChevronRight, ChevronsDown, ChevronsRight, Columns3, Hourglass, Plus, Rows3 } from 'lucide-react'
 import type { Graph } from '@/domain/derive'
 import { checklistProgress } from '@/domain/derive'
 import { criteriaStates } from '@/domain/exitCriteria'
@@ -25,6 +25,7 @@ import type { Board, ExitCriterion, IssueType, Item, Lane, LaneKind, User } from
 import type { BoardModel } from '@/domain/boardModel'
 import { stripRole } from '@/domain/columnStrip'
 import { useCoarsePointer, useHandheld } from '@/lib/viewport'
+import { useStore } from '@/store'
 import { Card, type CardParent } from '../Card'
 import { LaneEditControls } from '../LaneCtl'
 import { InlineEdit } from '../InlineEdit'
@@ -608,9 +609,27 @@ export function LaneBox({
     }).length
   }
   const wip = wipState(countInLane(lane.id), lane.wipLimit)
+  const askConfirm = useStore((s) => s.askConfirm)
+  const archiveDoneInLane = useStore((s) => s.archiveDoneInLane)
+  const canArchiveDone =
+    top && ctx.cardsFlow && !ctx.discovery && !ctx.editMode && ctx.interactive && stage === 'done'
+  const doneArchiveCount = canArchiveDone ? countInLane(lane.id) : 0
+  const archiveDoneLabel =
+    doneArchiveCount > 0
+      ? `Archive ${doneArchiveCount} done card${doneArchiveCount === 1 ? '' : 's'}`
+      : undefined
+  const requestArchiveDone = () => {
+    if (doneArchiveCount === 0) return
+    askConfirm({
+      title: `Archive ${doneArchiveCount} done card${doneArchiveCount === 1 ? '' : 's'}?`,
+      body: 'They leave the board and stay restorable from the Archive.',
+      confirmLabel: 'Archive',
+      onConfirm: () => archiveDoneInLane(lane.id),
+    })
+  }
   const headStack = useHeaderStack(
     mini,
-    `${lane.name}|${countInLane(lane.id)}|${lane.wipLimit ?? ''}|${ctx.editMode}|${collapsed}`,
+    `${lane.name}|${countInLane(lane.id)}|${lane.wipLimit ?? ''}|${ctx.editMode}|${collapsed}|${archiveDoneLabel ?? ''}`,
   )
 
   // One lane, one item of the tree: its own path, its own count, and the level its nesting puts
@@ -792,6 +811,21 @@ export function LaneBox({
                 <Hourglass size={12} />
               </span>
             )}
+            {archiveDoneLabel && (
+              <button
+                type="button"
+                data-archive-done={lane.id}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  requestArchiveDone()
+                }}
+                className={cn(HEAD_CTL, ctlTone, roomy)}
+                title={archiveDoneLabel}
+                aria-label={archiveDoneLabel}
+              >
+                <Archive size={13} strokeWidth={2.25} aria-hidden />
+              </button>
+            )}
             {(lane.description || (lane.exitCriteria?.length ?? 0) > 0) && (
               <span className={cn('contents', roomy, denseControls)}>
                 <LaneInfo policy={lane.description} criteria={lane.exitCriteria} tone={infoTone} />
@@ -899,6 +933,18 @@ export function LaneBox({
           <span data-lane-count className={countPill} title={countTitle}>
             {count}
           </span>
+          {archiveDoneLabel && (
+            <button
+              type="button"
+              data-archive-done={lane.id}
+              onClick={requestArchiveDone}
+              className={stripButton}
+              title={archiveDoneLabel}
+              aria-label={archiveDoneLabel}
+            >
+              <Archive size={13} strokeWidth={2.25} aria-hidden />
+            </button>
+          )}
           <button onClick={() => ctx.toggleCollapse(lane.id)} className="tap flex min-h-0 flex-1 items-center justify-center" title="Expand">
             <span
               className={cn(
@@ -939,6 +985,18 @@ export function LaneBox({
         <span data-lane-count className={countPill} title={countTitle}>
           {count}
         </span>
+        {archiveDoneLabel && (
+          <button
+            type="button"
+            data-archive-done={lane.id}
+            onClick={requestArchiveDone}
+            className={stripButton}
+            title={archiveDoneLabel}
+            aria-label={archiveDoneLabel}
+          >
+            <Archive size={13} strokeWidth={2.25} aria-hidden />
+          </button>
+        )}
       </div>
     )
   }

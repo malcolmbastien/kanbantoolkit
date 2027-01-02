@@ -234,8 +234,8 @@ function stateOf(card: KzCard, report: Report): Partial<Item> {
   const resolvedAt = finished(card) ? ms(card.times.lastEndTime) : undefined
   if (resolvedAt !== undefined) {
     state.resolvedAt = resolvedAt
-    // The Toolkit files a live card away a week after this time, the first time the app is opened
-    // (`AUTO_ARCHIVE_DAYS`, `runAutoArchive`), so the report names it, whatever the date is today.
+    // A live card already finished stays in Done until someone files it; the report still names
+    // these imported live Done cards whatever the date is today.
     if (card.state === 'live') flag(report, 'finished_live', String(card.id))
   }
   return state
